@@ -6,6 +6,7 @@ use App\Domains\Tenancy\Actions\DeprovisionLoadTestTenant;
 use App\Models\Tenant;
 use App\Support\LoadTestMarkers;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Facades\Tenancy;
 
@@ -19,6 +20,7 @@ class PurgeLoadTestCommand extends Command
     public function handle(): int
     {
         $force = (bool) $this->option('force');
+        /** @var Collection<int, Tenant> $loadTenants */
         $loadTenants = Tenant::query()
             ->where('id', 'like', LoadTestMarkers::TENANT_PREFIX.'%')
             ->orderBy('id')
@@ -35,6 +37,7 @@ class PurgeLoadTestCommand extends Command
             }
         }
 
+        /** @var Collection<int, Tenant> $remaining */
         $remaining = Tenant::query()
             ->where('id', 'not like', LoadTestMarkers::TENANT_PREFIX.'%')
             ->orderBy('id')
