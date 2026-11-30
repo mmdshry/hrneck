@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domains\Tenancy\Actions\DeprovisionLoadTestTenant;
 use App\Models\Tenant;
 use App\Support\LoadTestMarkers;
 use Illuminate\Console\Command;
@@ -30,9 +31,7 @@ class PurgeLoadTestCommand extends Command
             $db = LoadTestMarkers::databaseName($tenant->id);
             $this->line(($force ? 'DROP ' : 'would drop ').$db.' + tenant '.$tenant->id);
             if ($force) {
-                DB::statement("DROP DATABASE IF EXISTS `{$db}`");
-                DB::table('domains')->where('tenant_id', $tenant->id)->delete();
-                DB::table('tenants')->where('id', $tenant->id)->delete();
+                app(DeprovisionLoadTestTenant::class)->handle($tenant);
             }
         }
 

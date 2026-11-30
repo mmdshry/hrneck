@@ -7,14 +7,12 @@ use App\Domains\Subscriptions\Actions\AssignTenantSubscription;
 use App\Domains\Subscriptions\Models\SubscriptionPlan;
 use App\Domains\Subscriptions\Support\SubscriptionStatus;
 use App\Domains\Subscriptions\Support\TenantEntitlements;
-use App\Domains\Tenancy\Actions\DeprovisionLoadTestTenant;
+use App\Domains\Tenancy\Actions\DeleteTenant;
 use App\Filament\Resources\Tenants\Pages\ManageTenants;
 use App\Filament\Support\AuditsFilamentMutation;
 use App\Models\Tenant;
 use App\Support\FilamentTenant;
-use App\Support\LoadTestMarkers;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
@@ -175,10 +173,37 @@ class TenantResource extends Resource
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->url(fn (Tenant $record): string => rtrim((string) config('brand.frontend_url'), '/').'/org?tenant='.$record->id)
                     ->openUrlInNewTab(),
-                DeleteAction::make()
-                    ->visible(fn (Tenant $record): bool => LoadTestMarkers::isLoadTestTenantId($record->id))
-                    ->using(function (Tenant $record): void {
-                        app(DeprovisionLoadTestTenant::class)->handle($record);
+                Action::make('deleteOrganization')
+                    ->label('Delete organization')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->visible(fn (): bool => auth()->user()?->isPlatformSuperAdmin() ?? false)
+                    ->authorize(fn (): bool => auth()->user()?->isPlatformSuperAdmin() ?? false)
+                    ->modalHeading(fn (Tenant $record): string => 'Delete '.$record->name)
+                    ->modalDescription('This permanently deletes the organization database, exclusive user accounts, memberships, subscription, roles, and files. Users who also belong to another organization keep that account. This cannot be undone.')
+                    ->modalSubmitActionLabel('Delete organization')
+                    ->form(fn (Tenant $record): array => [
+                        TextInput::make('confirm_slug')
+                            ->label('Type the organization slug to confirm')
+                            ->required()
+                            ->rule(function () use ($record) {
+                                return function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                                    if (! is_string($value) || $value !== $record->id) {
+                                        $fail('The slug does not match this organization.');
+                                    }
+                                };
+                            }),
+                    ])
+                    ->action(function (Tenant $record, array $data): void {
+                        if (($data['confirm_slug'] ?? null) !== $record->id) {
+                            throw ValidationException::withMessages([
+                                'confirm_slug' => 'The slug does not match this organization.',
+                            ]);
+                        }
+
+                        app(DeleteTenant::class)->handle($record);
+                        PublishLive::msp();
+                        Notification::make()->success()->title('Organization deleted')->send();
                     }),
             ])
             ->toolbarActions([]);
