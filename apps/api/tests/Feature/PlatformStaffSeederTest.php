@@ -8,7 +8,12 @@ use Illuminate\Support\Facades\Notification;
 
 function platformStaffSeederEmails(): array
 {
-    return ['hamed.fazli@itneck.com', 'hadi.fazli@itneck.com', 'mo.fard@itneck.com'];
+    return [
+        'hamed.fazli@itneck.com',
+        'hamed.fazli@itneck.ai',
+        'hadi.fazli@itneck.com',
+        'mo.fard@itneck.com',
+    ];
 }
 
 function platformStaffAccount(string $email): User
@@ -37,7 +42,7 @@ test('seeder creates platform super admins without an organization and sends set
         });
     }
 
-    Notification::assertCount(3);
+    Notification::assertCount(count(platformStaffSeederEmails()));
 });
 
 test('seeder run again creates no duplicates, keeps passwords and sends no new links', function () {
@@ -48,10 +53,10 @@ test('seeder run again creates no duplicates, keeps passwords and sends no new l
 
     $this->seed(PlatformStaffSeeder::class);
 
-    expect(User::query()->whereIn('email', platformStaffSeederEmails())->count())->toBe(3)
+    expect(User::query()->whereIn('email', platformStaffSeederEmails())->count())->toBe(count(platformStaffSeederEmails()))
         ->and(platformStaffAccount('hamed.fazli@itneck.com')->password)->toBe($hash);
 
-    Notification::assertCount(3);
+    Notification::assertCount(count(platformStaffSeederEmails()));
 });
 
 test('an existing platform account keeps its password and gets the role and sign-in state back', function () {

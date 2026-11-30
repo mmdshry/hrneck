@@ -22,6 +22,7 @@ class PlatformStaffSeeder extends Seeder
     /** @var array<string, string> Email => display name. */
     private const ACCOUNTS = [
         'hamed.fazli@itneck.com' => 'Hamed Fazli',
+        'hamed.fazli@itneck.ai' => 'Hamed Fazli',
         'hadi.fazli@itneck.com' => 'Hadi Fazli',
         'mo.fard@itneck.com' => 'Mo Fard',
     ];
