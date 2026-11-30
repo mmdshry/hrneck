@@ -11,6 +11,7 @@ import { liveStatusLabel, useLiveStatusLabels, useLiveTopic } from "@/hooks/use-
 import { api, apiOptional, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { paginationQuery, parsePaginatedResponse } from "@/lib/pagination";
 import { hasPermission, type SessionUser } from "@/lib/session";
+import { displayRoleName, formatRoleLabel } from "@/lib/role-label";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -348,6 +349,7 @@ export function OrgDashboardClient() {
   const t = useTranslations("org.dashboard");
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
   const tenant = resolveTenant();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
@@ -361,6 +363,8 @@ export function OrgDashboardClient() {
   const [checklistTotal, setChecklistTotal] = useState<number | null>(null);
   const [metricsLoaded, setMetricsLoaded] = useState(false);
 
+  const roleName = displayRoleName(user?.roles);
+  const roleText = roleName ? formatRoleLabel(roleName, tRoles) : user?.name?.trim() || "";
   const actingInTenant = Boolean(user?.acting_in_tenant);
   const blockOrgMetrics =
     user?.is_platform_staff === true && !actingInTenant;
@@ -591,8 +595,8 @@ export function OrgDashboardClient() {
 
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-      <p className="text-sm uppercase tracking-[0.18em] text-[var(--muted-foreground)]">
-        {t("eyebrow", { tenant })}
+      <p className="text-sm tracking-[0.18em] text-[var(--muted-foreground)]">
+        {roleText ? t("eyebrow", { role: roleText, tenant }) : tenant}
         {!blockOrgMetrics && canViewReports
           ? statusLabel
             ? ` · ${statusLabel}`

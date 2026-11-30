@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Org;
 use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Actions\EnsureTenantMembership;
+use App\Domains\IdentityAccess\Actions\ManageOrgRole;
 use App\Domains\IdentityAccess\Actions\OrgRoleChangeGuard;
 use App\Domains\IdentityAccess\Actions\ProvisionEmployeePair;
 use App\Domains\IdentityAccess\Actions\SyncOrgUserRoles;
@@ -16,6 +17,7 @@ use App\Domains\TargetsGroups\Support\ResolveDepartmentFields;
 use App\Domains\TargetsGroups\Support\TargetProfileFields;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\ApiPagination;
 use App\Support\ListQuery;
@@ -159,6 +161,24 @@ class OrgUserController extends Controller
         PublishLive::org([LiveTopics::USERS, LiveTopics::REPORTS_DETAILED]);
 
         return new UserResource($user);
+    }
+
+    /**
+     * Role names the signed-in member may assign. Permission sets stay on the roles admin API.
+     */
+    public function assignableRoles(Request $request, OrgRoleChangeGuard $guard, ManageOrgRole $roles): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json([
+            'data' => $guard->assignableRoles($actor, (string) tenant('id'), $roles)
+                ->map(fn (Role $role): array => [
+                    'id' => $role->id,
+                    'name' => $role->name,
+                ])
+                ->values(),
+        ]);
     }
 
     public function syncRoles(

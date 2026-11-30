@@ -20,8 +20,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace?: string) => (key: string) =>
-    namespace ? `${namespace}.${key}` : key,
+  useTranslations: (namespace?: string) => (key: string) => {
+    if (namespace === "org.roles.roleLabels" && key === "orgAdmin") {
+      return "Org Admin";
+    }
+    return namespace ? `${namespace}.${key}` : key;
+  },
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -130,7 +134,7 @@ describe("OrgShell profile block", () => {
     const sidebar = await findSidebar();
     await within(sidebar).findByText("Ada Lovelace");
 
-    expect(within(sidebar).getByText("org_admin . Finance")).toBeTruthy();
+    expect(within(sidebar).getByText("Org Admin . Finance")).toBeTruthy();
     expect(within(sidebar).getAllByText("ada@itneck.test")).toHaveLength(1);
     expect(lastUploaderProps()?.name).toBe("Ada Lovelace");
     expect(lastUploaderProps()?.email).toBe("ada@itneck.test");
@@ -169,7 +173,7 @@ describe("OrgShell profile block", () => {
     const drawer = document.getElementById("org-mobile-nav");
     expect(drawer).not.toBeNull();
     expect(within(drawer!).getByText("Ada Lovelace")).toBeTruthy();
-    expect(within(drawer!).getByText("org_admin . Finance")).toBeTruthy();
+    expect(within(drawer!).getByText("Org Admin . Finance")).toBeTruthy();
   });
 
   it("feeds a changed avatar back into the session user", async () => {

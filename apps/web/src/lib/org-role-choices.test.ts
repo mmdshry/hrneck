@@ -9,8 +9,8 @@ describe("roleChoicesFor", () => {
       value: "",
       options: [
         { value: "", label: "No role" },
-        { value: "learner", label: "learner" },
-        { value: "hr_manager", label: "hr_manager" },
+        { value: "learner", label: "Learner" },
+        { value: "hr_manager", label: "HR Manager" },
       ],
     });
   });
@@ -24,6 +24,11 @@ describe("roleChoicesFor", () => {
   it("keeps a stored role that is missing from the catalog so the select shows it", () => {
     const choice = roleChoicesFor(["org_admin"], catalog, "No role");
     expect(choice.value).toBe("org_admin");
-    expect(choice.options[0]).toEqual({ value: "org_admin", label: "org_admin" });
+    expect(choice.options[0]).toEqual({ value: "org_admin", label: "Org Admin" });
+  });
+
+  it("title-cases a custom role and keeps the id as the value", () => {
+    const choice = roleChoicesFor([], [{ name: "security_analyst" }], "No role");
+    expect(choice.options[1]).toEqual({ value: "security_analyst", label: "Security Analyst" });
   });
 });

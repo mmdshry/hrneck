@@ -16,6 +16,7 @@ import {
   type PageSize,
   paginationQuery,
 } from "@/lib/pagination";
+import { formatRoleLabel } from "@/lib/role-label";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError, toastWarning } from "@/lib/toast";
 import { downloadReportCsv, REPORT_CSV_ROW_CAP } from "./download-report-csv";
@@ -344,6 +345,7 @@ export function UsersSection({
 }) {
   const t = useTranslations("org.reports");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
   const { tableQuery, filters } = useServerTableFilters();
   const list = useReportSection<UserRow>("users", withSharedFilters(filters, sharedFilters));
 
@@ -372,7 +374,9 @@ export function UsersSection({
           {
             key: "roles",
             header: tCommon("roles"),
-            cell: (r) => r.roles.join(", ") || tCommon("emDash"),
+            cell: (r) =>
+              r.roles.map((name) => formatRoleLabel(name, tRoles)).filter(Boolean).join(", ") ||
+              tCommon("emDash"),
             filterValue: (r) => r.roles,
           },
           {

@@ -6,6 +6,7 @@ import { AvatarUploader } from "@/components/ui/avatar-uploader";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LocationSelect } from "@/components/ui/location-select";
+import { formatRoleLabel } from "@/lib/role-label";
 import { Select } from "@/components/ui/select";
 import {
   PREFERRED_LANGUAGE_OPTIONS,
@@ -86,6 +87,7 @@ export function IdentityStep({
 }: IdentityStepProps) {
   const t = useTranslations("org.employees");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
   return (
     <div className="space-y-4">
       {avatar ? (
@@ -158,7 +160,7 @@ export function IdentityStep({
                 <option value="">{t("noRole")}</option>
                 {createSignIn.roleOptions.map((role) => (
                   <option key={role.id} value={role.name}>
-                    {role.name}
+                    {formatRoleLabel(role.name, tRoles)}
                   </option>
                 ))}
               </Select>

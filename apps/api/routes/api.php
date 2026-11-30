@@ -158,6 +158,7 @@ Route::prefix('v1')->group(function (): void {
             });
 
             Route::middleware('permission:'.OrgPermissionCatalog::USERS_MANAGE)->group(function (): void {
+                Route::get('/users/assignable-roles', [OrgUserController::class, 'assignableRoles']);
                 Route::post('/users', [OrgUserController::class, 'store']);
                 Route::patch('/users/{user}', [OrgUserController::class, 'update']);
                 Route::put('/users/{user}/roles', [OrgUserController::class, 'syncRoles']);

@@ -695,7 +695,7 @@
     "dashboard": {
       "title": "Organisations-Dashboard",
       "description": "Kennzahlen für die Module, auf die Sie in diesem Mandanten zugreifen können.",
-      "eyebrow": "Mandanten-Admin · {tenant}",
+      "eyebrow": "{role} · {tenant}",
       "loadingMetrics": "Kennzahlen werden geladen…",
       "empty": "Keine Dashboard-Kennzahlen für Ihre aktuellen Berechtigungen.",
       "quickAccess": "Schnellzugriff",
@@ -1251,6 +1251,13 @@
           "label": "Ankündigungen verwalten",
           "description": "Ankündigungen für Mitarbeitende veröffentlichen und entfernen."
         }
+      },
+      "roleLabels": {
+        "orgAdmin": "Org-Admin",
+        "hrManager": "HR-Manager",
+        "learner": "Lernende",
+        "platformSuperAdmin": "Plattform-Super-Admin",
+        "platformAgent": "Plattform-Agent"
       }
     },
     "reports": {

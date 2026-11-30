@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, ensureCsrf } from "@/lib/api";
+import { formatRoleLabel } from "@/lib/role-label";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { PermissionCheckboxGrid } from "./permission-checkbox-grid";
@@ -30,6 +31,8 @@ export function EditRolePermissionsDialog({
 }: EditRolePermissionsDialogProps) {
   const t = useTranslations("org.roles");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
+  const roleLabel = formatRoleLabel(role.name, tRoles);
   const [selected, setSelected] = useState<string[]>(role.permissions);
   const [saving, setSaving] = useState(false);
 
@@ -50,7 +53,7 @@ export function EditRolePermissionsDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ permissions: selected }),
       });
-      toastSuccess(t("roleUpdated", { name: role.name }));
+      toastSuccess(t("roleUpdated", { name: roleLabel }));
       await onSaved(role.id, selected);
     } catch (err) {
       toastError(err instanceof Error ? err.message : tCommon("updateFailed"));
@@ -64,7 +67,7 @@ export function EditRolePermissionsDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={t("permissionsTitle", { name: role.name })}
+      title={t("permissionsTitle", { name: roleLabel })}
       description={readOnly ? t("builtInManaged") : undefined}
       size="lg"
       busy={saving}

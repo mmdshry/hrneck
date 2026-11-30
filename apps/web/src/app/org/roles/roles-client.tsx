@@ -24,6 +24,7 @@ import {
 } from "@/lib/pagination";
 import type { SessionUser } from "@/lib/session";
 import { matchesCells } from "@/lib/table-filter";
+import { formatRoleLabel } from "@/lib/role-label";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError } from "@/lib/toast";
 import { CreateRoleDialog } from "./create-role-dialog";
@@ -41,6 +42,7 @@ const LOCKED_ROLE_NAME = "org_admin";
 export function RolesClient() {
   const t = useTranslations("org.roles");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
   const tenant = resolveTenant();
   const channel = tenant ? orgLiveChannel(tenant, "roles") : null;
   const [session, setSession] = useState<SessionUser | null>(null);
@@ -71,7 +73,7 @@ export function RolesClient() {
     ) => {
       const filtered = items.filter((role) =>
         matchesCells(q, columnFilters, {
-          name: role.name,
+          name: `${formatRoleLabel(role.name, tRoles)} ${role.name}`,
           permissions: role.permissions.join(" "),
         }),
       );
@@ -80,7 +82,7 @@ export function RolesClient() {
       setMeta(sliced.meta);
       setPage(sliced.meta.current_page);
     },
-    [],
+    [tRoles],
   );
 
   const onPayload = useCallback((payload: RolesPayload) => {
@@ -191,7 +193,7 @@ export function RolesClient() {
       header: tCommon("name"),
       accessorKey: "name",
       sticky: true,
-      cell: (role) => role.name,
+      cell: (role) => formatRoleLabel(role.name, tRoles),
     },
     {
       id: "permissions",

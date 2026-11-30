@@ -695,7 +695,7 @@
     "dashboard": {
       "title": "Tableau de bord de l’organisation",
       "description": "Métriques pour les modules auxquels vous avez accès dans ce locataire.",
-      "eyebrow": "Admin du locataire · {tenant}",
+      "eyebrow": "{role} · {tenant}",
       "loadingMetrics": "Chargement des métriques…",
       "empty": "Aucune métrique du tableau de bord pour vos permissions actuelles.",
       "quickAccess": "Accès rapide",
@@ -1251,6 +1251,13 @@
           "label": "Gérer les annonces",
           "description": "Publier et supprimer des annonces pour les employés."
         }
+      },
+      "roleLabels": {
+        "orgAdmin": "Admin org",
+        "hrManager": "Responsable RH",
+        "learner": "Apprenant",
+        "platformSuperAdmin": "Super-admin plateforme",
+        "platformAgent": "Agent plateforme"
       }
     },
     "reports": {

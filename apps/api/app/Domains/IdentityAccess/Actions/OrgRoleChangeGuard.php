@@ -42,6 +42,28 @@ final class OrgRoleChangeGuard
     }
 
     /**
+     * Roles this actor may grant in the tenant. Same rule as {@see assertCanGrantRoles}:
+     * the learner role is always included, and every other role is included only when the
+     * actor already holds each of its permissions. org_admin counts as the full catalog.
+     *
+     * @return Collection<int, Role>
+     */
+    public function assignableRoles(User $actor, string $tenantId, ManageOrgRole $roles): Collection
+    {
+        $previousTeam = getPermissionsTeamId();
+        $listed = $roles->list($tenantId);
+        setPermissionsTeamId($tenantId);
+
+        try {
+            return $listed
+                ->filter(fn (Role $role): bool => $this->actorCanGrantRole($actor, $role))
+                ->values();
+        } finally {
+            setPermissionsTeamId($previousTeam);
+        }
+    }
+
+    /**
      * Roles newly added by this request must only carry permissions the actor already holds.
      *
      * @param  list<string>  $requestedRoleNames
@@ -129,6 +151,27 @@ final class OrgRoleChangeGuard
                 'permissions' => ['At least one active member must keep role management.'],
             ]);
         }
+    }
+
+    private function actorCanGrantRole(User $actor, Role $role): bool
+    {
+        if (in_array($role->name, self::BASELINE_ROLES, true)) {
+            return true;
+        }
+
+        $permissions = $role->permissions->pluck('name')->all();
+        if ($role->name === OrgPermissionCatalog::ORG_ADMIN) {
+            // ensureOrgAdminRole re-syncs org_admin to the full catalog, even when the row is missing some.
+            $permissions = array_values(array_unique([...$permissions, ...OrgPermissionCatalog::all()]));
+        }
+
+        foreach ($permissions as $permission) {
+            if (! $actor->can($permission)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -695,7 +695,7 @@
     "dashboard": {
       "title": "Panel de la organización",
       "description": "Métricas de los módulos a los que puede acceder en este inquilino.",
-      "eyebrow": "Admin del inquilino · {tenant}",
+      "eyebrow": "{role} · {tenant}",
       "loadingMetrics": "Cargando métricas…",
       "empty": "No hay métricas del panel para sus permisos actuales.",
       "quickAccess": "Acceso rápido",
@@ -1251,6 +1251,13 @@
           "label": "Gestionar anuncios",
           "description": "Publicar y eliminar anuncios para los empleados."
         }
+      },
+      "roleLabels": {
+        "orgAdmin": "Admin de la org",
+        "hrManager": "Responsable de RR. HH.",
+        "learner": "Alumno",
+        "platformSuperAdmin": "Superadmin de plataforma",
+        "platformAgent": "Agente de plataforma"
       }
     },
     "reports": {

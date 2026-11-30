@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { LogIn, LogOut, Menu, X } from "lucide-react";
 import {
   useEffect,
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { api, ensureCsrf, fetchSessionUser, signOut as apiSignOut } from "@/lib/api";
 import { type NavItem, visibleOrgNav } from "@/lib/org-nav";
 import { isOrgRouteDenied } from "@/lib/org-route-permissions";
+import { formatRoleLabel } from "@/lib/role-label";
 import { matchOrgMembership, type SessionUser } from "@/lib/session";
 import { clearTenant, resolveTenant, setTenant } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
@@ -99,6 +101,7 @@ function SidebarUserProfile({
   user: SessionUser | null;
   onAvatarChanged?: (url: string | null) => void;
 }) {
+  const tRoles = useTranslations("org.roles.roleLabels");
   const userEmail = user?.email ?? null;
   if (!authChecked || !userEmail) {
     return null;
@@ -107,7 +110,7 @@ function SidebarUserProfile({
   const displayName = user?.name?.trim() || userEmail;
   const operatorRole = (user?.roles ?? []).find((role) => role !== "learner");
   const profileLine = operatorRole
-    ? [operatorRole, user?.department].filter(Boolean).join(" . ")
+    ? [formatRoleLabel(operatorRole, tRoles), user?.department].filter(Boolean).join(" . ")
     : [user?.job_title, user?.target_department].filter(Boolean).join(" . ");
 
   return (

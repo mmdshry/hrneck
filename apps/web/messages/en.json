@@ -695,7 +695,7 @@
     "dashboard": {
       "title": "Organization dashboard",
       "description": "Metrics for the modules you can access in this tenant.",
-      "eyebrow": "Tenant admin · {tenant}",
+      "eyebrow": "{role} · {tenant}",
       "loadingMetrics": "Loading metrics…",
       "empty": "No dashboard metrics for your current permissions.",
       "quickAccess": "Quick access",
@@ -1251,6 +1251,13 @@
           "label": "Manage announcements",
           "description": "Publish and remove announcements for employees."
         }
+      },
+      "roleLabels": {
+        "orgAdmin": "Org Admin",
+        "hrManager": "HR Manager",
+        "learner": "Learner",
+        "platformSuperAdmin": "Platform Super Admin",
+        "platformAgent": "Platform Agent"
       }
     },
     "reports": {

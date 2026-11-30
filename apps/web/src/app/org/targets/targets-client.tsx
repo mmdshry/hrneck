@@ -18,6 +18,7 @@ import { formatDateTimeCompact } from "@/lib/format-datetime";
 import { api, apiOptional, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { serializeDataTableQuery } from "@/lib/data-table-query";
 import { roleChoicesFor } from "@/lib/org-role-choices";
+import { formatRoleLabel } from "@/lib/role-label";
 import { orgLiveChannel } from "@/lib/live-topics";
 import {
   DEFAULT_PAGE_SIZE,
@@ -48,7 +49,6 @@ type TargetsPayload = {
 type OrgRole = {
   id: number;
   name: string;
-  permissions: string[];
 };
 
 function formatDateCell(value: string | null | undefined): string {
@@ -98,6 +98,8 @@ function targetCells(target: Target, timeZone: string): Record<string, string> {
 export function TargetsClient() {
   const t = useTranslations("org.employees");
   const tCommon = useTranslations("common");
+  const tRoles = useTranslations("org.roles.roleLabels");
+  const labelFor = (name: string) => formatRoleLabel(name, tRoles);
   const orgTimeZone = useOrgTimezone();
   const statusOptions = useEmployeeStatusOptions();
   const employmentTypeOptions = useEmploymentTypeOptions();
@@ -181,8 +183,8 @@ export function TargetsClient() {
       if (cancelled) return;
       setSession(me);
       setSessionReady(true);
-      if (me && hasPermission(me, "org.roles.manage")) {
-        const res = await apiOptional<{ data: OrgRole[] }>("/api/v1/org/roles?per_page=100", {
+      if (me && hasPermission(me, "org.users.manage")) {
+        const res = await apiOptional<{ data: OrgRole[] }>("/api/v1/org/users/assignable-roles", {
           tenant: resolveTenant(),
         }).catch(() => null);
         if (cancelled || !res) return;
@@ -369,14 +371,14 @@ export function TargetsClient() {
       id: "role",
       header: tCommon("role"),
       filter: "select",
-      filterOptions: roleCatalog.map((role) => ({ label: role.name, value: role.name })),
+      filterOptions: roleCatalog.map((role) => ({ label: labelFor(role.name), value: role.name })),
       filterValue: (target) => (target.account_roles ?? []).join(" "),
       enableSorting: false,
       cell: (target) => {
         if (target.user_id == null) {
           return <span className="text-[var(--muted-foreground)]">{tCommon("emDash")}</span>;
         }
-        const choice = roleChoicesFor(target.account_roles ?? [], roleCatalog, t("noRole"));
+        const choice = roleChoicesFor(target.account_roles ?? [], roleCatalog, t("noRole"), labelFor);
         return (
           <Select
             aria-label={t("roleFor", { email: target.email })}
@@ -667,7 +669,7 @@ export function TargetsClient() {
       {modalOpen ? (
         <TargetFormWizard
           target={editing}
-          roleOptions={canManageUsers ? roleCatalog : undefined}
+          roleOptions={canManageUsers && roleCatalog.length > 0 ? roleCatalog : undefined}
           onClose={closeModal}
           onSaved={async () => {
             setTargetsPage(1);
