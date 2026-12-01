@@ -93,6 +93,16 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      # The permission tables and the permission cache use the Redis cache store, as in production.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v7
         with:
