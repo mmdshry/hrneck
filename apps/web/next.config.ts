@@ -9,6 +9,9 @@ const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
+    // Next.js forwards /api/* rewrites with only the first 10 MB of the body (its default), which truncates uploads.
+    // Keep this above the 100 MB upload validation limit in TrainingController::uploadMedia.
+    proxyClientMaxBodySize: "110mb",
   },
   cacheComponents: true,
   partialPrefetching: true,

@@ -8,6 +8,7 @@ import {
   type PostLoginUser,
   type StaffGateUser,
 } from "@/lib/session";
+import { isDotfilePath } from "@/lib/dotfile-path";
 import { hostKind, requestHost, tenantFromHostname } from "@/lib/tenant";
 
 const PROTECTED = ["/msp", "/org", "/portal"];
@@ -133,6 +134,12 @@ async function sessionUser(request: NextRequest): Promise<MeUser | null> {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Probes such as /.env or /app/.env are not app pages; answer them without rendering anything.
+  if (isDotfilePath(pathname)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   const needsAuth = isProtected(pathname);
 
   // Password reset is per organization (or the staff host). The main site only offers the organization finder.
@@ -179,11 +186,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Every page path, so dotfile probes are caught too. API, Sanctum, broadcasting and tenant rewrites
+  // are excluded: they are proxied to Laravel and do not need page middleware.
   matcher: [
-    "/msp/:path*",
-    "/org/:path*",
-    "/portal/:path*",
-    "/login",
-    "/login/:path*",
+    "/((?!api/|sanctum/|broadcasting/|t/|_next/static|_next/image|favicon.ico).*)",
   ],
 };
