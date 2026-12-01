@@ -116,7 +116,7 @@ test('announcement skips email when user opted out but keeps in-app', function (
     });
 });
 
-test('training assign notifies matching user user', function () {
+test('training assign notifies matching user', function () {
     Mail::fake();
     Event::fake([UserNotificationBroadcast::class]);
 

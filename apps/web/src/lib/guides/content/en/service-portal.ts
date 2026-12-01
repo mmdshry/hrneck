@@ -16,7 +16,7 @@ export const servicePortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal/tickets",
   overview:
-    "The service portal is the user-facing side of ticketing. Tenant access uses org.ticketing.portal—the seeded learner role includes only that permission—so paired user Users can open /portal to list and submit tickets, add notes on their own requests, and browse published KB articles. Technicians still work the queue in /org/ticketing. The portal header always links My tickets, Knowledge base, and Learn; Technician appears only when the signed-in user also has org.ticketing.tickets or org.ticketing.admin (not for learner-only accounts).",
+    "The service portal is the user-facing side of ticketing. Tenant access uses org.ticketing.portal—the seeded learner role includes only that permission—so paired users can open /portal to list and submit tickets, add notes on their own requests, and browse published KB articles. Technicians still work the queue in /org/ticketing. The portal header always links My tickets, Knowledge base, and Learn; Technician appears only when the signed-in user also has org.ticketing.tickets or org.ticketing.admin (not for learner-only accounts).",
   example: {
     title: "User reports a suspicious invoice",
     narrative:

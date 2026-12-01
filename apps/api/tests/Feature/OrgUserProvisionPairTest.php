@@ -65,7 +65,7 @@ test('creating a learner org user creates a matching user', function () {
     Tenancy::end();
 });
 
-test('creating an org admin also creates its linked user user', function () {
+test('creating an org admin also creates its linked user', function () {
     $user = app(CreateOrgUser::class)->handle(
         'itneck',
         'Ops Only',

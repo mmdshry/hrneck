@@ -78,7 +78,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Assign one or more courses",
-          body: "From Training, pick courses and user users and/or groups. You can assign a full course library item; campaigns remain the path for timed waves with reminders.",
+          body: "From Training, pick courses and users and/or groups. You can assign a full course library item; campaigns remain the path for timed waves with reminders.",
           href: "/org/training",
         },
         {

@@ -26,13 +26,11 @@ function orgUserGuardMemberWith(string $email, string $roleName, array $permissi
 }
 
 /**
- * An HR manager: manages users and users, but does not hold the full org_admin catalog.
+ * An HR manager: manages users and views reports, but does not hold the full org_admin catalog.
  */
 function orgUserGuardHrManager(): User
 {
     return orgUserGuardMemberWith('hr.manager@itneck.test', 'hr_guard_manager', [
-        OrgPermissionCatalog::USERS_MANAGE,
-        OrgPermissionCatalog::USERS_VIEW,
         OrgPermissionCatalog::USERS_MANAGE,
         OrgPermissionCatalog::USERS_VIEW,
         OrgPermissionCatalog::REPORTS_VIEW,

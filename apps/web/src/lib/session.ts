@@ -158,7 +158,7 @@ function isSelectOrgPath(path: string): boolean {
 
 /**
  * Resolve post-login destination. Honors a same-origin relative `next` unless
- * it users /msp for a non-staff user, or skips org selection when required.
+ * it targets /msp for a non-staff user, or skips org selection when required.
  */
 export function resolvePostLoginPath(
   user: PostLoginUser,
