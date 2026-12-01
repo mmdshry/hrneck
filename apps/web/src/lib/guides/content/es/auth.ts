@@ -69,7 +69,7 @@ export const authGuide: GuideModule = {
         },
         {
           title: "Alumnos y usuarios del portal",
-          body: "Mismas páginas de acceso; tras crear la sesión abren /org (admins de la org) o /portal (panel del empleado) según permisos.",
+          body: "Mismas páginas de acceso; tras crear la sesión abren /org (admins de la org) o /portal (panel del usuario) según permisos.",
         },
       ],
     },

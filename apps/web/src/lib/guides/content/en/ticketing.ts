@@ -22,7 +22,7 @@ export const ticketingGuide: GuideModule = {
   ],
   openInAppHref: "/org/ticketing",
   overview:
-    "The ticketing module covers ITIL service-desk basics for operators in /org/ticketing: desks, tickets with notes/tasks/attachments, bulk actions, procedures and escalation, SLA policies, IMAP email readers, Search All, preferences, and CSV/PDF/JSON reporting. Knowledge base articles live in their own section (/org/kb) with separate view and manage permissions, and tickets can be converted into articles from there. Employees submit and track work in the separate service portal (/portal)—see that guide for end-user steps. Ticketing permissions are org.ticketing.tickets, .admin, .reports, .view_all, and .portal, with seeded sd_* roles and the kb_admin role.",
+    "The ticketing module covers ITIL service-desk basics for operators in /org/ticketing: desks, tickets with notes/tasks/attachments, bulk actions, procedures and escalation, SLA policies, IMAP email readers, Search All, preferences, and CSV/PDF/JSON reporting. Knowledge base articles live in their own section (/org/kb) with separate view and manage permissions, and tickets can be converted into articles from there. Users submit and track work in the separate service portal (/portal)—see that guide for end-user steps. Ticketing permissions are org.ticketing.tickets, .admin, .reports, .view_all, and .portal, with seeded sd_* roles and the kb_admin role.",
   example: {
     title: "Phishing report becomes KB article",
     narrative:
@@ -124,7 +124,7 @@ export const ticketingGuide: GuideModule = {
       steps: [
         {
           title: "Author and publish articles",
-          body: "Create, edit, publish/unpublish, or delete KB articles. Unpublished drafts stay off the employee portal.",
+          body: "Create, edit, publish/unpublish, or delete KB articles. Unpublished drafts stay off the user portal.",
           href: "/org/kb",
         },
         {
@@ -191,7 +191,7 @@ export const ticketingGuide: GuideModule = {
     ],
     annotations: [
       { label: "Desks", note: "ITIL desks share stage patterns but keep separate queues." },
-      { label: "Portal", note: "Employees submit via /portal/tickets, not the org queue." },
+      { label: "Portal", note: "Users submit via /portal/tickets, not the org queue." },
     ],
   },
   related: [

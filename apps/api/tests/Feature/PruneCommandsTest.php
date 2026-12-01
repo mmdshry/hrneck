@@ -10,10 +10,10 @@ use Stancl\Tenancy\Facades\Tenancy;
 test('hrneck prune-activity-logs deletes only rows older than retention', function () {
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
 
-    $old = activity('targets')->log('old target event');
+    $old = activity('org_users')->log('old user event');
     $old->forceFill(['created_at' => now()->subDays(200)])->save();
 
-    $fresh = activity('targets')->log('fresh target event');
+    $fresh = activity('org_users')->log('fresh user event');
     $fresh->forceFill(['created_at' => now()->subDays(10)])->save();
 
     $oldId = $old->id;

@@ -13,11 +13,11 @@ class SeedLoadTestCommand extends Command
 {
     protected $signature = 'hrneck:seed-load-test
         {--orgs=50 : Number of loadtest tenant organizations}
-        {--per-org=500 : Targets per loadtest organization}
-        {--itneck-targets=50000 : Extra targets inside itneck}
+        {--per-org=500 : OrgUsers per loadtest organization}
+        {--itneck-org-users=50000 : Extra orgUsers inside itneck}
         {--chunk=500 : Bulk insert chunk size}';
 
-    protected $description = 'Seed load-test tenants/targets (prefixed loadtest-; local use only)';
+    protected $description = 'Seed load-test tenants/users (prefixed loadtest-; local use only)';
 
     /** @var list<string> */
     private array $industries = [
@@ -49,14 +49,14 @@ class SeedLoadTestCommand extends Command
     {
         $orgs = max(0, (int) $this->option('orgs'));
         $perOrg = max(0, (int) $this->option('per-org'));
-        $itneckTargets = max(0, (int) $this->option('itneck-targets'));
+        $itneckOrgUsers = max(0, (int) $this->option('itneck-org-users'));
         $chunk = max(50, (int) $this->option('chunk'));
 
         $this->warn('Load-test seed creates extra tenant databases. Local testing only.');
-        $this->line("orgs={$orgs} per-org={$perOrg} itneck-targets={$itneckTargets} chunk={$chunk}");
+        $this->line("orgs={$orgs} per-org={$perOrg} itneck-users={$itneckOrgUsers} chunk={$chunk}");
 
         $base = (string) config('brand.tenancy_base_domain', 'hrneck.test');
-        $bar = $this->output->createProgressBar($orgs + ($itneckTargets > 0 ? 1 : 0));
+        $bar = $this->output->createProgressBar($orgs + ($itneckOrgUsers > 0 ? 1 : 0));
         $bar->start();
 
         for ($i = 1; $i <= $orgs; $i++) {
@@ -64,12 +64,12 @@ class SeedLoadTestCommand extends Command
             $this->ensureTenant($slug, $i, $base);
             Artisan::call('tenants:migrate', ['--tenants' => [$slug], '--force' => true]);
             Tenancy::initialize(Tenant::query()->findOrFail($slug));
-            $this->seedTargetsAndGroups($slug, $perOrg, $chunk, 'u'.$i);
+            $this->seedOrgUsersAndGroups($slug, $perOrg, $chunk, 'u'.$i);
             Tenancy::end();
             $bar->advance();
         }
 
-        if ($itneckTargets > 0) {
+        if ($itneckOrgUsers > 0) {
             $itneck = Tenant::query()->find('itneck');
             if (! $itneck) {
                 $this->error('Tenant itneck not found — run DemoSeeder first.');
@@ -79,7 +79,7 @@ class SeedLoadTestCommand extends Command
                 return self::FAILURE;
             }
             Tenancy::initialize($itneck);
-            $this->seedTargetsAndGroups('itneck', $itneckTargets, $chunk, 'u-itneck');
+            $this->seedOrgUsersAndGroups('itneck', $itneckOrgUsers, $chunk, 'u-itneck');
             Tenancy::end();
             $bar->advance();
         }
@@ -101,7 +101,7 @@ class SeedLoadTestCommand extends Command
                 'id' => $slug,
                 'name' => 'Load Test Org '.$index,
                 'industry' => $this->industries[($index - 1) % count($this->industries)],
-                'employee_band' => $this->bands[($index - 1) % count($this->bands)],
+                'headcount_band' => $this->bands[($index - 1) % count($this->bands)],
                 'status' => $index % 7 === 0 ? 'inactive' : 'active',
                 'training_enabled' => $index % 4 !== 0,
                 'data' => json_encode(['tenancy_db_name' => $dbName], JSON_THROW_ON_ERROR),
@@ -119,21 +119,21 @@ class SeedLoadTestCommand extends Command
         DB::statement("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     }
 
-    private function seedTargetsAndGroups(string $tenantKey, int $count, int $chunk, string $emailPrefix): void
+    private function seedOrgUsersAndGroups(string $tenantKey, int $count, int $chunk, string $emailPrefix): void
     {
         if ($count <= 0) {
             return;
         }
 
-        $existingIds = DB::table('targets')
+        $existingIds = DB::table('org_users')
             ->where(function ($q): void {
                 $q->where('external_id', 'like', LoadTestMarkers::EXTERNAL_ID_PREFIX.'%')
                     ->orWhere('email', 'like', '%@'.LoadTestMarkers::EMAIL_DOMAIN);
             })
             ->pluck('id');
         if ($existingIds->isNotEmpty()) {
-            DB::table('group_target')->whereIn('target_id', $existingIds)->delete();
-            DB::table('targets')->whereIn('id', $existingIds)->delete();
+            DB::table('group_org_user')->whereIn('org_user_id', $existingIds)->delete();
+            DB::table('org_users')->whereIn('id', $existingIds)->delete();
         }
         $groupIds = DB::table('groups')
             ->where(function ($q): void {
@@ -142,7 +142,7 @@ class SeedLoadTestCommand extends Command
             })
             ->pluck('id');
         if ($groupIds->isNotEmpty()) {
-            DB::table('group_target')->whereIn('group_id', $groupIds)->delete();
+            DB::table('group_org_user')->whereIn('group_id', $groupIds)->delete();
             DB::table('groups')->whereIn('id', $groupIds)->delete();
         }
 
@@ -151,25 +151,25 @@ class SeedLoadTestCommand extends Command
         for ($n = 1; $n <= $count; $n++) {
             $dept = $this->departments[($n - 1) % count($this->departments)];
             $rows[] = [
-                'email' => LoadTestMarkers::targetEmail($emailPrefix.'-'.$n),
+                'email' => LoadTestMarkers::orgUserEmail($emailPrefix.'-'.$n),
                 'first_name' => $this->firstNames[($n - 1) % count($this->firstNames)],
                 'last_name' => $this->lastNames[($n + 3) % count($this->lastNames)],
                 'department' => $dept,
                 'status' => $n % 17 === 0 ? 'inactive' : 'active',
-                'external_id' => LoadTestMarkers::targetExternalId($tenantKey, $n),
+                'external_id' => LoadTestMarkers::orgUserExternalId($tenantKey, $n),
                 'risk_score' => ($n * 7) % 101,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
             if (count($rows) >= $chunk) {
-                DB::table('targets')->upsert($rows, ['email'], [
+                DB::table('org_users')->upsert($rows, ['email'], [
                     'first_name', 'last_name', 'department', 'status', 'external_id', 'risk_score', 'updated_at',
                 ]);
                 $rows = [];
             }
         }
         if ($rows !== []) {
-            DB::table('targets')->upsert($rows, ['email'], [
+            DB::table('org_users')->upsert($rows, ['email'], [
                 'first_name', 'last_name', 'department', 'status', 'external_id', 'risk_score', 'updated_at',
             ]);
         }
@@ -187,21 +187,21 @@ class SeedLoadTestCommand extends Command
                 ]);
             }
 
-            $targetIds = DB::table('targets')
+            $orgUserIds = DB::table('org_users')
                 ->where('department', $dept)
                 ->where('external_id', 'like', LoadTestMarkers::EXTERNAL_ID_PREFIX.'%')
                 ->limit(100)
                 ->pluck('id');
 
             $pivots = [];
-            foreach ($targetIds as $targetId) {
+            foreach ($orgUserIds as $orgUserId) {
                 $pivots[] = [
                     'group_id' => $groupId,
-                    'target_id' => $targetId,
+                    'org_user_id' => $orgUserId,
                 ];
             }
             if ($pivots !== []) {
-                DB::table('group_target')->upsert($pivots, ['group_id', 'target_id']);
+                DB::table('group_org_user')->upsert($pivots, ['group_id', 'org_user_id']);
             }
         }
     }

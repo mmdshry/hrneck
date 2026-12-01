@@ -31,10 +31,6 @@ final class OrgPermissionCatalog
 
     public const ROLES_MANAGE = 'org.roles.manage';
 
-    public const TARGETS_MANAGE = 'org.targets.manage';
-
-    public const TARGETS_VIEW = 'org.targets.view';
-
     public const DEPARTMENTS_MANAGE = 'org.departments.manage';
 
     public const DEPARTMENTS_VIEW = 'org.departments.view';
@@ -107,8 +103,6 @@ final class OrgPermissionCatalog
             self::USERS_MANAGE,
             self::USERS_VIEW,
             self::ROLES_MANAGE,
-            self::TARGETS_MANAGE,
-            self::TARGETS_VIEW,
             self::DEPARTMENTS_MANAGE,
             self::DEPARTMENTS_VIEW,
             self::GROUPS_MANAGE,
@@ -138,7 +132,7 @@ final class OrgPermissionCatalog
 
     /**
      * Permissions that open a page in the organization workspace (/org). An account holding none
-     * of these is an employee-only account and lands on the employee dashboard after sign-in.
+     * of these is a user-only account and lands on the user dashboard after sign-in.
      *
      * @return list<string>
      */
@@ -148,8 +142,6 @@ final class OrgPermissionCatalog
             self::USERS_VIEW,
             self::USERS_MANAGE,
             self::ROLES_MANAGE,
-            self::TARGETS_VIEW,
-            self::TARGETS_MANAGE,
             self::DEPARTMENTS_VIEW,
             self::DEPARTMENTS_MANAGE,
             self::GROUPS_VIEW,
@@ -218,8 +210,6 @@ final class OrgPermissionCatalog
             'hr_manager' => [
                 self::USERS_MANAGE,
                 self::USERS_VIEW,
-                self::TARGETS_MANAGE,
-                self::TARGETS_VIEW,
                 self::DEPARTMENTS_MANAGE,
                 self::DEPARTMENTS_VIEW,
                 self::GROUPS_VIEW,
@@ -237,7 +227,6 @@ final class OrgPermissionCatalog
                 self::AUDIT_VIEW,
                 self::REPORTS_VIEW,
                 self::USERS_VIEW,
-                self::TARGETS_VIEW,
                 self::DEPARTMENTS_VIEW,
                 self::GROUPS_VIEW,
                 self::CAMPAIGNS_VIEW,
@@ -250,7 +239,7 @@ final class OrgPermissionCatalog
                 self::CAMPAIGNS_VIEW,
                 self::TRAINING_VIEW,
                 self::GROUPS_VIEW,
-                self::TARGETS_VIEW,
+                self::USERS_VIEW,
                 self::REPORTS_VIEW,
             ],
             'it_viewer' => [

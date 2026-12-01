@@ -15,14 +15,14 @@ use Illuminate\Support\Facades\Hash;
 trait SeedsStandardDemoTenants
 {
     /**
-     * @return list<array{id: string, name: string, industry: string, employee_band: string}>
+     * @return list<array{id: string, name: string, industry: string, headcount_band: string}>
      */
     protected function standardDemoOrgs(): array
     {
         return [
-            ['id' => 'itneck', 'name' => 'ITneck', 'industry' => 'Technology', 'employee_band' => '11-50'],
-            ['id' => 'test', 'name' => 'Test Org', 'industry' => 'Education', 'employee_band' => '1-10'],
-            ['id' => 'company', 'name' => 'Company Org', 'industry' => 'Healthcare', 'employee_band' => '51-200'],
+            ['id' => 'itneck', 'name' => 'ITneck', 'industry' => 'Technology', 'headcount_band' => '11-50'],
+            ['id' => 'test', 'name' => 'Test Org', 'industry' => 'Education', 'headcount_band' => '1-10'],
+            ['id' => 'company', 'name' => 'Company Org', 'industry' => 'Healthcare', 'headcount_band' => '51-200'],
         ];
     }
 
@@ -94,7 +94,7 @@ trait SeedsStandardDemoTenants
                 'id' => $org['id'],
                 'name' => $org['name'],
                 'industry' => $org['industry'],
-                'employee_band' => $org['employee_band'],
+                'headcount_band' => $org['headcount_band'],
                 'status' => 'active',
                 'training_enabled' => true,
                 'data' => json_encode(['tenancy_db_name' => config('tenancy.database.prefix').$org['id']], JSON_THROW_ON_ERROR),
@@ -119,7 +119,7 @@ trait SeedsStandardDemoTenants
     /**
      * Create the org admin account for each standard demo tenant.
      *
-     * Call after {@see migrateAndSeedTenantSamples()}: every organization account gets a Target
+     * Call after {@see migrateAndSeedTenantSamples()}: every organization account gets a OrgUser
      * in its tenant database, so the tenant schema must exist before accounts are created.
      */
     protected function seedStandardDemoOrgAdmins(): void

@@ -30,8 +30,8 @@ class SendTrainingReminderJob implements ShouldQueue
 
     public function handle(TenantAddress $addresses): void
     {
-        $recipient = CampaignRecipient::query()->with(['target', 'campaign'])->find($this->recipientId);
-        if (! $recipient?->target || ! $recipient->campaign) {
+        $recipient = CampaignRecipient::query()->with(['orgUser', 'campaign'])->find($this->recipientId);
+        if (! $recipient?->orgUser || ! $recipient->campaign) {
             return;
         }
 
@@ -39,8 +39,8 @@ class SendTrainingReminderJob implements ShouldQueue
             return;
         }
 
-        $targetEmail = (string) $recipient->target->email;
-        if (! app(NotificationEmailGate::class)->allows($targetEmail)) {
+        $orgUserEmail = (string) $recipient->orgUser->email;
+        if (! app(NotificationEmailGate::class)->allows($orgUserEmail)) {
             return;
         }
 
@@ -63,7 +63,7 @@ class SendTrainingReminderJob implements ShouldQueue
                 'tenant' => $tenantId,
                 'course' => $assignment->course_id,
                 'enrollment' => $assignment->enrollment_id,
-                'target' => $recipient->target_id,
+                'org_user' => $recipient->org_user_id,
                 'assignment' => $assignment->id,
             ], static fn ($value): bool => $value !== null && $value !== '');
 
@@ -77,11 +77,11 @@ class SendTrainingReminderJob implements ShouldQueue
         $subject = config('brand.short').' training: '.$topic;
 
         try {
-            Mail::to($recipient->target->email)->send(new BrandedNotificationMail(
+            Mail::to($recipient->orgUser->email)->send(new BrandedNotificationMail(
                 subjectLine: $subject,
                 title: 'Training reminder',
                 lines: [
-                    "Hi {$recipient->target->first_name},",
+                    "Hi {$recipient->orgUser->first_name},",
                     'Please complete the following training:',
                 ],
                 actions: array_map(

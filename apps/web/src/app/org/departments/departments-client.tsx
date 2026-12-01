@@ -33,7 +33,7 @@ type Department = {
   id: number;
   name: string;
   is_active?: boolean;
-  targets_count?: number;
+  org_users_count?: number;
 };
 
 type DepartmentsPayload = {
@@ -49,7 +49,7 @@ function departmentCells(department: Department): Record<string, string> {
   return {
     name: department.name,
     is_active: department.is_active === false ? "0" : "1",
-    targets_count: String(department.targets_count ?? 0),
+    org_users_count: String(department.org_users_count ?? 0),
   };
 }
 
@@ -266,11 +266,11 @@ export function DepartmentsClient() {
       cell: (department) => (department.is_active === false ? tCommon("inactive") : tCommon("active")),
     },
     {
-      id: "targets_count",
-      header: tCommon("employees"),
+      id: "org_users_count",
+      header: tCommon("users"),
       filter: "none",
-      filterValue: (department) => department.targets_count ?? 0,
-      cell: (department) => department.targets_count ?? 0,
+      filterValue: (department) => department.org_users_count ?? 0,
+      cell: (department) => department.org_users_count ?? 0,
     },
     {
       id: "actions",
@@ -394,7 +394,7 @@ export function DepartmentsClient() {
           if (!open) setPendingDelete(null);
         }}
         title={t("deleteDepartment")}
-        description={`Delete department ${pendingDelete?.name}? Employees must be unassigned first.`}
+        description={`Delete department ${pendingDelete?.name}? Users must be unassigned first.`}
         confirmLabel={tCommon("delete")}
         variant="destructive"
         onConfirm={async () => {

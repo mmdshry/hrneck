@@ -2,7 +2,7 @@
 
 namespace App\Domains\Checklists\Models;
 
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $template_id
  * @property int $template_version_id
- * @property int $target_id
+ * @property int $org_user_id
  * @property string $title
  * @property string $status
  * @property array $schema_snapshot
@@ -33,7 +33,7 @@ class ChecklistInstance extends Model
     protected $fillable = [
         'template_id',
         'template_version_id',
-        'target_id',
+        'org_user_id',
         'title',
         'status',
         'schema_snapshot',
@@ -70,10 +70,10 @@ class ChecklistInstance extends Model
         return $this->belongsTo(ChecklistTemplateVersion::class, 'template_version_id');
     }
 
-    /** @return BelongsTo<Target, $this> */
-    public function target(): BelongsTo
+    /** @return BelongsTo<OrgUser, $this> */
+    public function orgUser(): BelongsTo
     {
-        return $this->belongsTo(Target::class);
+        return $this->belongsTo(OrgUser::class);
     }
 
     /** @return HasMany<ChecklistAnswer, $this> */

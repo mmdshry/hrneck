@@ -8,11 +8,11 @@ export const gettingStartedGuide: GuideModule = {
   keywords: ["onboarding", "login", "demo", "roles", "hosts", "start"],
   openInAppHref: "/org",
   overview:
-    "HRneck tenant workspaces run on {slug}.hrneck.test (or the app.hrneck.test alias). Org admins use the left sidebar to manage training, employees, checklists, ticketing, reporting, users, and settings. Guides stay public so you can review workflows before signing in.",
+    "HRneck tenant workspaces run on {slug}.hrneck.test (or the app.hrneck.test alias). Org admins use the left sidebar to manage training, users, checklists, ticketing, reporting, users, and settings. Guides stay public so you can review workflows before signing in.",
   example: {
     title: "Acme Corp first login",
     narrative:
-      "Sara (org_admin@acme.test) opens acme.hrneck.test, signs in with her MFA-backed account, lands on the org dashboard, and uses Guides to confirm SMTP and employees before launching the Q4 awareness campaign.",
+      "Sara (org_admin@acme.test) opens acme.hrneck.test, signs in with her MFA-backed account, lands on the org dashboard, and uses Guides to confirm SMTP and users before launching the Q4 awareness campaign.",
   },
   steps: [
     {
@@ -26,12 +26,12 @@ export const gettingStartedGuide: GuideModule = {
     },
     {
       title: "Scan the sidebar",
-      body: "Dashboard, Training, Checklists, Ticketing, Employees, Departments, Groups, Users, Roles, Reporting, Announcements, and Settings map 1:1 to tenant capabilities.",
+      body: "Dashboard, Training, Checklists, Ticketing, Users, Departments, Groups, Users, Roles, Reporting, Announcements, and Settings map 1:1 to tenant capabilities.",
       href: "/org",
     },
     {
       title: "Follow the start-here path",
-      body: "Import employees with the CSV mapping wizard → verify SMTP → connect onboarding packs/checklists → assign a training campaign → open Reporting. Each step has a dedicated guide.",
+      body: "Import users with the CSV mapping wizard → verify SMTP → connect onboarding packs/checklists → assign a training campaign → open Reporting. Each step has a dedicated guide.",
     },
     {
       title: "Invite operators with roles",
@@ -43,14 +43,14 @@ export const gettingStartedGuide: GuideModule = {
     title: "Operator first-week path",
     nodes: [
       { id: "login", label: "Sign in" },
-      { id: "targets", label: "Import employees" },
+      { id: "users", label: "Import users" },
       { id: "smtp", label: "Verify SMTP" },
       { id: "campaign", label: "Launch campaign" },
       { id: "report", label: "Review reports" },
     ],
     edges: [
-      { from: "login", to: "targets" },
-      { from: "targets", to: "smtp" },
+      { from: "login", to: "users" },
+      { from: "users", to: "smtp" },
       { from: "smtp", to: "campaign" },
       { from: "campaign", to: "report" },
     ],
@@ -58,7 +58,7 @@ export const gettingStartedGuide: GuideModule = {
   mock: {
     chromeTitle: "Acme · Getting started checklist",
     stats: [
-      { label: "Employees", value: "0 → 186" },
+      { label: "Users", value: "0 → 186" },
       { label: "SMTP", value: "Connected" },
       { label: "Campaigns", value: "Ready" },
     ],
@@ -68,7 +68,7 @@ export const gettingStartedGuide: GuideModule = {
       progress: 75,
     },
     rows: [
-      { title: "Import Finance + Ops employees", meta: "Done · CSV" },
+      { title: "Import Finance + Ops users", meta: "Done · CSV" },
       { title: "Confirm mail.hrneck.com SMTP", meta: "Done · Integrations" },
       { title: "Create Security Awareness Q4", meta: "Next · Campaigns" },
     ],
@@ -77,5 +77,5 @@ export const gettingStartedGuide: GuideModule = {
       { label: "Open in app", note: "Deep links jump to the live org route when authenticated." },
     ],
   },
-  related: ["auth", "targets-groups", "settings", "training", "msp"],
+  related: ["auth", "users-groups", "settings", "training", "msp"],
 };

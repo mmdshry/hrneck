@@ -21,8 +21,7 @@ function subscription(overrides: Partial<SessionSubscription> = {}): SessionSubs
     ends_at: null,
     over_limit: false,
     usage: {
-      employees: { used: 3, limit: null, over_limit: false },
-      users: { used: 2, limit: 5, over_limit: false },
+      users: { used: 3, limit: null, over_limit: false },
     },
     ...overrides,
   };
@@ -57,14 +56,13 @@ describe("SubscriptionNotice", () => {
         subscription={subscription({
           over_limit: true,
           usage: {
-            employees: { used: 9, limit: 5, over_limit: true },
-            users: { used: 2, limit: 5, over_limit: false },
+            users: { used: 9, limit: 5, over_limit: true },
           },
         })}
       />,
     );
 
-    expect(screen.getByText("overLimitBanner resources=employees")).toBeTruthy();
+    expect(screen.getByText("overLimitBanner resources=users")).toBeTruthy();
     expect(screen.queryByText(/readOnlyBanner/)).toBeNull();
   });
 });

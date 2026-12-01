@@ -166,7 +166,7 @@ describe("ConfirmDialog", () => {
   });
 
   it("shows the error message when onConfirm rejects", async () => {
-    const onConfirm = vi.fn().mockRejectedValue(new Error("Target is in use"));
+    const onConfirm = vi.fn().mockRejectedValue(new Error("User is in use"));
 
     render(
       <ConfirmDialog
@@ -182,6 +182,6 @@ describe("ConfirmDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Target is in use");
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "User is in use");
   });
 });

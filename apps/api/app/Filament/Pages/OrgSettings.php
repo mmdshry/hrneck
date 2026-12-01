@@ -3,7 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Support\FilamentTenant;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
+use App\Support\Storage\StoreQuotedUpload;
 use App\Support\TimezoneOptions;
+use App\Support\Uploads\UploadedFileStore;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -12,6 +16,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class OrgSettings extends Page
 {
@@ -70,7 +75,16 @@ class OrgSettings extends Page
                     ->disk((string) config('filesystems.training_disk', 'local'))
                     ->directory(fn (): string => 'tenants/'.(string) (tenant('id') ?: 'central').'/branding')
                     ->visibility('private')
-                    ->maxSize(2048),
+                    ->maxSize(2048)
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => app(StoreQuotedUpload::class)->handle(
+                        FilamentTenant::id(),
+                        $file,
+                        (string) config('filesystems.training_disk', 'local'),
+                        'tenants/'.(string) (tenant('id') ?: 'central').'/branding',
+                        StorageSource::BrandingLogo,
+                        'data.logo_path',
+                    ))
+                    ->helperText(UploadedFileStore::maxSizeHint(2048)),
                 TextInput::make('sending_domain')->maxLength(190),
                 TextInput::make('webhook_url')->url()->maxLength(255),
             ])
@@ -100,6 +114,7 @@ class OrgSettings extends Page
             && Storage::disk((string) config('filesystems.training_disk', 'local'))->exists($existing->logo_path)
         ) {
             Storage::disk((string) config('filesystems.training_disk', 'local'))->delete($existing->logo_path);
+            app(StorageLedger::class)->forget((string) FilamentTenant::id(), (string) config('filesystems.training_disk', 'local'), $existing->logo_path);
         }
 
         unset($data['sending_domain'], $data['webhook_url']);

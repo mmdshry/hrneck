@@ -1,0 +1,17 @@
+name = "sentry-tunnel"
+main = "worker.js"
+account_id = "5c4b6da06dfc1d739c7843c66efd8084"
+compatibility_date = "2025-09-01"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "hrneck.com/monitoring*", zone_name = "hrneck.com" },
+  { pattern = "*.hrneck.com/monitoring*", zone_name = "hrneck.com" }
+]
+
+[vars]
+# Sentry ingest host from the DSN. Not a secret.
+SENTRY_INGEST_HOST = "o4507390390501376.ingest.de.sentry.io"
+# Allowed project IDs: web (4512500821721168) and api (4512500821590096).
+SENTRY_PROJECT_IDS = "4512500821721168,4512500821590096"

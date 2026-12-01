@@ -5,8 +5,8 @@ namespace App\Http\Resources\Api\V1;
 use App\Domains\IdentityAccess\Actions\ListSignInOrganizations;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Subscriptions\Support\TenantEntitlements;
-use App\Domains\TargetsGroups\Models\Target;
-use App\Domains\TargetsGroups\Support\ResolveActiveTarget;
+use App\Domains\UsersGroups\Models\OrgUser;
+use App\Domains\UsersGroups\Support\ResolveActiveOrgUser;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -28,6 +28,7 @@ class UserResource extends JsonResource
         // Resolve staff flags before loading Spatie relations — wrong team context
         // can cache empty roles and break isPlatformStaff().
         $isPlatformStaff = $this->resource->isPlatformStaff();
+        $isSuperAdminIdentity = $this->resource->isPlatformSuperAdminIdentity();
         $staffTenantId = StaffTenant::id();
         $actingInTenant = $isPlatformStaff && is_string($staffTenantId) && $staffTenantId !== '';
 
@@ -78,6 +79,14 @@ class UserResource extends JsonResource
             setPermissionsTeamId($previousTeam);
         }
 
+        if ($isSuperAdminIdentity) {
+            // The platform super admin email ignores its organization roles and holds the full catalog in every tenant.
+            $roles = [OrgPermissionCatalog::PLATFORM_SUPER_ADMIN];
+            if ($includePermissions) {
+                $permissions = OrgPermissionCatalog::all();
+            }
+        }
+
         if ($includePermissions && $actingInTenant) {
             // Expose the same list the Gate uses so the SPA never disagrees with the API.
             $permissions = array_values(array_unique(array_merge(
@@ -97,7 +106,7 @@ class UserResource extends JsonResource
             || ($viewerId !== null && (int) $viewerId === (int) $this->id)
         );
 
-        $targetFields = $this->linkedTargetFields($activeTenantId);
+        $orgUserFields = $this->linkedOrgUserFields($activeTenantId);
 
         // Plan and usage are only exposed on auth routes (like permissions), not on user lists.
         $subscription = $includePermissions && is_string($activeTenantId) && $activeTenantId !== ''
@@ -132,8 +141,8 @@ class UserResource extends JsonResource
             'tenant_id' => $activeTenantId,
             'department_id' => $membership->department_id ?? $this->department_id,
             'department' => $membership->department ?? $this->department,
-            'job_title' => $targetFields['job_title'],
-            'target_department' => $targetFields['target_department'],
+            'job_title' => $orgUserFields['job_title'],
+            'org_user_department' => $orgUserFields['org_user_department'],
             'avatar_path' => $this->avatar_path,
             'avatar_url' => $hasAvatar
                 ? ($selfStream
@@ -158,27 +167,27 @@ class UserResource extends JsonResource
     }
 
     /**
-     * @return array{job_title: string|null, target_department: string|null}
+     * @return array{job_title: string|null, org_user_department: string|null}
      */
-    private function linkedTargetFields(?string $tenantId): array
+    private function linkedOrgUserFields(?string $tenantId): array
     {
-        $empty = ['job_title' => null, 'target_department' => null];
+        $empty = ['job_title' => null, 'org_user_department' => null];
         if (! is_string($tenantId) || $tenantId === '') {
             return $empty;
         }
 
-        if ($this->resource->relationLoaded('linkedTarget')) {
-            $target = $this->resource->getRelation('linkedTarget');
-            if (! $target instanceof Target) {
+        if ($this->resource->relationLoaded('linkedOrgUser')) {
+            $orgUser = $this->resource->getRelation('linkedOrgUser');
+            if (! $orgUser instanceof OrgUser) {
                 return $empty;
             }
 
             return [
-                'job_title' => is_string($target->job_title) && $target->job_title !== ''
-                    ? $target->job_title
+                'job_title' => is_string($orgUser->job_title) && $orgUser->job_title !== ''
+                    ? $orgUser->job_title
                     : null,
-                'target_department' => is_string($target->department) && $target->department !== ''
-                    ? $target->department
+                'org_user_department' => is_string($orgUser->department) && $orgUser->department !== ''
+                    ? $orgUser->department
                     : null,
             ];
         }
@@ -196,17 +205,17 @@ class UserResource extends JsonResource
                 $initialized = true;
             }
 
-            $target = app(ResolveActiveTarget::class)->forUser($this->resource);
-            if ($target === null) {
+            $orgUser = app(ResolveActiveOrgUser::class)->forUser($this->resource);
+            if ($orgUser === null) {
                 return $empty;
             }
 
             return [
-                'job_title' => is_string($target->job_title) && $target->job_title !== ''
-                    ? $target->job_title
+                'job_title' => is_string($orgUser->job_title) && $orgUser->job_title !== ''
+                    ? $orgUser->job_title
                     : null,
-                'target_department' => is_string($target->department) && $target->department !== ''
-                    ? $target->department
+                'org_user_department' => is_string($orgUser->department) && $orgUser->department !== ''
+                    ? $orgUser->department
                     : null,
             ];
         } finally {

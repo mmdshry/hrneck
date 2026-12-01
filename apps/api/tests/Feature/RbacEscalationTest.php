@@ -2,6 +2,7 @@
 
 use App\Domains\AnalyticsReporting\Jobs\SendScheduledReportJob;
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
+use App\Domains\IdentityAccess\Actions\OrgRoleChangeGuard;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Realtime\Support\LiveChannelGate;
 use App\Domains\Realtime\Support\LiveTopics;
@@ -11,6 +12,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Stancl\Tenancy\Facades\Tenancy;
 
 /**
@@ -145,23 +147,25 @@ test('role admins cannot assign org_admin or create an org_admin user', function
         OrgPermissionCatalog::ROLES_MANAGE,
         OrgPermissionCatalog::REPORTS_VIEW,
     ]);
-    $target = app(CreateOrgUser::class)->handle('itneck', 'Target', 'target.member@itneck.test', 'DemoPass!234', []);
+    $orgUser = app(CreateOrgUser::class)->handle('itneck', 'User', 'user.member@itneck.test', 'DemoPass!234', []);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->putJson('/api/v1/org/users/'.$target->id.'/roles', ['roles' => ['org_admin']])
+        ->putJson('/api/v1/org/users/'.$orgUser->id.'/roles', ['roles' => ['org_admin']])
         ->assertForbidden();
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/users', [
-            'name' => 'Sneaky Admin',
+            'first_name' => 'Sneaky',
+            'last_name' => 'Admin',
             'email' => 'sneaky.admin@itneck.test',
             'password' => 'DemoPass!234',
+            'roles' => [OrgPermissionCatalog::ORG_ADMIN],
         ])
         ->assertForbidden();
 
-    expect(rbacRoleNamesFor($target))->not->toContain(OrgPermissionCatalog::ORG_ADMIN);
+    expect(rbacRoleNamesFor($orgUser))->not->toContain(OrgPermissionCatalog::ORG_ADMIN);
 });
 
 test('unknown permission names are rejected when creating a role', function () {
@@ -213,6 +217,21 @@ test('the last role manager cannot be deleted', function () {
         OrgPermissionCatalog::ROLES_MANAGE,
         OrgPermissionCatalog::USERS_MANAGE,
     ]);
+    rbacKeepOnlyRoleManager($lastManager);
+
+    // An actor who can delete a role manager must hold role management, which makes them a second manager,
+    // so the last-manager rule is checked on the guard itself.
+    expect(fn () => app(OrgRoleChangeGuard::class)->assertRolesManagementRemainsForUser('itneck', $lastManager, []))
+        ->toThrow(ValidationException::class);
+
+    expect(User::query()->whereKey($lastManager->id)->exists())->toBeTrue();
+});
+
+test('a user without role management cannot delete a role manager', function () {
+    $lastManager = rbacMemberWith('deletable.manager@itneck.test', 'deletable_manager', [
+        OrgPermissionCatalog::ROLES_MANAGE,
+        OrgPermissionCatalog::USERS_MANAGE,
+    ]);
     $usersAdmin = rbacMemberWith('users.only@itneck.test', 'users_only', [
         OrgPermissionCatalog::USERS_MANAGE,
     ]);
@@ -220,8 +239,8 @@ test('the last role manager cannot be deleted', function () {
 
     $this->actingAs($usersAdmin)
         ->withHeader('X-Tenant', 'itneck')
-        ->deleteJson('/api/v1/org/users/'.$lastManager->id)
-        ->assertUnprocessable();
+        ->deleteJson('/api/v1/org/users/'.orgUserRecordIdFor($lastManager))
+        ->assertForbidden();
 
     expect(User::query()->whereKey($lastManager->id)->exists())->toBeTrue();
 });

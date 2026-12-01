@@ -6,6 +6,7 @@ use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * @param  list<string>  $permissions
@@ -111,4 +112,120 @@ test('an org admin can assign the org admin role', function () {
     );
 
     expect($names)->toContain('org_admin', 'learner');
+});
+
+/**
+ * A platform super admin with no tenant membership, the same shape StaffTenantContextTest uses.
+ */
+function assignablePlatformSuperAdmin(): User
+{
+    $user = User::query()->create([
+        'name' => 'Assignable Platform Admin',
+        'email' => 'assignable.platform-'.uniqid('', true).'@hrneck.test',
+        'password' => Hash::make('DemoPass!234'),
+        'tenant_id' => null,
+    ]);
+    $user->forceFill(['email_verified_at' => now()])->save();
+
+    setPermissionsTeamId(null);
+    $user->syncRoles([OrgPermissionCatalog::PLATFORM_SUPER_ADMIN]);
+    setPermissionsTeamId(null);
+
+    return $user;
+}
+
+test('a platform super admin in an entered tenant sees and assigns org admin', function () {
+    $staff = assignablePlatformSuperAdmin();
+    $origin = ['Origin' => 'http://hrneck.test'];
+
+    $this->actingAs($staff)
+        ->withHeaders($origin)
+        ->postJson('/api/v1/msp/tenants/itneck/enter')
+        ->assertOk();
+
+    $names = assignableRoleNames(
+        $this->actingAs($staff)
+            ->withHeaders($origin + ['X-Tenant' => 'itneck'])
+            ->getJson('/api/v1/org/users/assignable-roles')
+            ->assertOk()
+            ->json('data'),
+    );
+    expect($names)->toContain('org_admin', 'learner');
+
+    $orgUser = app(CreateOrgUser::class)->handle(
+        'itneck',
+        'Promotion user',
+        'assignable.promotion@itneck.test',
+        'DemoPass!234',
+        [],
+    );
+
+    $this->actingAs($staff)
+        ->withHeaders($origin + ['X-Tenant' => 'itneck'])
+        ->putJson('/api/v1/org/users/'.$orgUser->id.'/roles', ['roles' => ['org_admin']])
+        ->assertOk();
+
+    setPermissionsTeamId('itneck');
+    expect($orgUser->fresh()->getRoleNames()->all())->toContain('org_admin');
+    setPermissionsTeamId(null);
+});
+
+test('a platform super admin can assign org admin without entering the tenant', function () {
+    $staff = assignablePlatformSuperAdmin();
+
+    $names = assignableRoleNames(
+        $this->actingAs($staff)
+            ->withHeader('X-Tenant', 'itneck')
+            ->getJson('/api/v1/org/users/assignable-roles')
+            ->assertOk()
+            ->json('data'),
+    );
+    expect($names)->toContain('org_admin');
+
+    $orgUser = app(CreateOrgUser::class)->handle(
+        'itneck',
+        'Unentered user',
+        'assignable.unentered@itneck.test',
+        'DemoPass!234',
+        [],
+    );
+
+    $this->actingAs($staff)
+        ->withHeader('X-Tenant', 'itneck')
+        ->putJson('/api/v1/org/users/'.$orgUser->id.'/roles', ['roles' => ['org_admin']])
+        ->assertOk();
+
+    setPermissionsTeamId('itneck');
+    expect($orgUser->fresh()->getRoleNames()->all())->toContain('org_admin');
+    setPermissionsTeamId(null);
+});
+
+test('a platform super admin in an entered tenant can remove org admin from a user', function () {
+    $staff = assignablePlatformSuperAdmin();
+    $origin = ['Origin' => 'http://hrneck.test'];
+
+    $this->actingAs($staff)
+        ->withHeaders($origin)
+        ->postJson('/api/v1/msp/tenants/itneck/enter')
+        ->assertOk();
+
+    $orgUser = app(CreateOrgUser::class)->handle(
+        'itneck',
+        'Demotion user',
+        'assignable.demotion@itneck.test',
+        'DemoPass!234',
+        [],
+    );
+    setPermissionsTeamId('itneck');
+    $orgUser->syncRoles(['org_admin']);
+    setPermissionsTeamId(null);
+
+    $this->actingAs($staff)
+        ->withHeaders($origin + ['X-Tenant' => 'itneck'])
+        ->putJson('/api/v1/org/users/'.$orgUser->id.'/roles', ['roles' => ['learner']])
+        ->assertOk();
+
+    setPermissionsTeamId('itneck');
+    expect($orgUser->fresh()->getRoleNames()->all())->not->toContain('org_admin');
+    setPermissionsTeamId(null);
 });

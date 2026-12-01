@@ -10,7 +10,7 @@ use App\Domains\Notifications\Actions\CreateUserNotification;
 use App\Domains\Notifications\Models\UserNotification;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\User;
 use App\Support\AppLocale;
 use Illuminate\Support\Facades\DB;
@@ -24,20 +24,20 @@ class CreateChecklistInstances
     ) {}
 
     /**
-     * @param  list<int|string>  $targetIds
+     * @param  list<int|string>  $orgUserIds
      * @param  list<int|string>  $groupIds
      * @return list<ChecklistInstance>
      */
     public function handle(
         ChecklistTemplate $template,
-        array $targetIds = [],
+        array $orgUserIds = [],
         array $groupIds = [],
         ?int $actorId = null,
         bool $requireCreated = true,
     ): array {
         if ($template->is_system) {
             throw ValidationException::withMessages([
-                'template_id' => ['Copy a system template before assigning it to employees.'],
+                'template_id' => ['Copy a system template before assigning it to users.'],
             ]);
         }
 
@@ -54,7 +54,7 @@ class CreateChecklistInstances
             ]);
         }
 
-        $resolved = array_values(array_unique(array_map('intval', $this->audience->handle($targetIds, $groupIds))));
+        $resolved = array_values(array_unique(array_map('intval', $this->audience->handle($orgUserIds, $groupIds))));
         $created = [];
 
         DB::transaction(function () use ($template, $version, $resolved, $actorId, &$created) {
@@ -62,38 +62,38 @@ class CreateChecklistInstances
                 return;
             }
 
-            $openTargetIds = ChecklistInstance::query()
+            $openOrgUserIds = ChecklistInstance::query()
                 ->where('template_id', $template->id)
-                ->whereIn('target_id', $resolved)
+                ->whereIn('org_user_id', $resolved)
                 ->whereIn('status', [
                     ChecklistInstance::STATUS_NOT_STARTED,
                     ChecklistInstance::STATUS_IN_PROGRESS,
                 ])
-                ->pluck('target_id')
+                ->pluck('org_user_id')
                 ->map(static fn ($id): int => (int) $id)
                 ->all();
-            $openSet = array_fill_keys($openTargetIds, true);
+            $openSet = array_fill_keys($openOrgUserIds, true);
 
-            $targets = Target::query()
+            $orgUsers = OrgUser::query()
                 ->whereIn('id', $resolved)
                 ->get()
-                ->keyBy(fn (Target $target): int => (int) $target->id);
-            $prefill = app(PrefillChecklistInstanceFromTarget::class);
+                ->keyBy(fn (OrgUser $orgUser): int => (int) $orgUser->id);
+            $prefill = app(PrefillChecklistInstanceFromOrgUser::class);
 
-            foreach ($resolved as $targetId) {
-                if (isset($openSet[$targetId])) {
+            foreach ($resolved as $orgUserId) {
+                if (isset($openSet[$orgUserId])) {
                     continue;
                 }
 
-                $target = $targets->get($targetId);
-                if ($target === null) {
+                $orgUser = $orgUsers->get($orgUserId);
+                if ($orgUser === null) {
                     continue;
                 }
 
                 $instance = ChecklistInstance::query()->create([
                     'template_id' => $template->id,
                     'template_version_id' => $version->id,
-                    'target_id' => $targetId,
+                    'org_user_id' => $orgUserId,
                     'title' => $template->name,
                     'status' => ChecklistInstance::STATUS_NOT_STARTED,
                     'schema_snapshot' => $version->schema_json,
@@ -103,17 +103,17 @@ class CreateChecklistInstances
 
                 $this->audit->handle(
                     'instance_created',
-                    'Checklist instance created for target',
+                    'Checklist instance created for user',
                     $instance,
                     [
                         'template_id' => $template->id,
-                        'target_id' => $targetId,
+                        'org_user_id' => $orgUserId,
                         'version' => $version->version,
                     ],
                     $actorId,
                 );
 
-                $instance = $prefill->handle($instance, $target);
+                $instance = $prefill->handle($instance, $orgUser);
                 $created[] = $instance;
             }
         });
@@ -121,7 +121,7 @@ class CreateChecklistInstances
         if ($created === []) {
             if ($requireCreated) {
                 throw ValidationException::withMessages([
-                    'target_ids' => ['No new instances created. Targets may already have an open checklist for this template.'],
+                    'org_user_ids' => ['No new instances created. Users may already have an open checklist for this template.'],
                 ]);
             }
 

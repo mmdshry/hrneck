@@ -52,7 +52,7 @@ class RecordTrainingAssignmentEvent
             if (
                 $chosen !== null
                 && (int) $chosen->course_id === (int) $enrollment->course_id
-                && (int) $chosen->target_id === (int) $enrollment->target_id
+                && (int) $chosen->org_user_id === (int) $enrollment->org_user_id
             ) {
                 return $chosen;
             }
@@ -60,7 +60,7 @@ class RecordTrainingAssignmentEvent
 
         return TrainingAssignment::query()
             ->where('course_id', $enrollment->course_id)
-            ->where('target_id', $enrollment->target_id)
+            ->where('org_user_id', $enrollment->org_user_id)
             ->whereDoesntHave('events', fn ($query) => $query->where('type', TrainingAssignmentEvent::PASSED))
             ->orderByDesc('id')
             ->first();

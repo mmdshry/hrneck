@@ -18,11 +18,11 @@ export const mspGuide: GuideModule = {
   ],
   openInAppHref: "/msp",
   overview:
-    "The MSP console at /msp is for platform staff only (platform_super_admin and platform_agent). It lists tenant organizations with industry, employee band, status, and training flags, and lets staff Open tenant admin—which enters a real staff_tenant_id context so /org loads for that customer. Use Exit tenant in the org shell banner to return to /msp.",
+    "The MSP console at /msp is for platform staff only (platform_super_admin and platform_agent). It lists tenant organizations with industry, user band, status, and training flags, and lets staff Open tenant admin—which enters a real staff_tenant_id context so /org loads for that customer. Use Exit tenant in the org shell banner to return to /msp.",
   example: {
     title: "Staff helps Acme before Q4 launch",
     narrative:
-      "Platform agent Jordan opens /msp, finds Acme (active, 100–249 employees, training on), clicks Open tenant admin, lands on /org with full permissions, verifies SMTP under Settings, then chooses Exit tenant and returns to the MSP directory.",
+      "Platform agent Jordan opens /msp, finds Acme (active, 100–249 users, training on), clicks Open tenant admin, lands on /org with full permissions, verifies SMTP under Settings, then chooses Exit tenant and returns to the MSP directory.",
   },
   steps: [
     {
@@ -32,7 +32,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "Open the MSP directory",
-      body: "Review tenants: name, industry, employee band (1–10 through 500+), active/inactive, and training on/off. Hosts follow {slug}.hrneck.test.",
+      body: "Review tenants: name, industry, user band (1–10 through 500+), active/inactive, and training on/off. Hosts follow {slug}.hrneck.test.",
       href: "/msp",
     },
     {
@@ -41,7 +41,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "Work inside /org",
-      body: "Use the normal org sidebar (training, employees, ticketing, settings, and so on). Live metrics and Guides behave like an org_admin session.",
+      body: "Use the normal org sidebar (training, users, ticketing, settings, and so on). Live metrics and Guides behave like an org_admin session.",
       href: "/org",
     },
     {

@@ -2,15 +2,15 @@
 
 namespace Database\Seeders;
 
-use App\Domains\IdentityAccess\Actions\ProvisionEmployeePair;
-use App\Domains\IdentityAccess\Jobs\SendEmployeeInviteJob;
+use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
+use App\Domains\IdentityAccess\Jobs\SendUserInviteJob;
 use App\Domains\MailDelivery\Models\SendingProfile;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Lesson;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizQuestion;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -86,7 +86,7 @@ class TenantSampleSeeder extends Seeder
 
     private function seedSampleAudience(): void
     {
-        $provision = app(ProvisionEmployeePair::class);
+        $provision = app(ProvisionOrgUserPair::class);
         $tenantId = is_string(tenant('id')) ? (string) tenant('id') : '';
         $inviteUserIds = [];
 
@@ -124,13 +124,13 @@ class TenantSampleSeeder extends Seeder
             ],
         ];
 
-        $targetMap = [];
+        $orgUserMap = [];
 
         foreach ($users as $user) {
             $email = $this->tenantScopedEmail((string) $user['email'], $tenantId !== '' ? $tenantId : 'central');
-            // Key by email (unique per tenant): account backfill can create a target for this
+            // Key by email (unique per tenant): account backfill can create a user for this
             // person before the sample runs, and a second insert on the same email would collide.
-            $target = Target::query()->updateOrCreate(
+            $orgUser = OrgUser::query()->updateOrCreate(
                 ['email' => $provision->normalizeEmail($email)],
                 [
                     'external_id' => $user['external_id'],
@@ -139,14 +139,14 @@ class TenantSampleSeeder extends Seeder
                     'status' => 'active',
                 ],
             );
-            $targetMap[$user['external_id']] = $target->id;
+            $orgUserMap[$user['external_id']] = $orgUser->id;
 
             if ($tenantId === '') {
                 continue;
             }
 
             try {
-                $pair = $provision->ensureUserForTarget($target, $tenantId, queueInvite: false);
+                $pair = $provision->ensureUserForOrgUser($orgUser, $tenantId, queueInvite: false);
                 if ($pair['created']) {
                     $inviteUserIds[] = (int) $pair['user']->id;
                 }
@@ -165,15 +165,15 @@ class TenantSampleSeeder extends Seeder
                 ],
             );
             $memberIds = collect($groupData['member_external_ids'])
-                ->map(fn (string $id) => $targetMap[$id] ?? null)
+                ->map(fn (string $id) => $orgUserMap[$id] ?? null)
                 ->filter()
                 ->values()
                 ->all();
-            $group->targets()->sync($memberIds);
+            $group->orgUsers()->sync($memberIds);
         }
 
         foreach (array_values(array_unique($inviteUserIds)) as $userId) {
-            SendEmployeeInviteJob::dispatch($userId);
+            SendUserInviteJob::dispatch($userId);
         }
     }
 

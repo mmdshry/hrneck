@@ -31,7 +31,7 @@ export const termsPt: LegalDocument = {
       id: "services",
       title: "Os Serviços",
       paragraphs: [
-        "Os Serviços incluem formação e campanhas de sensibilização para a segurança, gestão de aprendizagem, listas de verificação de RH, gestão de serviços de TI e ticketing, relatórios e exportações, portais de formandos e de serviço, e funcionalidades opcionais de assistente de IA. As funcionalidades disponíveis para um Cliente dependem do seu plano de subscrição e das definições ativadas. [TBD: state the availability target and support hours, or reference the service level agreement.]",
+        "Os Serviços incluem formação e campanhas de sensibilização para a segurança, gestão de aprendizagem, listas de verificação de RH, gestão de serviços de TI e ticketing, relatórios e exportações, portais de formandos e de serviço, e funcionalidades opcionais de assistente de IA. As funcionalidades disponíveis para um Cliente dependem do seu plano de subscrição e das definições ativadas. [TBD: state the availability user and support hours, or reference the service level agreement.]",
       ],
     },
     {
@@ -81,7 +81,7 @@ export const termsPt: LegalDocument = {
       id: "customer_responsibilities",
       title: "Responsabilidades do Cliente",
       paragraphs: [
-        "O Cliente é responsável pela exatidão e licitude das informações que fornece; por dar os avisos e obter os consentimentos exigidos para a formação e monitorização de colaboradores; por configurar os Serviços de acordo com as suas próprias políticas de HIPAA e análise de riscos; e por formar os seus próprios Utilizadores.",
+        "O Cliente é responsável pela exatidão e licitude das informações que fornece; por dar os avisos e obter os consentimentos exigidos para a formação e monitorização de utilizadores; por configurar os Serviços de acordo com as suas próprias políticas de HIPAA e análise de riscos; e por formar os seus próprios Utilizadores.",
       ],
     },
     {

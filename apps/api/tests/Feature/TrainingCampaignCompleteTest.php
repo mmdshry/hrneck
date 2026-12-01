@@ -4,10 +4,10 @@ use App\Domains\Campaigns\Actions\MaybeCompleteTrainingCampaign;
 use App\Domains\Campaigns\Jobs\SendTrainingReminderJob;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\Tenancy\Support\TenantAddress;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\Mail;
 use Stancl\Tenancy\Facades\Tenancy;
@@ -17,7 +17,7 @@ test('campaign auto-completes when all recipients are done', function () {
     Tenancy::initialize($tenant);
 
     $courseId = Course::query()->value('id');
-    $targetId = Target::query()->value('id');
+    $orgUserId = OrgUser::query()->value('id');
 
     $campaign = Campaign::query()->create([
         'name' => 'Complete me',
@@ -29,7 +29,7 @@ test('campaign auto-completes when all recipients are done', function () {
 
     CampaignRecipient::query()->create([
         'campaign_id' => $campaign->id,
-        'target_id' => $targetId,
+        'org_user_id' => $orgUserId,
         'status' => 'completed',
     ]);
 
@@ -46,7 +46,7 @@ test('cancelled campaign skips reminder job send', function () {
     Tenancy::initialize($tenant);
 
     $courseId = Course::query()->value('id');
-    $targetId = Target::query()->value('id');
+    $orgUserId = OrgUser::query()->value('id');
 
     $campaign = Campaign::query()->create([
         'name' => 'Cancelled wave',
@@ -56,13 +56,13 @@ test('cancelled campaign skips reminder job send', function () {
     $campaign->courses()->attach($courseId, ['sort_order' => 0]);
 
     $enrollment = Enrollment::query()->firstOrCreate(
-        ['course_id' => $courseId, 'target_id' => $targetId],
+        ['course_id' => $courseId, 'org_user_id' => $orgUserId],
         ['status' => 'assigned', 'progress' => 0],
     );
 
     $recipient = CampaignRecipient::query()->create([
         'campaign_id' => $campaign->id,
-        'target_id' => $targetId,
+        'org_user_id' => $orgUserId,
         'status' => 'pending',
     ]);
 
@@ -79,7 +79,7 @@ test('org can cancel a running campaign via patch', function () {
     $tenant = Tenant::query()->findOrFail('itneck');
     Tenancy::initialize($tenant);
     $courseId = Course::query()->value('id');
-    $targetIds = Target::query()->limit(1)->pluck('id')->all();
+    $orgUserIds = OrgUser::query()->limit(1)->pluck('id')->all();
     Tenancy::end();
 
     $created = $this->actingAs($user)
@@ -87,7 +87,7 @@ test('org can cancel a running campaign via patch', function () {
         ->postJson('/api/v1/org/campaigns', [
             'name' => 'To cancel',
             'course_id' => $courseId,
-            'target_ids' => $targetIds,
+            'org_user_ids' => $orgUserIds,
             'launch' => true,
         ])
         ->assertCreated();

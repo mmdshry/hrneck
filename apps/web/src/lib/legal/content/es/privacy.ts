@@ -23,7 +23,7 @@ export const privacyEs: LegalDocument = {
         "Según cómo use el cliente HRneck, tratamos en su nombre las siguientes categorías de información:",
       ],
       bullets: [
-        "Registros de personal y de destinatarios: nombres, correos electrónicos de trabajo, teléfonos, ubicaciones, números de empleado, departamentos y pertenencia a grupos.",
+        "Registros de personal y de destinatarios: nombres, correos electrónicos de trabajo, teléfonos, ubicaciones, números de usuario, departamentos y pertenencia a grupos.",
         "Registros de formación: inscripciones en cursos, progreso, resultados de cuestionarios y certificaciones de formación.",
         "Registros de simulaciones de phishing: eventos de campaña como entrega, aperturas, clics y envíos.",
         "Registros de mesa de servicio: tickets, notas, adjuntos y contenido de correos entrantes enviados a un buzón de tickets configurado.",
@@ -37,7 +37,7 @@ export const privacyEs: LegalDocument = {
       id: "phi",
       title: "Información de salud protegida",
       paragraphs: [
-        "Los registros de empleo que una entidad cubierta conserva en su calidad de empleador están excluidos de la definición de PHI (45 CFR 160.103). Los datos de formación del personal y de listas de comprobación de RR. HH. que un cliente conserva como empleador son, por lo general, registros de empleo. Esta exclusión no cubre la información de salud de pacientes o clientes que se incluya en esos registros.",
+        "Los registros de empleo que una entidad cubierta conserva en su calidad de usuarior están excluidos de la definición de PHI (45 CFR 160.103). Los datos de formación del personal y de listas de comprobación de RR. HH. que un cliente conserva como usuarior son, por lo general, registros de empleo. Esta exclusión no cubre la información de salud de pacientes o clientes que se incluya en esos registros.",
         "Los clientes no deben introducir PHI en HRneck salvo que un BAA cubra ese uso. Los tickets, las respuestas de listas de comprobación, las notas, los archivos subidos y los mensajes enviados al Assistant son canales de texto libre y no deben contener PHI salvo que el BAA lo permita.",
         "Usamos y divulgamos PHI solo según lo que permita el BAA o lo que exija la ley (45 CFR 164.502(a)).",
       ],

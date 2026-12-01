@@ -31,7 +31,7 @@ export const termsFr: LegalDocument = {
       id: "services",
       title: "Les Services",
       paragraphs: [
-        "Les Services comprennent la formation et les campagnes de sensibilisation à la sécurité, la gestion de l’apprentissage, les listes de contrôle RH, la gestion des services informatiques et le ticketing, les rapports et exports, les portails apprenants et service, ainsi que des fonctions facultatives d’assistant IA. Les fonctions disponibles pour un Client dépendent de son forfait d’abonnement et des paramètres activés. [TBD: state the availability target and support hours, or reference the service level agreement.]",
+        "Les Services comprennent la formation et les campagnes de sensibilisation à la sécurité, la gestion de l’apprentissage, les listes de contrôle RH, la gestion des services informatiques et le ticketing, les rapports et exports, les portails apprenants et service, ainsi que des fonctions facultatives d’assistant IA. Les fonctions disponibles pour un Client dépendent de son forfait d’abonnement et des paramètres activés. [TBD: state the availability user and support hours, or reference the service level agreement.]",
       ],
     },
     {

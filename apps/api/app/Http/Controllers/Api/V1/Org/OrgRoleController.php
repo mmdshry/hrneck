@@ -76,7 +76,7 @@ class OrgRoleController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $guard->assertCanGrantPermissions($actor, $data['permissions']);
+        $guard->assertCanGrantPermissions($actor, (string) tenant('id'), $data['permissions']);
 
         $role = $manageOrgRole->create(
             (string) tenant('id'),
@@ -112,6 +112,7 @@ class OrgRoleController extends Controller
         $tenantId = (string) tenant('id');
         $guard->assertCanGrantPermissions(
             $actor,
+            $tenantId,
             $data['permissions'],
             $role->permissions->pluck('name')->values()->all(),
         );

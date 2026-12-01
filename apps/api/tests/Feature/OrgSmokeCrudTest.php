@@ -40,26 +40,26 @@ test('org admin can perform core CRUD across modules', function () {
             'timezone' => 'UTC',
         ])->assertOk();
 
-    // Department / group / target
+    // Department / group / user
     $dept = $this->actingAs($admin)->withHeaders($headers)->postJson('/api/v1/org/departments', [
         'name' => 'QA Dept '.Str::random(4),
     ])->assertCreated()->json('data');
 
-    $targetEmail = 'qa.target.'.Str::lower(Str::random(6)).'@example.test';
-    $target = $this->actingAs($admin)->withHeaders($headers)->postJson('/api/v1/org/targets', [
-        'email' => $targetEmail,
+    $orgUserEmail = 'qa.user.'.Str::lower(Str::random(6)).'@example.test';
+    $orgUser = $this->actingAs($admin)->withHeaders($headers)->postJson('/api/v1/org/users', [
+        'email' => $orgUserEmail,
         'first_name' => 'QA',
-        'last_name' => 'Target',
+        'last_name' => 'org_user',
         'department_id' => $dept['id'],
     ])->assertCreated()->json('data');
 
     $group = $this->actingAs($admin)->withHeaders($headers)->postJson('/api/v1/org/groups', [
         'name' => 'QA Group '.Str::random(4),
-        'target_ids' => [$target['id']],
+        'org_user_ids' => [$orgUser['id']],
     ])->assertCreated()->json('data');
 
     $this->actingAs($admin)->withHeaders($headers)
-        ->patchJson('/api/v1/org/targets/'.$target['id'], ['first_name' => 'QA2'])
+        ->patchJson('/api/v1/org/users/'.$orgUser['id'], ['first_name' => 'QA2'])
         ->assertOk();
 
     // Announcement
@@ -73,7 +73,7 @@ test('org admin can perform core CRUD across modules', function () {
     if ($template) {
         $assign = $this->actingAs($admin)->withHeaders($headers)->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $template->id,
-            'target_ids' => [$target['id']],
+            'org_user_ids' => [$orgUser['id']],
         ]);
         expect(in_array($assign->status(), [200, 201, 422], true))->toBeTrue();
     }
@@ -93,7 +93,7 @@ test('org admin can perform core CRUD across modules', function () {
         ->deleteJson('/api/v1/org/groups/'.$group['id'])
         ->assertSuccessful();
     $this->actingAs($admin)->withHeaders($headers)
-        ->deleteJson('/api/v1/org/targets/'.$target['id'])
+        ->deleteJson('/api/v1/org/users/'.$orgUser['id'])
         ->assertSuccessful();
     $this->actingAs($admin)->withHeaders($headers)
         ->deleteJson('/api/v1/org/departments/'.$dept['id'])

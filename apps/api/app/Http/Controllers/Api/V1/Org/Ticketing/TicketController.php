@@ -6,6 +6,7 @@ use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
+use App\Domains\Subscriptions\Support\StorageQuota;
 use App\Domains\Ticketing\Actions\ConvertTicketToKb;
 use App\Domains\Ticketing\Actions\CreateTicket;
 use App\Domains\Ticketing\Actions\ImportExportTickets;
@@ -19,13 +20,13 @@ use App\Domains\Ticketing\Models\SdUserPreference;
 use App\Domains\Ticketing\Support\TicketingPayload;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
-use App\Support\Images\ConvertUploadedImageToWebp;
 use App\Support\ListQuery;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
+use App\Support\Uploads\UploadedFileStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TicketController extends Controller
@@ -117,7 +118,7 @@ class TicketController extends Controller
             'severity_id' => ['nullable', 'integer'],
             'category_id' => ['nullable', 'integer'],
             'requester_user_id' => ['nullable', 'integer'],
-            'requester_target_id' => ['nullable', 'integer'],
+            'requester_org_user_id' => ['nullable', 'integer'],
             'assignee_user_id' => ['nullable', 'integer'],
             'assignee_pool' => ['nullable', 'string', 'max:120'],
             'custom_fields' => ['nullable', 'array'],
@@ -154,7 +155,7 @@ class TicketController extends Controller
             'severity_id' => ['sometimes', 'nullable', 'integer'],
             'category_id' => ['sometimes', 'nullable', 'integer'],
             'requester_user_id' => ['sometimes', 'nullable', 'integer'],
-            'requester_target_id' => ['sometimes', 'nullable', 'integer'],
+            'requester_org_user_id' => ['sometimes', 'nullable', 'integer'],
             'assignee_user_id' => ['sometimes', 'nullable', 'integer'],
             'assignee_pool' => ['sometimes', 'nullable', 'string', 'max:120'],
             'custom_fields' => ['sometimes', 'nullable', 'array'],
@@ -339,47 +340,44 @@ class TicketController extends Controller
         return response()->json(['data' => $model]);
     }
 
-    public function uploadAttachment(Request $request, int $ticket, ConvertUploadedImageToWebp $toWebp): JsonResponse
-    {
+    public function uploadAttachment(
+        Request $request,
+        int $ticket,
+        UploadedFileStore $files,
+        StorageQuota $quota,
+        StorageLedger $ledger,
+    ): JsonResponse {
         $model = $this->visibleTicket($request, $ticket);
         $request->validate([
             'file' => [
                 'required',
                 'file',
-                'max:10240',
+                UploadedFileStore::sizeRule(),
                 'mimetypes:application/pdf,image/png,image/jpeg,image/webp,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             ],
-        ]);
+        ], UploadedFileStore::validationMessages());
+
         $file = $request->file('file');
-        $converted = $toWebp->handle($file);
-        if ($converted['mime'] === 'image/svg+xml' || $converted['extension'] === 'svg') {
-            throw ValidationException::withMessages([
-                'file' => ['SVG attachments are not allowed.'],
+        $tenant = (string) tenant('id');
+        $userId = $request->user()?->id;
+
+        $attachment = $quota->writeWithinQuota($tenant, (int) $file->getSize(), function () use ($files, $file, $model, $tenant, $ledger, $userId): SdTicketAttachment {
+            $stored = $files->store($file, 'local', 'ticketing/'.$model->id);
+
+            $attachment = SdTicketAttachment::query()->create([
+                'ticket_id' => $model->id,
+                'disk' => 'local',
+                'path' => $stored['path'],
+                'original_name' => $stored['original_name'],
+                'mime' => $stored['mime'],
+                'size' => $stored['size'],
+                'uploaded_by' => $userId,
             ]);
-        }
 
-        $originalName = $file->getClientOriginalName();
-        if ($converted['converted']) {
-            $originalName = pathinfo($originalName, PATHINFO_FILENAME).'.webp';
-        }
+            $ledger->record($tenant, 'local', $stored['path'], StorageSource::TicketAttachment, $attachment, $stored['original_name'], $stored['mime']);
 
-        $path = sprintf(
-            'ticketing/%d/%s.%s',
-            $model->id,
-            Str::uuid()->toString(),
-            $converted['extension'] !== '' ? $converted['extension'] : 'bin',
-        );
-        Storage::disk('local')->put($path, $converted['contents']);
-
-        $attachment = SdTicketAttachment::query()->create([
-            'ticket_id' => $model->id,
-            'disk' => 'local',
-            'path' => $path,
-            'original_name' => $originalName,
-            'mime' => $converted['mime'],
-            'size' => strlen($converted['contents']),
-            'uploaded_by' => $request->user()?->id,
-        ]);
+            return $attachment;
+        });
 
         $this->publishTicketLive($model);
 

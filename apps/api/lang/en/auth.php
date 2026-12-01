@@ -25,4 +25,5 @@ return [
     'tenant_required' => 'Sign in at your organization\'s address.',
     'tenant_not_found' => 'This organization does not exist.',
     'organization_not_found' => 'This organization does not exist.',
+    'platform_super_admin_staff_host' => 'This account signs in on the staff sign-in page, not on an organization address.',
 ];

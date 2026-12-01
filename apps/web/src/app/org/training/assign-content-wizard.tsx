@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useWizardLabels } from "@/components/ui/use-wizard-labels";
 import { WizardDialog } from "@/components/ui/wizard-dialog";
-import type { AudienceGroup, AudienceTarget } from "./audience-picker";
+import type { AudienceGroup, AudienceOrgUser } from "./audience-picker";
 import type { AssignDraft } from "./training-assign-draft";
 import { useAssignWizard, type AssignCourse } from "./training-assign-steps";
 
@@ -11,7 +11,7 @@ type AssignContentWizardProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   courses: AssignCourse[];
-  targets: AudienceTarget[];
+  orgUsers: AudienceOrgUser[];
   groups: AudienceGroup[];
   busy: boolean;
   /** Resolves true when the assignment was created, which closes the wizard. */
@@ -22,13 +22,13 @@ export function AssignContentWizard({
   open,
   onOpenChange,
   courses,
-  targets,
+  orgUsers,
   groups,
   busy,
   onAssign,
 }: AssignContentWizardProps) {
   const t = useTranslations("org.training");
-  const wizard = useAssignWizard({ courses, targets, groups });
+  const wizard = useAssignWizard({ courses, orgUsers, groups });
   const labels = useWizardLabels({ submit: t("assignNow") });
 
   function handleOpenChange(next: boolean) {

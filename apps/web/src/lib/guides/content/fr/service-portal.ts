@@ -16,9 +16,9 @@ export const servicePortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal/tickets",
   overview:
-    "Le portail de service est la face employé du ticketing. L'accès tenant utilise org.ticketing.portal—le rôle learner seed n'inclut que cette permission—ainsi les Users employés appariés peuvent ouvrir /portal pour lister et soumettre des tickets, ajouter des notes sur leurs propres demandes et parcourir les articles KB publiés. Les techniciens travaillent toujours la file dans /org/ticketing. L'en-tête du portail lie toujours Mes tickets, Base de connaissances et Learn ; Technicien n'apparaît que lorsque l'utilisateur connecté a aussi org.ticketing.tickets ou org.ticketing.admin (pas pour les comptes learner uniquement).",
+    "Le portail de service est la face utilisateur du ticketing. L'accès tenant utilise org.ticketing.portal—le rôle learner seed n'inclut que cette permission—ainsi les Users utilisateurs appariés peuvent ouvrir /portal pour lister et soumettre des tickets, ajouter des notes sur leurs propres demandes et parcourir les articles KB publiés. Les techniciens travaillent toujours la file dans /org/ticketing. L'en-tête du portail lie toujours Mes tickets, Base de connaissances et Learn ; Technicien n'apparaît que lorsque l'utilisateur connecté a aussi org.ticketing.tickets ou org.ticketing.admin (pas pour les comptes learner uniquement).",
   example: {
-    title: "L'employé signale une facture suspecte",
+    title: "L'utilisateur signale une facture suspecte",
     narrative:
       "Alex se connecte avec un compte learner, ouvre /portal/tickets, soumet « PDF de facture suspecte » avec une courte description, ajoute plus tard une note avec une capture d'écran, puis trouve l'article KB publié « Comment signaler le phishing » sous /portal/kb après que le service desk a converti INC-1842.",
   },
@@ -52,7 +52,7 @@ export const servicePortalGuide: GuideModule = {
       title: "Portail vs file org",
       steps: [
         {
-          title: "Les employés restent dans /portal",
+          title: "Les utilisateurs restent dans /portal",
           body: "N'attendez pas l'administration des bureaux, la fusion en masse, les éditeurs SLA ni les lecteurs e-mail dans le portail—ce sont des outils opérateur.",
         },
         {

@@ -70,7 +70,7 @@ class BrandedNotificationMail extends Mailable
         );
     }
 
-    public static function employeeInvite(string $setPasswordUrl, int $expiresInDays, ?string $loginUrl = null): self
+    public static function userInvite(string $setPasswordUrl, int $expiresInDays, ?string $loginUrl = null): self
     {
         return new self(
             subjectLine: "You're invited to ".config('brand.short'),

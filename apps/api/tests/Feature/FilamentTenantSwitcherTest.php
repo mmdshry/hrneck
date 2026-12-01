@@ -1,7 +1,7 @@
 <?php
 
 use App\Domains\Campaigns\Models\Campaign;
-use App\Domains\TargetsGroups\Models\Group;
+use App\Domains\UsersGroups\Models\Group;
 use App\Filament\Pages\Auth\Login;
 use App\Http\Middleware\ApplyFilamentTenantContext;
 use App\Models\Tenant;
@@ -112,7 +112,7 @@ test('tenant resources render without org selected without querying central', fu
         ->assertOk();
 
     $this->actingAs($user)
-        ->get('/admin/targets')
+        ->get('/admin/users')
         ->assertOk();
 });
 

@@ -17,7 +17,7 @@ describe("guides registry", () => {
 
   it("returns adjacent guides for the middle of the list", () => {
     const { previous, next } = getAdjacentGuides("training");
-    expect(previous?.slug).toBe("targets-groups");
+    expect(previous?.slug).toBe("users-groups");
     expect(next?.slug).toBe("checklists");
   });
 

@@ -118,9 +118,9 @@ describe("hasPermission for staff tenant context", () => {
     const agent = staffUser({
       staff_tenant_id: "itneck",
       acting_in_tenant: true,
-      permissions: ["org.targets.manage"],
+      permissions: ["org.users.manage"],
     });
-    expect(hasPermission(agent, "org.targets.manage")).toBe(true);
+    expect(hasPermission(agent, "org.users.manage")).toBe(true);
     expect(hasPermission(agent, "org.settings.manage")).toBe(false);
     expect(hasPermission(agent, "org.roles.manage")).toBe(false);
   });
@@ -150,9 +150,9 @@ describe("MSP staff gate paths", () => {
     expect(defaultPostLoginPath(orgUser({ has_org_access: true }))).toBe("/org");
   });
 
-  it("sends employees without console access to the /portal dashboard by default", () => {
+  it("sends users without console access to the /portal dashboard by default", () => {
     const learner = orgUser({
-      email: "employee1@mmdshry.com",
+      email: "orgUser1@mmdshry.com",
       roles: ["learner"],
       permissions: ["org.ticketing.portal"],
       has_org_access: false,
@@ -162,7 +162,7 @@ describe("MSP staff gate paths", () => {
     expect(defaultPostLoginPath(learner)).toBe("/portal");
   });
 
-  it("keeps /select-org ahead of the employee dashboard for multi-org employees", () => {
+  it("keeps /select-org ahead of the user dashboard for multi-org users", () => {
     const multi = orgUser({
       has_org_access: false,
       needs_org_selection: true,

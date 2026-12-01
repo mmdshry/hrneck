@@ -57,8 +57,12 @@ class SubscriptionPlanResource extends Resource
             Section::make('Limits')
                 ->description('Leave a limit empty to allow unlimited.')
                 ->schema([
-                    TextInput::make('max_employees')->label('Max employees')->integer()->minValue(0),
                     TextInput::make('max_users')->label('Max users')->integer()->minValue(0),
+                    TextInput::make('storage_limit_mb')
+                        ->label('Storage (MB)')
+                        ->integer()
+                        ->minValue(0)
+                        ->helperText('Upload storage for each organization on this plan. Organizations can override it in Plan & status.'),
                 ])
                 ->columns(2),
             Section::make('Pricing')
@@ -88,8 +92,8 @@ class SubscriptionPlanResource extends Resource
                 TextColumn::make('sort_order')->label('Order')->sortable(),
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('slug')->searchable()->toggleable(),
-                TextColumn::make('max_employees')->label('Employees')->placeholder('Unlimited')->sortable(),
-                TextColumn::make('max_users')->label('Users')->placeholder('Unlimited')->sortable(),
+                TextColumn::make('max_users')->label('Max users')->placeholder('Unlimited')->sortable(),
+                TextColumn::make('storage_limit_mb')->label('Storage (MB)')->placeholder('Unlimited')->sortable(),
                 TextColumn::make('features')
                     ->label('Features')
                     ->getStateUsing(fn (SubscriptionPlan $record): string => sprintf(
@@ -145,8 +149,8 @@ class SubscriptionPlanResource extends Resource
     {
         AuditsFilamentMutation::log('subscriptions', $event, $description, $plan, [
             'plan_slug' => $plan->slug,
-            'max_employees' => $plan->max_employees,
             'max_users' => $plan->max_users,
+            'storage_limit_mb' => $plan->storage_limit_mb,
             'is_default' => $plan->is_default,
             'is_active' => $plan->is_active,
         ]);

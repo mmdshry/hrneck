@@ -6,7 +6,7 @@ test('org users list accepts q and name filters', function () {
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/users', [
-            'name' => 'Filter Alice',
+            'first_name' => 'Filter Alice',
             'email' => 'filter.alice@itneck.test',
             'password' => 'DemoPass!234',
             'roles' => ['org_admin'],
@@ -32,12 +32,12 @@ test('org users list accepts q and name filters', function () {
         ->assertJsonCount(0, 'data');
 });
 
-test('org targets list accepts q and department filters', function () {
+test('org users list accepts q and department filters', function () {
     $admin = orgAdmin();
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'dept.filter@itneck.test',
             'first_name' => 'Dept',
             'last_name' => 'Filter',
@@ -47,19 +47,19 @@ test('org targets list accepts q and department filters', function () {
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets?q=dept.filter')
+        ->getJson('/api/v1/org/users?q=dept.filter')
         ->assertOk()
         ->assertJsonFragment(['email' => 'dept.filter@itneck.test']);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets?department=Security-Filter-Lab')
+        ->getJson('/api/v1/org/users?department=Security-Filter-Lab')
         ->assertOk()
         ->assertJsonFragment(['email' => 'dept.filter@itneck.test']);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets?department=NoSuchDepartmentXYZ')
+        ->getJson('/api/v1/org/users?department=NoSuchDepartmentXYZ')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });

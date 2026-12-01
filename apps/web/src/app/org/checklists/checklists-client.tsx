@@ -86,7 +86,7 @@ export function ChecklistsClient() {
   const [systemPage, setSystemPage] = useState(1);
   const [systemPerPage, setSystemPerPage] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const [createOpen, setCreateOpen] = useState(false);
-  const [copyTarget, setCopyTarget] = useState<ChecklistTemplate | null>(null);
+  const [copyOrgUser, setCopyOrgUser] = useState<ChecklistTemplate | null>(null);
   const [loading, setLoading] = useState(true);
   const customQuery = useDataTableQuery();
   const systemQuery = useDataTableQuery();
@@ -344,7 +344,7 @@ export function ChecklistsClient() {
           variant="outline"
           size="compact"
           disabled={!canManageChecklists}
-          onClick={() => setCopyTarget(template)}
+          onClick={() => setCopyOrgUser(template)}
         >
           {t("useTemplate")}
         </Button>
@@ -382,18 +382,18 @@ export function ChecklistsClient() {
 
       {createOpen ? <CreateTemplateDialog onClose={() => setCreateOpen(false)} /> : null}
 
-      {copyTarget ? (
+      {copyOrgUser ? (
         <ConfirmDialog
           open
           onOpenChange={(open) => {
-            if (!open) setCopyTarget(null);
+            if (!open) setCopyOrgUser(null);
           }}
           title={t("copyTemplateTitle")}
-          description={t("copyTemplateDescription", { name: copyTarget.name })}
+          description={t("copyTemplateDescription", { name: copyOrgUser.name })}
           confirmLabel={t("useTemplate")}
           cancelLabel={tCommon("cancel")}
           workingLabel={tCommon("working")}
-          onConfirm={() => copySystem(copyTarget.id)}
+          onConfirm={() => copySystem(copyOrgUser.id)}
         />
       ) : null}
 

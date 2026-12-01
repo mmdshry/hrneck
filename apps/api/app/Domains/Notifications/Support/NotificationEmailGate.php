@@ -2,13 +2,13 @@
 
 namespace App\Domains\Notifications\Support;
 
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 
 final class NotificationEmailGate
 {
     /**
-     * Allow email unless a matching Target has notification_opt_out.
-     * Org users with no Target always pass.
+     * Allow email unless a matching User has notification_opt_out.
+     * Org users with no User always pass.
      */
     public function allows(string $email): bool
     {
@@ -17,7 +17,7 @@ final class NotificationEmailGate
             return false;
         }
 
-        $optedOut = Target::query()
+        $optedOut = OrgUser::query()
             ->whereRaw('lower(email) = ?', [$normalized])
             ->value('notification_opt_out');
 

@@ -2,9 +2,9 @@
 
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Actions\EnsureTenantMembership;
-use App\Domains\IdentityAccess\Actions\ProvisionEmployeePair;
+use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -100,12 +100,12 @@ test('identical passwords across organizations are resolved by the organization 
         ->assertJsonPath('data.tenant_id', 'company');
 });
 
-test('provisioning an employee in a second org creates a separate login', function () {
-    $email = 'employee.shared@example.test';
+test('provisioning a user in a second org creates a separate login', function () {
+    $email = 'user.shared@example.test';
 
     $first = app(CreateOrgUser::class)->handle(
         'itneck',
-        'Employee Shared',
+        'User Shared',
         $email,
         'DemoPass!234',
         [OrgPermissionCatalog::LEARNER],
@@ -113,7 +113,7 @@ test('provisioning an employee in a second org creates a separate login', functi
 
     try {
         Tenancy::initialize(Tenant::query()->findOrFail('company'));
-        $target = Target::query()->create([
+        $orgUser = OrgUser::query()->create([
             'email' => $email,
             'first_name' => 'Emp',
             'last_name' => 'Shared',
@@ -121,15 +121,15 @@ test('provisioning an employee in a second org creates a separate login', functi
             'joined_via' => 'manual',
         ]);
 
-        $result = app(ProvisionEmployeePair::class)
-            ->ensureUserForTarget($target, 'company', queueInvite: false);
+        $result = app(ProvisionOrgUserPair::class)
+            ->ensureUserForOrgUser($orgUser, 'company', queueInvite: false);
 
         expect($result['created'])->toBeTrue();
         expect($result['user']->id)->not->toBe($first->id);
         expect($result['user']->email)->toBe($email);
         expect($result['user']->tenant_id)->toBe('company');
         expect($first->fresh()->belongsToTenant('company'))->toBeFalse();
-        expect($target->fresh()->user_id)->toBe($result['user']->id);
+        expect($orgUser->fresh()->user_id)->toBe($result['user']->id);
     } finally {
         Tenancy::end();
     }

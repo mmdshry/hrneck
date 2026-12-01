@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useBranding } from "@/components/branding-provider";
+import { StorageUsagePanel } from "@/components/storage-usage-panel";
 import { SubscriptionUsageCard } from "@/components/subscription-usage-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,6 +18,7 @@ import { applyPrimaryColor, isValidHexColor } from "@/lib/branding";
 import { hasAnyPermission, hasPermission, type SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { checkUploadSize, formatUploadSize, LOGO_MAX_BYTES } from "@/lib/uploads";
 import { DnsGuidanceDialog, type Guidance } from "./dns-guidance-dialog";
 import { WebhookTestDialog } from "./webhook-test-dialog";
 
@@ -42,6 +44,7 @@ const ADMIN_LINK_HREFS = [
 export function SettingsClient() {
   const t = useTranslations("org.settings");
   const tCommon = useTranslations("common");
+  const tUploads = useTranslations("uploads");
   const { logoUrl, refresh: refreshBranding } = useBranding();
 
   const [session, setSession] = useState<SessionUser | null>(null);
@@ -126,8 +129,15 @@ export function SettingsClient() {
     }
   }
 
-  async function onLogoChange(file: File | null) {
+  async function onLogoChange(input: HTMLInputElement) {
+    const file = input.files?.[0];
     if (!file) return;
+    const check = checkUploadSize(file, LOGO_MAX_BYTES);
+    if (!check.ok) {
+      input.value = "";
+      toastError(tUploads("tooLarge", { size: formatUploadSize(check.maxBytes) }));
+      return;
+    }
     setUploading(true);
     try {
       await ensureCsrf();
@@ -207,6 +217,7 @@ export function SettingsClient() {
         ))}
       </nav>
       <SubscriptionUsageCard subscription={session?.subscription} />
+      <StorageUsagePanel />
       <fieldset disabled={!canManageSettings} className="contents">
         <form onSubmit={onSubmit} className="mt-8 space-y-4">
           <div className="space-y-1">
@@ -269,13 +280,19 @@ export function SettingsClient() {
               ) : (
                 <span className="text-sm text-[var(--muted-foreground)]">{t("noLogoUploaded")}</span>
               )}
-              <Input
-                id="settings-logo"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={uploading}
-                onChange={(e) => void onLogoChange(e.target.files?.[0] ?? null)}
-              />
+              <div className="space-y-1">
+                <Input
+                  id="settings-logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploading}
+                  aria-describedby="settings-logo-hint"
+                  onChange={(e) => void onLogoChange(e.target)}
+                />
+                <p id="settings-logo-hint" className="text-xs text-[var(--muted-foreground)]">
+                  {tUploads("maxSizeHint", { size: formatUploadSize(LOGO_MAX_BYTES) })}
+                </p>
+              </div>
             </div>
           </div>
           <div className="space-y-1">

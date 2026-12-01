@@ -1,7 +1,7 @@
 <?php
 
 use App\Domains\IdentityAccess\Support\AvatarStorage;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -13,29 +13,29 @@ beforeEach(function () {
     Storage::fake(AvatarStorage::disk());
 });
 
-test('admin target avatar upload syncs linked user path', function () {
+test('admin user avatar upload syncs linked user path', function () {
     Queue::fake();
     $admin = orgAdmin();
 
     $created = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'avatar.sync@itneck.test',
             'first_name' => 'Avatar',
             'last_name' => 'Sync',
         ])
         ->assertCreated();
 
-    $targetId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
     $user = User::query()->where('email', 'avatar.sync@itneck.test')->firstOrFail();
 
     $upload = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->post('/api/v1/org/targets/'.$targetId.'/avatar', [
+        ->post('/api/v1/org/users/'.$orgUserId.'/avatar', [
             'file' => UploadedFile::fake()->image('face.png', 48, 48),
         ])
         ->assertOk()
-        ->assertJsonPath('data.avatar_url', '/api/v1/org/targets/'.$targetId.'/avatar')
+        ->assertJsonPath('data.avatar_url', '/api/v1/org/users/'.$orgUserId.'/avatar')
         ->json('data');
 
     expect($upload['avatar_path'])->toEndWith('.webp');
@@ -44,25 +44,25 @@ test('admin target avatar upload syncs linked user path', function () {
     expect($user->fresh()->avatar_path)->toBe($upload['avatar_path']);
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    $target = Target::query()->findOrFail($targetId);
-    expect($target->avatar_path)->toBe($upload['avatar_path']);
+    $orgUser = OrgUser::query()->findOrFail($orgUserId);
+    expect($orgUser->avatar_path)->toBe($upload['avatar_path']);
     Tenancy::end();
 });
 
-test('self auth avatar upload syncs linked target', function () {
+test('self auth avatar upload syncs linked user', function () {
     Queue::fake();
     $admin = orgAdmin();
 
     $created = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'self.avatar@itneck.test',
             'first_name' => 'Self',
             'last_name' => 'Avatar',
         ])
         ->assertCreated();
 
-    $targetId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
     $user = User::query()->where('email', 'self.avatar@itneck.test')->firstOrFail();
     $user->forceFill([
         'must_set_password' => false,
@@ -81,8 +81,8 @@ test('self auth avatar upload syncs linked target', function () {
     expect($user->fresh()->avatar_path)->toBe($upload['avatar_path']);
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    $target = Target::query()->findOrFail($targetId);
-    expect($target->avatar_path)->toBe($upload['avatar_path']);
+    $orgUser = OrgUser::query()->findOrFail($orgUserId);
+    expect($orgUser->avatar_path)->toBe($upload['avatar_path']);
     Tenancy::end();
 });
 
@@ -92,19 +92,19 @@ test('deleting avatar clears both paths and removes file', function () {
 
     $created = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'avatar.delete@itneck.test',
             'first_name' => 'Delete',
             'last_name' => 'Me',
         ])
         ->assertCreated();
 
-    $targetId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
     $user = User::query()->where('email', 'avatar.delete@itneck.test')->firstOrFail();
 
     $path = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->post('/api/v1/org/targets/'.$targetId.'/avatar', [
+        ->post('/api/v1/org/users/'.$orgUserId.'/avatar', [
             'file' => UploadedFile::fake()->image('gone.png', 32, 32),
         ])
         ->assertOk()
@@ -114,7 +114,7 @@ test('deleting avatar clears both paths and removes file', function () {
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->delete('/api/v1/org/targets/'.$targetId.'/avatar')
+        ->delete('/api/v1/org/users/'.$orgUserId.'/avatar')
         ->assertOk()
         ->assertJsonPath('data.avatar_url', null);
 
@@ -122,7 +122,7 @@ test('deleting avatar clears both paths and removes file', function () {
     expect($user->fresh()->avatar_path)->toBeNull();
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    expect(Target::query()->findOrFail($targetId)->avatar_path)->toBeNull();
+    expect(OrgUser::query()->findOrFail($orgUserId)->avatar_path)->toBeNull();
     Tenancy::end();
 });
 
@@ -132,35 +132,35 @@ test('avatar stream returns 404 when empty and webp when present', function () {
 
     $created = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'avatar.stream@itneck.test',
             'first_name' => 'Stream',
             'last_name' => 'Test',
         ])
         ->assertCreated();
 
-    $targetId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->get('/api/v1/org/targets/'.$targetId.'/avatar')
+        ->get('/api/v1/org/users/'.$orgUserId.'/avatar')
         ->assertNotFound();
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->post('/api/v1/org/targets/'.$targetId.'/avatar', [
+        ->post('/api/v1/org/users/'.$orgUserId.'/avatar', [
             'file' => UploadedFile::fake()->image('stream.webp', 36, 36),
         ])
         ->assertOk();
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->get('/api/v1/org/targets/'.$targetId.'/avatar')
+        ->get('/api/v1/org/users/'.$orgUserId.'/avatar')
         ->assertOk()
         ->assertHeader('Content-Type', 'image/webp');
 
     $this->actingAs($admin)
-        ->get('/api/v1/org/targets/'.$targetId.'/avatar?tenant=itneck')
+        ->get('/api/v1/org/users/'.$orgUserId.'/avatar?tenant=itneck')
         ->assertOk()
         ->assertHeader('Content-Type', 'image/webp');
 });
@@ -170,25 +170,25 @@ test('avatar upload rejects non-image and oversized files', function () {
 
     $created = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'avatar.bad@itneck.test',
             'first_name' => 'Bad',
             'last_name' => 'File',
         ])
         ->assertCreated();
 
-    $targetId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->post('/api/v1/org/targets/'.$targetId.'/avatar', [
+        ->post('/api/v1/org/users/'.$orgUserId.'/avatar', [
             'file' => UploadedFile::fake()->create('notes.pdf', 20, 'application/pdf'),
         ])
         ->assertStatus(422);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->post('/api/v1/org/targets/'.$targetId.'/avatar', [
+        ->post('/api/v1/org/users/'.$orgUserId.'/avatar', [
             'file' => UploadedFile::fake()->image('huge.png', 100, 100)->size(3000),
         ])
         ->assertStatus(422);

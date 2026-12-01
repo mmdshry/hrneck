@@ -7,7 +7,6 @@ use App\Domains\Assistant\Support\AssistantUnavailableException;
 use App\Domains\Assistant\Support\CopilotStudioSettings;
 use App\Domains\Assistant\Support\DirectLineClient;
 use App\Models\User;
-use App\Support\StaffTenant;
 
 class StartConversation
 {
@@ -25,10 +24,10 @@ class StartConversation
             abort(403, 'The assistant is not enabled for this organization.');
         }
 
-        // Members chat as themselves. Platform staff may chat only while acting in this tenant, and then
-        // the tools run with the staff permissions for the tenant (see OrgPermissionCatalog).
+        // Members chat as themselves. Platform staff may chat only while acting in this tenant (a platform super admin
+        // email may act in any tenant), and then the tools run with the staff permissions for the tenant (see OrgPermissionCatalog).
         $isMember = $user->belongsToTenant($tenantId);
-        $isActingStaff = $user->isPlatformStaff() && StaffTenant::matches($tenantId);
+        $isActingStaff = $user->canActInTenantAsPlatformStaff($tenantId);
         if (! $isMember && ! $isActingStaff) {
             abort(403, 'You do not belong to this organization.');
         }

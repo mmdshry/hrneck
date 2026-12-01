@@ -33,14 +33,14 @@ import { hasPermission, type SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import { toastSuccess, toastWarning, toastError } from "@/lib/toast";
 import { AssignContentWizard } from "./assign-content-wizard";
-import { type AudienceGroup, type AudienceTarget } from "./audience-picker";
+import { type AudienceGroup, type AudienceOrgUser } from "./audience-picker";
 import { assignAudiencePayload, type AssignDraft } from "./training-assign-draft";
 import { formatTs, type Course, type EnrollmentRow } from "./training-shared";
 
 type TrainingPayload = {
   courses: Course[];
   enrollments: EnrollmentRow[];
-  targets: AudienceTarget[];
+  org_users: AudienceOrgUser[];
   groups: AudienceGroup[];
 };
 
@@ -57,7 +57,7 @@ function filterEnrollments(
     if (status && row.status !== status) return false;
     if (needle) {
       const hay =
-        `${row.target?.email ?? ""} ${row.target?.first_name ?? ""} ${row.course?.title ?? ""} ${row.status}`.toLowerCase();
+        `${row.org_user?.email ?? ""} ${row.org_user?.first_name ?? ""} ${row.course?.title ?? ""} ${row.status}`.toLowerCase();
       if (!hay.includes(needle)) return false;
     }
     for (const [key, raw] of Object.entries(columnFilters)) {
@@ -66,7 +66,7 @@ function filterEnrollments(
       if (!value) continue;
       const cell =
         key === "learner"
-          ? `${row.target?.first_name ?? ""} ${row.target?.email ?? ""}`
+          ? `${row.org_user?.first_name ?? ""} ${row.org_user?.email ?? ""}`
           : key === "course"
             ? row.course?.title
             : key === "progress"
@@ -96,7 +96,7 @@ export function TrainingHubClient() {
   const [enrollmentsPage, setEnrollmentsPage] = useState(1);
   const [enrollmentsPerPage, setEnrollmentsPerPage] =
     useState<PageSize>(DEFAULT_PAGE_SIZE);
-  const [targets, setTargets] = useState<AudienceTarget[]>([]);
+  const [orgUsers, setOrgUsers] = useState<AudienceOrgUser[]>([]);
   const [groups, setGroups] = useState<AudienceGroup[]>([]);
   const [assignOpen, setAssignOpen] = useState(false);
   const [filterCourseId, setFilterCourseId] = useState<number | "">("");
@@ -138,9 +138,9 @@ export function TrainingHubClient() {
   );
 
   const applyAuxiliary = useCallback(
-    (nextCourses: Course[], nextTargets: AudienceTarget[], nextGroups: AudienceGroup[]) => {
+    (nextCourses: Course[], nextOrgUsers: AudienceOrgUser[], nextGroups: AudienceGroup[]) => {
       setPickerCourses(nextCourses);
-      setTargets(nextTargets);
+      setOrgUsers(nextOrgUsers);
       setGroups(nextGroups);
     },
     [],
@@ -149,9 +149,9 @@ export function TrainingHubClient() {
   const onPayload = useCallback(
     (payload: TrainingPayload) => {
       const nextCourses = Array.isArray(payload.courses) ? payload.courses : [];
-      const nextTargets = Array.isArray(payload.targets) ? payload.targets : [];
+      const nextOrgUsers = Array.isArray(payload.org_users) ? payload.org_users : [];
       const nextGroups = Array.isArray(payload.groups) ? payload.groups : [];
-      applyAuxiliary(nextCourses, nextTargets, nextGroups);
+      applyAuxiliary(nextCourses, nextOrgUsers, nextGroups);
       setLiveEnrollments(Array.isArray(payload.enrollments) ? payload.enrollments : []);
     },
     [applyAuxiliary],
@@ -168,9 +168,9 @@ export function TrainingHubClient() {
       }
       setSession(me);
       const tenantSlug = resolveTenant();
-      const canTargets = hasPermission(me, "org.targets.manage");
+      const canOrgUsers = hasPermission(me, "org.users.manage");
       const canGroups = hasPermission(me, "org.groups.manage");
-      const [pickerCourseRes, enrollmentRes, targetsRes, groupsRes] = await Promise.all([
+      const [pickerCourseRes, enrollmentRes, orgUsersRes, groupsRes] = await Promise.all([
         api<{ data: Course[] }>("/api/v1/org/training/courses?per_page=100", {
           tenant: tenantSlug,
         }),
@@ -182,8 +182,8 @@ export function TrainingHubClient() {
           )}`,
           { tenant: tenantSlug },
         ),
-        canTargets
-          ? apiOptional<{ data: AudienceTarget[] }>("/api/v1/org/targets?per_page=500", {
+        canOrgUsers
+          ? apiOptional<{ data: AudienceOrgUser[] }>("/api/v1/org/users?per_page=500", {
               tenant: tenantSlug,
             })
           : Promise.resolve(null),
@@ -206,7 +206,7 @@ export function TrainingHubClient() {
         : { data: [] as AudienceGroup[] };
       applyAuxiliary(
         nextPicker,
-        targetsRes?.data ?? [],
+        orgUsersRes?.data ?? [],
         groupsParsed.data.length ? groupsParsed.data : (groupsRes?.data ?? []),
       );
       setEnrollments(enrollmentsParsed.data);
@@ -292,7 +292,7 @@ export function TrainingHubClient() {
 
       const res = await api<{
         data: {
-          assigned_target_ids: number[];
+          assigned_org_user_ids: number[];
           course?: Course;
           courses?: Course[];
           campaigns?: unknown[];
@@ -314,7 +314,7 @@ export function TrainingHubClient() {
         toastSuccess(
           t("assignedSummary", {
             courses: courseCount,
-            learners: res.data.assigned_target_ids.length,
+            learners: res.data.assigned_org_user_ids.length,
           }),
         );
       }
@@ -414,7 +414,7 @@ export function TrainingHubClient() {
         open={assignOpen}
         onOpenChange={setAssignOpen}
         courses={pickerCourses}
-        targets={targets}
+        orgUsers={orgUsers}
         groups={groups}
         busy={busy}
         onAssign={assignContent}
@@ -520,13 +520,13 @@ export function TrainingHubClient() {
                   header: tCommon("learner"),
                   sticky: true,
                   filterValue: (row) =>
-                    `${row.target?.first_name ?? ""} ${row.target?.email ?? ""}`.trim(),
+                    `${row.org_user?.first_name ?? ""} ${row.org_user?.email ?? ""}`.trim(),
                   cell: (row) => (
                     <span>
-                      {row.target?.first_name || row.target?.email || "—"}
-                      {row.target?.email && row.target?.first_name ? (
+                      {row.org_user?.first_name || row.org_user?.email || "—"}
+                      {row.org_user?.email && row.org_user?.first_name ? (
                         <span className="mt-0.5 block whitespace-nowrap text-xs text-[var(--muted-foreground)]">
-                          {row.target.email}
+                          {row.org_user.email}
                         </span>
                       ) : null}
                     </span>
@@ -576,10 +576,17 @@ export function TrainingHubClient() {
                   id: "quiz",
                   header: tCommon("quiz"),
                   filter: "none",
-                  cell: (row) =>
-                    row.quiz_score != null
-                      ? `${row.quiz_score}%${row.quiz_passed ? t("quizPassedSuffix") : ""}`
-                      : tCommon("emDash"),
+                  cell: (row) => {
+                    if (row.quiz_score == null) return tCommon("emDash");
+                    const result =
+                      row.quiz_passed === true
+                        ? t("quizPassedSuffix")
+                        : row.quiz_passed === false
+                          ? t("quizNotPassedSuffix")
+                          : "";
+                    const optional = row.quiz_required === false ? t("quizOptionalSuffix") : "";
+                    return `${row.quiz_score}%${result}${optional}`;
+                  },
                 },
                 {
                   id: "lessons",

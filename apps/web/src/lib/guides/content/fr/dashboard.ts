@@ -83,5 +83,5 @@ export const dashboardGuide: GuideModule = {
       },
     ],
   },
-  related: ["training", "reporting", "targets-groups"],
+  related: ["training", "reporting", "users-groups"],
 };

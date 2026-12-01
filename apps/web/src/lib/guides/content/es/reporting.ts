@@ -16,11 +16,11 @@ export const reportingGuide: GuideModule = {
   ],
   openInAppHref: "/org/reports",
   overview:
-    "Informes cubre paneles de resumen más pestañas detalladas (empresa, usuarios, targets, campañas, formación, checklists, ticketing) con descarga CSV. Programe informes por correo mensuales/semanales/trimestrales, exporte PDF trimestrales desde la UI del calendario y explore archivos (purgados a los seis meses).",
+    "Informes cubre paneles de resumen más pestañas detalladas (empresa, usuarios, users, campañas, formación, checklists, ticketing) con descarga CSV. Programe informes por correo mensuales/semanales/trimestrales, exporte PDF trimestrales desde la UI del calendario y explore archivos (purgados a los seis meses).",
   example: {
     title: "Pack para el consejo del Q4",
     narrative:
-      "El primer lunes de enero, Mira abre Exportar, selecciona Q4, genera el pack DomPDF con finalización de formación y riesgo, descarga el archivo y confirma que el CSV trimestral programado también se envió a leadership@acme.test.",
+      "El primer lunes de enero, Mira abre la pestaña PDF de Informes, selecciona Q4, genera el pack DomPDF con finalización de formación y riesgo, descarga el archivo y confirma que el CSV trimestral programado también se envió a leadership@acme.test.",
   },
   steps: [
     {
@@ -40,7 +40,7 @@ export const reportingGuide: GuideModule = {
     {
       title: "Exporte el PDF trimestral",
       body: "Use el calendario de exportación para generar y descargar archivos DomPDF.",
-      href: "/org/reports/export",
+      href: "/org/reports",
     },
     {
       title: "Consulte los archivos",
@@ -64,7 +64,7 @@ export const reportingGuide: GuideModule = {
     ],
   },
   mock: {
-    chromeTitle: "Acme · Exportación de informes",
+    chromeTitle: "Acme · Informes · PDF",
     stats: [
       { label: "PDF Q4", value: "Listo" },
       { label: "Programaciones", value: "3" },

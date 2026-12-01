@@ -31,7 +31,7 @@ export const termsDe: LegalDocument = {
       id: "services",
       title: "Die Dienste",
       paragraphs: [
-        "Die Dienste umfassen Security-Awareness-Schulungen und -Kampagnen, Lernmanagement, HR-Checklisten, IT-Service-Management und Ticketing, Berichte und Exporte, Portale für Lernende und den Service sowie optionale KI-Assistenzfunktionen. Welche Funktionen einem Kunden zur Verfügung stehen, hängt von seinem Abonnementplan und den aktivierten Einstellungen ab. [TBD: state the availability target and support hours, or reference the service level agreement.]",
+        "Die Dienste umfassen Security-Awareness-Schulungen und -Kampagnen, Lernmanagement, HR-Checklisten, IT-Service-Management und Ticketing, Berichte und Exporte, Portale für Lernende und den Service sowie optionale KI-Assistenzfunktionen. Welche Funktionen einem Kunden zur Verfügung stehen, hängt von seinem Abonnementplan und den aktivierten Einstellungen ab. [TBD: state the availability user and support hours, or reference the service level agreement.]",
       ],
     },
     {

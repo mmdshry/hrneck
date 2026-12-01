@@ -26,16 +26,16 @@ test('org timezone keeps valid zones and falls back to UTC otherwise', function 
         ->and(OrgTimezone::resolve(null))->toBe('UTC');
 });
 
-test('targets no longer store a per person timezone column', function () {
+test('users no longer store a per person timezone column', function () {
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    expect(Schema::hasColumn('targets', 'timezone'))->toBeFalse();
+    expect(Schema::hasColumn('org_users', 'timezone'))->toBeFalse();
     Tenancy::end();
 });
 
-test('creating a target does not require or return a timezone', function () {
+test('creating a user does not require or return a timezone', function () {
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'no.timezone@example.test',
             'first_name' => 'No',
             'last_name' => 'Timezone',

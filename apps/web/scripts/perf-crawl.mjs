@@ -12,7 +12,7 @@ const TENANT = process.env.PERF_TENANT ?? "itneck";
 const PAGES = [
   "/msp",
   `/org?tenant=${TENANT}`,
-  `/org/targets?tenant=${TENANT}`,
+  `/org/users?tenant=${TENANT}`,
   `/org/groups?tenant=${TENANT}`,
   `/org/departments?tenant=${TENANT}`,
   `/org/campaigns?tenant=${TENANT}`,
@@ -29,7 +29,6 @@ const PAGES = [
   `/org/ticketing/search?tenant=${TENANT}`,
   `/org/ticketing/reports?tenant=${TENANT}`,
   `/org/reports?tenant=${TENANT}`,
-  `/org/reports/export?tenant=${TENANT}`,
   `/org/announcements?tenant=${TENANT}`,
   `/org/notifications?tenant=${TENANT}`,
   `/org/settings/mfa?tenant=${TENANT}`,

@@ -10,7 +10,7 @@ Security awareness training platform for MSPs and organizations.
 - Operator guides hub: /docs
 - Getting started: /docs/getting-started
 - Dashboard guide: /docs/dashboard
-- Targets & groups guide: /docs/targets-groups
+- Users & groups guide: /docs/users-groups
 - Training guide: /docs/training
 - Checklists guide: /docs/checklists
 - Ticketing guide: /docs/ticketing
@@ -24,10 +24,9 @@ Security awareness training platform for MSPs and organizations.
 - Organization admin: /org
 - Training hub: /org/training
 - Training campaigns: /org/training/campaigns
-- Employees (with login roles) and groups: /org/targets
+- Users (with login roles) and groups: /org/users
 - Roles: /org/roles
-- Reports: /org/reports
-- Report export: /org/reports/export
+- Reports (analytics tabs and the PDF tab for business and user PDFs): /org/reports
 - Settings: /org/settings
 - Checklists: /org/checklists
 - Checklist instances: /org/checklists/instances
@@ -39,7 +38,7 @@ Security awareness training platform for MSPs and organizations.
 - Ticketing search: /org/ticketing/search
 - Service portal tickets: /portal/tickets
 - Service portal KB: /portal/kb
-- Employee dashboard (My courses, My tickets, Knowledge base): /portal
+- User dashboard (My courses, My tickets, Knowledge base): /portal
 ## Local development hosts
 - Tenant hosts use `{slug}.hrneck.test` in local development.
 - Demo credentials: admin@hrneck.test (password from API `.env.example`).

@@ -7,8 +7,6 @@ const PERMISSION_LABEL_STEMS: Record<string, string> = {
   "org.users.view": "usersView",
   "org.users.manage": "usersManage",
   "org.roles.manage": "rolesManage",
-  "org.targets.view": "targetsView",
-  "org.targets.manage": "targetsManage",
   "org.departments.view": "departmentsView",
   "org.departments.manage": "departmentsManage",
   "org.groups.view": "groupsView",

@@ -16,9 +16,9 @@ export const servicePortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal/tickets",
   overview:
-    "O portal de serviço é o lado voltado para o colaborador do ticketing. O acesso do tenant usa org.ticketing.portal—a função learner seed inclui apenas essa permissão—para que Utilizadores de colaboradores emparelhados possam abrir /portal para listar e submeter tickets, adicionar notas nos seus próprios pedidos e navegar por artigos KB publicados. Os técnicos continuam a trabalhar a fila em /org/ticketing. O cabeçalho do portal liga sempre Os meus tickets, Base de conhecimento e Learn; Técnico aparece apenas quando o utilizador com sessão iniciada também tem org.ticketing.tickets ou org.ticketing.admin (não para contas só learner).",
+    "O portal de serviço é o lado voltado para o utilizador do ticketing. O acesso do tenant usa org.ticketing.portal—a função learner seed inclui apenas essa permissão—para que Utilizadores de utilizadores emparelhados possam abrir /portal para listar e submeter tickets, adicionar notas nos seus próprios pedidos e navegar por artigos KB publicados. Os técnicos continuam a trabalhar a fila em /org/ticketing. O cabeçalho do portal liga sempre Os meus tickets, Base de conhecimento e Learn; Técnico aparece apenas quando o utilizador com sessão iniciada também tem org.ticketing.tickets ou org.ticketing.admin (não para contas só learner).",
   example: {
-    title: "Colaborador reporta uma fatura suspeita",
+    title: "Utilizador reporta uma fatura suspeita",
     narrative:
       "O Alex inicia sessão com uma conta learner, abre /portal/tickets, submete “PDF de fatura suspeito” com uma descrição curta, mais tarde adiciona uma nota com um screenshot e depois encontra o artigo KB publicado “Como reportar phishing” em /portal/kb após o service desk converter o INC-1842.",
   },
@@ -52,7 +52,7 @@ export const servicePortalGuide: GuideModule = {
       title: "Portal vs fila da org",
       steps: [
         {
-          title: "Os colaboradores ficam em /portal",
+          title: "Os utilizadores ficam em /portal",
           body: "Não espere administração de mesas, fundir em massa, editores de SLA ou leitores de e-mail no portal—são ferramentas de operador.",
         },
         {

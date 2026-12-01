@@ -96,9 +96,9 @@ final class PublishLive
     }
 
     /**
-     * Fan out learn updates for all org users matching a target email (or all learners when null).
+     * Fan out learn updates for all org users matching a user email (or all learners when null).
      */
-    public static function learnForTargetEmail(?string $email, ?string $tenantId = null): void
+    public static function learnForOrgUserEmail(?string $email, ?string $tenantId = null): void
     {
         $id = $tenantId ?? (is_string(tenant('id')) ? (string) tenant('id') : null);
         if ($id === null || $id === '' || $email === null || $email === '') {

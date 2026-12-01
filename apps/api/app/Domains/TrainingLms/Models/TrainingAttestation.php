@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $enrollment_id
  * @property int $course_id
- * @property int $target_id
+ * @property int $org_user_id
  * @property string $text_version
  * @property string|null $ip_address
  * @property string|null $user_agent
@@ -24,7 +24,7 @@ class TrainingAttestation extends Model
     protected $fillable = [
         'enrollment_id',
         'course_id',
-        'target_id',
+        'org_user_id',
         'text_version',
         'ip_address',
         'user_agent',

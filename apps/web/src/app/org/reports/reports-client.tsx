@@ -5,26 +5,29 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MinimalLoader } from "@/components/ui/minimal-loader";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { liveStatusLabel, useLiveStatusLabels, useLiveTopic } from "@/hooks/use-live-topic";
-import { api, ensureCsrf } from "@/lib/api";
+import { api, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { paginationQuery, parsePaginatedResponse } from "@/lib/pagination";
+import { canViewAnalytics, defaultReportTab, visibleReportTabs } from "@/lib/report-tabs";
+import type { SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError } from "@/lib/toast";
 import { filterSupportForTab, sharedFiltersForTab } from "./report-filter-support";
+import { ReportArchivesSection } from "./report-archives-section";
 import { ReportSchedulesPanel } from "./report-schedules-panel";
 import {
   CampaignsSection,
   ChecklistsSection,
   CompanySection,
-  TargetsSection,
+  OrgUsersSection,
   TicketingSection,
   TrainingSection,
   UsersSection,
 } from "./report-sections";
 import {
-  REPORT_TABS,
   type CampaignSummary,
   type DetailedOverview,
   type OverviewBlocks,
@@ -148,7 +151,14 @@ export function ReportsClient() {
   const t = useTranslations("org.reports");
   const tCommon = useTranslations("common");
   const tenant = resolveTenant();
-  const [tab, setTab] = useState<ReportTab>("overview");
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  /** Null until the user picks a tab; the first permitted tab is shown until then. */
+  const [selectedTab, setSelectedTab] = useState<ReportTab | null>(null);
+  const permissions = useMemo(() => session?.permissions ?? [], [session]);
+  const canView = canViewAnalytics(permissions);
+  const tabs = useMemo(() => visibleReportTabs(permissions), [permissions]);
+  const activeTab = selectedTab ?? defaultReportTab(permissions);
   const [summary, setSummary] = useState<CampaignSummary | null>(null);
   const [blocks, setBlocks] = useState<OverviewBlocks | null>(null);
   const [counts, setCounts] = useState<DetailedOverview["counts"] | null>(null);
@@ -166,10 +176,15 @@ export function ReportsClient() {
     [departmentId, from, to],
   );
 
-  const tabFilters = useMemo(() => sharedFiltersForTab(tab, sharedFilters), [tab, sharedFilters]);
-  const tabSupport = filterSupportForTab(tab);
+  const tabForFilters = activeTab ?? "overview";
+  const tabFilters = useMemo(
+    () => sharedFiltersForTab(tabForFilters, sharedFilters),
+    [tabForFilters, sharedFilters],
+  );
+  const tabSupport = filterSupportForTab(tabForFilters);
+  const showFilters = activeTab !== null && activeTab !== "archives";
 
-  const channel = useMemo(() => `org.${tenant}.reports`, [tenant]);
+  const channel = useMemo(() => (canView ? `org.${tenant}.reports` : null), [canView, tenant]);
 
   const onPayload = useCallback((payload: ReportsPayload) => {
     if (!sharedFilters.department_id && !sharedFilters.from && !sharedFilters.to) {
@@ -211,6 +226,14 @@ export function ReportsClient() {
   }, [error]);
 
   useEffect(() => {
+    void fetchSessionUser()
+      .then((me) => setSession(me))
+      .catch(() => setSession(null))
+      .finally(() => setSessionReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (!canView) return;
     void (async () => {
       try {
         await ensureCsrf();
@@ -228,23 +251,24 @@ export function ReportsClient() {
         setDepartments([]);
       }
     })();
-  }, []);
+  }, [canView]);
 
   useEffect(() => {
+    if (!canView) return;
     void refreshSummary().catch(() => {
       /* overview may still populate */
     });
     void refreshOverview().catch((err: unknown) => {
       toastError(err instanceof Error ? err.message : t("failedDetailed"));
     });
-  }, [refreshOverview, refreshSummary, t]);
+  }, [canView, refreshOverview, refreshSummary, t]);
 
   const liveLabels = useLiveStatusLabels();
   const statusLabel = liveStatusLabel(status, liveLabels);
 
   const reportTabs = useMemo(
     () =>
-      REPORT_TABS.map((id) => ({
+      tabs.map((id) => ({
         id,
         label:
           id === "overview"
@@ -253,21 +277,21 @@ export function ReportsClient() {
               ? t("company")
               : id === "users"
                 ? tCommon("users")
-                : id === "targets"
-                  ? tCommon("employees")
                   : id === "campaigns"
                     ? t("campaigns")
                     : id === "training"
                       ? t("training")
                       : id === "checklists"
                         ? t("checklists")
-                        : t("ticketing"),
+                        : id === "archives"
+                          ? t("archivesTab")
+                          : t("ticketing"),
       })),
-    [t, tCommon],
+    [t, tCommon, tabs],
   );
 
   function openTab(next: ReportTab) {
-    setTab(next);
+    setSelectedTab(next);
   }
 
   return (
@@ -276,56 +300,60 @@ export function ReportsClient() {
         title={t("title")}
         description={t("description")}
         actions={
-          <span className="text-sm text-[var(--muted-foreground)]">
-            {statusLabel ?? tCommon("live")}
-          </span>
+          canView ? (
+            <span className="text-sm text-[var(--muted-foreground)]">
+              {statusLabel ?? tCommon("live")}
+            </span>
+          ) : undefined
         }
       />
 
-      <Panel className="mt-6 grid gap-3 p-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="report-department">{tCommon("department")}</Label>
-          <select
-            id="report-department"
-            className="flex min-h-11 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm"
-            value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-          >
-            <option value="">{t("allDepartments")}</option>
-            {departments.map((dept) => (
-              <option key={dept.id} value={String(dept.id)}>
-                {dept.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        {tabSupport.dateRange ? (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="report-from">{tCommon("from")}</Label>
-              <Input
-                id="report-from"
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="report-to">{tCommon("to")}</Label>
-              <Input
-                id="report-to"
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </div>
-          </>
-        ) : (
-          <p className="self-end text-sm text-[var(--muted-foreground)] sm:col-span-2">
-            {t("dateRangeNotApplicable")}
-          </p>
-        )}
-      </Panel>
+      {showFilters ? (
+        <Panel className="mt-6 grid gap-3 p-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="report-department">{tCommon("department")}</Label>
+            <select
+              id="report-department"
+              className="flex min-h-11 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm"
+              value={departmentId}
+              onChange={(e) => setDepartmentId(e.target.value)}
+            >
+              <option value="">{t("allDepartments")}</option>
+              {departments.map((dept) => (
+                <option key={dept.id} value={String(dept.id)}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {tabSupport.dateRange ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="report-from">{tCommon("from")}</Label>
+                <Input
+                  id="report-from"
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="report-to">{tCommon("to")}</Label>
+                <Input
+                  id="report-to"
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="self-end text-sm text-[var(--muted-foreground)] sm:col-span-2">
+              {t("dateRangeNotApplicable")}
+            </p>
+          )}
+        </Panel>
+      ) : null}
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label={t("reportSections")}>
         {reportTabs.map((item) => (
@@ -333,9 +361,9 @@ export function ReportsClient() {
             key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === item.id}
-            variant={tab === item.id ? "default" : "secondary"}
-            onClick={() => setTab(item.id)}
+            aria-selected={activeTab === item.id}
+            variant={activeTab === item.id ? "default" : "secondary"}
+            onClick={() => setSelectedTab(item.id)}
           >
             {item.label}
           </Button>
@@ -343,15 +371,15 @@ export function ReportsClient() {
       </div>
 
       <div className="mt-8" role="tabpanel">
-        {tab === "overview" ? (
+        {!sessionReady ? <MinimalLoader label={tCommon("loadingOverview")} /> : null}
+        {activeTab === "overview" ? (
           <div className="space-y-4">
             {counts ? (
               <Panel className="p-4">
                 <h3 className="text-sm font-medium">{t("totalsTitle")}</h3>
                 <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                   {[
-                    { label: tCommon("users"), value: counts.users },
-                    { label: tCommon("employees"), value: counts.targets },
+                    { label: tCommon("users"), value: counts.org_users },
                     { label: tCommon("groups"), value: counts.groups },
                     { label: t("campaigns"), value: counts.campaigns },
                     { label: t("enrollments"), value: counts.enrollments },
@@ -433,8 +461,8 @@ export function ReportsClient() {
                       value: `${blocks.campaigns_people.no_action_pct}%`,
                     },
                     {
-                      label: t("activeEmployees"),
-                      value: blocks.campaigns_people.active_employees,
+                      label: t("activeOrgUsers"),
+                      value: blocks.campaigns_people.active_org_users,
                     },
                   ]}
                   segments={blocks.campaigns_people.segments}
@@ -454,16 +482,23 @@ export function ReportsClient() {
           </div>
         ) : null}
 
-        {tab === "company" ? <CompanySection sharedFilters={tabFilters} /> : null}
-        {tab === "users" ? <UsersSection sharedFilters={tabFilters} /> : null}
-        {tab === "targets" ? <TargetsSection sharedFilters={tabFilters} /> : null}
-        {tab === "campaigns" ? <CampaignsSection sharedFilters={tabFilters} /> : null}
-        {tab === "training" ? <TrainingSection sharedFilters={tabFilters} /> : null}
-        {tab === "checklists" ? <ChecklistsSection sharedFilters={tabFilters} /> : null}
-        {tab === "ticketing" ? <TicketingSection sharedFilters={tabFilters} /> : null}
+        {activeTab === "company" ? <CompanySection sharedFilters={tabFilters} /> : null}
+        {activeTab === "users" ? (
+          <>
+            <h3 className="text-sm font-medium">{t("orgUserList")}</h3>
+            <OrgUsersSection sharedFilters={tabFilters} />
+            <h3 className="text-sm font-medium">{t("loginAccounts")}</h3>
+            <UsersSection sharedFilters={tabFilters} />
+          </>
+        ) : null}
+        {activeTab === "campaigns" ? <CampaignsSection sharedFilters={tabFilters} /> : null}
+        {activeTab === "training" ? <TrainingSection sharedFilters={tabFilters} /> : null}
+        {activeTab === "checklists" ? <ChecklistsSection sharedFilters={tabFilters} /> : null}
+        {activeTab === "ticketing" ? <TicketingSection sharedFilters={tabFilters} /> : null}
+        {activeTab === "archives" ? <ReportArchivesSection /> : null}
       </div>
 
-      <ReportSchedulesPanel />
+      {canView ? <ReportSchedulesPanel /> : null}
     </div>
   );
 }

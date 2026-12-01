@@ -18,7 +18,7 @@ import type { GuideModule } from "@/lib/guides/types";
 
 const START_HERE = [
   "getting-started",
-  "targets-groups",
+  "users-groups",
   "settings",
   "training",
   "reporting",

@@ -23,7 +23,7 @@ export const privacyEn: LegalDocument = {
         "Depending on how a customer uses HRneck, we process the following categories of information on the customer’s behalf:",
       ],
       bullets: [
-        "Workforce and target records: names, work email addresses, phone numbers, locations, employee numbers, departments, and group memberships.",
+        "Workforce and user records: names, work email addresses, phone numbers, locations, user numbers, departments, and group memberships.",
         "Training records: course enrollments, progress, quiz results, and training attestations.",
         "Phishing simulation records: campaign events such as delivery, opens, clicks, and submissions.",
         "Service desk records: tickets, notes, attachments, and inbound email content sent to a configured ticketing mailbox.",

@@ -21,10 +21,10 @@ class SeedCompanyReportsCommand extends Command
 
     protected $signature = 'hrneck:seed-company-reports
         {--fresh : Remove previously marked report-seed rows before seeding}
-        {--targets=500 : Minimum number of report-seed employees}
+        {--users=500 : Minimum number of report-seed orgUsers}
         {--chunk=250 : Bulk insert chunk size}';
 
-    protected $description = 'Seed company tenant with report-ready employees, quizzes, and dated training outcomes';
+    protected $description = 'Seed company tenant with report-ready users, quizzes, and dated training outcomes';
 
     /** @var list<string> */
     private array $departments = [
@@ -61,7 +61,7 @@ class SeedCompanyReportsCommand extends Command
             return self::FAILURE;
         }
 
-        $targetCount = max(1, (int) $this->option('targets'));
+        $orgUserCount = max(1, (int) $this->option('users'));
         $chunk = max(50, (int) $this->option('chunk'));
         $fresh = (bool) $this->option('fresh');
 
@@ -84,9 +84,9 @@ class SeedCompanyReportsCommand extends Command
                 ],
             );
 
-            $this->info("Ensuring {$targetCount} employees and groups…");
-            $targets = $this->ensureTargetsAndGroups($targetCount, $chunk);
-            $this->info('Employees ready: '.$targets->count());
+            $this->info("Ensuring {$orgUserCount} users and groups…");
+            $orgUsers = $this->ensureOrgUsersAndGroups($orgUserCount, $chunk);
+            $this->info('Users ready: '.$orgUsers->count());
 
             $this->info('Ensuring courses and quizzes…');
             $courses = $this->ensureCoursesAndQuizzes();
@@ -96,7 +96,7 @@ class SeedCompanyReportsCommand extends Command
             $this->info('Courses: '.$courses->count().' · Quizzes: '.$quizCount);
 
             $this->info('Seeding dated campaigns and assignment events…');
-            $this->seedWaves($targets, $courses, $chunk);
+            $this->seedWaves($orgUsers, $courses, $chunk);
 
             $assignments = DB::table('training_assignments')
                 ->where('campaign_name', 'like', self::TITLE_PREFIX.'%')
@@ -111,8 +111,8 @@ class SeedCompanyReportsCommand extends Command
 
             $this->newLine();
             $this->info('Company report seed complete.');
-            $this->line("targets={$targets->count()} quizzes={$quizCount} assignments={$assignments} events={$events}");
-            $this->line('Generate PDFs for 2026-10 and 2026-Q3 from /org/reports/export.');
+            $this->line("org_users={$orgUsers->count()} quizzes={$quizCount} assignments={$assignments} events={$events}");
+            $this->line('Generate PDFs for 2026-10 and 2026-Q3 from the PDF tab at /org/reports.');
         } finally {
             Tenancy::end();
         }
@@ -126,7 +126,7 @@ class SeedCompanyReportsCommand extends Command
             ->where(function ($query): void {
                 $query->where('campaign_name', 'like', self::TITLE_PREFIX.'%')
                     ->orWhere('course_title', 'like', self::TITLE_PREFIX.'%')
-                    ->orWhere('target_email', 'like', '%@'.self::EMAIL_DOMAIN);
+                    ->orWhere('org_user_email', 'like', '%@'.self::EMAIL_DOMAIN);
             })
             ->pluck('id');
 
@@ -162,15 +162,15 @@ class SeedCompanyReportsCommand extends Command
             DB::table('courses')->whereIn('id', $courseIds)->delete();
         }
 
-        $targetIds = DB::table('targets')
+        $orgUserIds = DB::table('org_users')
             ->where(function ($query): void {
                 $query->where('email', 'like', '%@'.self::EMAIL_DOMAIN)
                     ->orWhere('external_id', 'like', self::EXTERNAL_PREFIX.'%');
             })
             ->pluck('id');
-        if ($targetIds->isNotEmpty()) {
-            DB::table('group_target')->whereIn('target_id', $targetIds)->delete();
-            DB::table('targets')->whereIn('id', $targetIds)->delete();
+        if ($orgUserIds->isNotEmpty()) {
+            DB::table('group_org_user')->whereIn('org_user_id', $orgUserIds)->delete();
+            DB::table('org_users')->whereIn('id', $orgUserIds)->delete();
         }
 
         $groupIds = DB::table('groups')
@@ -180,7 +180,7 @@ class SeedCompanyReportsCommand extends Command
             })
             ->pluck('id');
         if ($groupIds->isNotEmpty()) {
-            DB::table('group_target')->whereIn('group_id', $groupIds)->delete();
+            DB::table('group_org_user')->whereIn('group_id', $groupIds)->delete();
             DB::table('groups')->whereIn('id', $groupIds)->delete();
         }
     }
@@ -188,7 +188,7 @@ class SeedCompanyReportsCommand extends Command
     /**
      * @return Collection<int, \stdClass>
      */
-    private function ensureTargetsAndGroups(int $count, int $chunk): Collection
+    private function ensureOrgUsersAndGroups(int $count, int $chunk): Collection
     {
         $now = now()->toDateTimeString();
         $groupMap = [];
@@ -211,7 +211,7 @@ class SeedCompanyReportsCommand extends Command
             $groupMap[$dept] = ['id' => $id, 'name' => $dept];
         }
 
-        $have = DB::table('targets')
+        $have = DB::table('org_users')
             ->where('email', 'like', '%@'.self::EMAIL_DOMAIN)
             ->count();
 
@@ -227,49 +227,49 @@ class SeedCompanyReportsCommand extends Command
                     'last_name' => $this->lastNames[($n + 3) % count($this->lastNames)],
                     'department' => $dept,
                     'status' => 'active',
-                    'external_id' => self::EXTERNAL_PREFIX.'target:'.$n,
+                    'external_id' => self::EXTERNAL_PREFIX.'org_user:'.$n,
                     'risk_score' => ($n * 7) % 101,
                     'risk_tier' => 'unknown',
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
                 if (count($rows) >= $chunk) {
-                    DB::table('targets')->upsert($rows, ['email'], [
+                    DB::table('org_users')->upsert($rows, ['email'], [
                         'first_name', 'last_name', 'department', 'status', 'external_id', 'risk_score', 'updated_at',
                     ]);
                     $rows = [];
                 }
             }
             if ($rows !== []) {
-                DB::table('targets')->upsert($rows, ['email'], [
+                DB::table('org_users')->upsert($rows, ['email'], [
                     'first_name', 'last_name', 'department', 'status', 'external_id', 'risk_score', 'updated_at',
                 ]);
             }
 
-            $targets = DB::table('targets')
+            $orgUsers = DB::table('org_users')
                 ->where('email', 'like', '%@'.self::EMAIL_DOMAIN)
                 ->get(['id', 'email', 'department']);
-            foreach ($targets as $target) {
-                $dept = (string) $target->department;
+            foreach ($orgUsers as $orgUser) {
+                $dept = (string) $orgUser->department;
                 if (! isset($groupMap[$dept])) {
                     continue;
                 }
                 $pivots[] = [
                     'group_id' => $groupMap[$dept]['id'],
-                    'target_id' => (int) $target->id,
+                    'org_user_id' => (int) $orgUser->id,
                 ];
                 if (count($pivots) >= $chunk) {
-                    DB::table('group_target')->upsert($pivots, ['group_id', 'target_id']);
+                    DB::table('group_org_user')->upsert($pivots, ['group_id', 'org_user_id']);
                     $pivots = [];
                 }
             }
             if ($pivots !== []) {
-                DB::table('group_target')->upsert($pivots, ['group_id', 'target_id']);
+                DB::table('group_org_user')->upsert($pivots, ['group_id', 'org_user_id']);
             }
         }
 
-        return DB::table('targets as t')
-            ->join('group_target as gt', 'gt.target_id', '=', 't.id')
+        return DB::table('org_users as t')
+            ->join('group_org_user as gt', 'gt.org_user_id', '=', 't.id')
             ->join('groups as g', 'g.id', '=', 'gt.group_id')
             ->where('t.email', 'like', '%@'.self::EMAIL_DOMAIN)
             ->where('g.source', self::GROUP_SOURCE)
@@ -363,10 +363,10 @@ class SeedCompanyReportsCommand extends Command
     }
 
     /**
-     * @param  Collection<int, \stdClass>  $targets
+     * @param  Collection<int, \stdClass>  $orgUsers
      * @param  Collection<int, \stdClass>  $courses
      */
-    private function seedWaves(Collection $targets, Collection $courses, int $chunk): void
+    private function seedWaves(Collection $orgUsers, Collection $courses, int $chunk): void
     {
         $courseList = $courses->values();
         $waves = [
@@ -383,7 +383,7 @@ class SeedCompanyReportsCommand extends Command
         ];
 
         foreach ($waves as $wave) {
-            $audience = $targets->take((int) $wave['size'])->values();
+            $audience = $orgUsers->take((int) $wave['size'])->values();
             if ($audience->isEmpty()) {
                 continue;
             }
@@ -445,10 +445,10 @@ class SeedCompanyReportsCommand extends Command
         ]);
 
         $enrollmentRows = [];
-        foreach ($audience as $target) {
+        foreach ($audience as $orgUser) {
             $enrollmentRows[] = [
                 'course_id' => (int) $course->id,
-                'target_id' => (int) $target->id,
+                'org_user_id' => (int) $orgUser->id,
                 'status' => 'assigned',
                 'progress' => 0,
                 'completed_at' => null,
@@ -458,34 +458,34 @@ class SeedCompanyReportsCommand extends Command
                 'updated_at' => $startsAt,
             ];
             if (count($enrollmentRows) >= $chunk) {
-                DB::table('enrollments')->upsert($enrollmentRows, ['course_id', 'target_id'], ['updated_at']);
+                DB::table('enrollments')->upsert($enrollmentRows, ['course_id', 'org_user_id'], ['updated_at']);
                 $enrollmentRows = [];
             }
         }
         if ($enrollmentRows !== []) {
-            DB::table('enrollments')->upsert($enrollmentRows, ['course_id', 'target_id'], ['updated_at']);
+            DB::table('enrollments')->upsert($enrollmentRows, ['course_id', 'org_user_id'], ['updated_at']);
         }
 
         $enrollments = DB::table('enrollments')
             ->where('course_id', (int) $course->id)
-            ->whereIn('target_id', $audience->pluck('id'))
-            ->pluck('id', 'target_id');
+            ->whereIn('org_user_id', $audience->pluck('id'))
+            ->pluck('id', 'org_user_id');
 
         $recipientRows = [];
         $assignmentRows = [];
         $recipientKeys = [];
-        foreach ($audience as $target) {
+        foreach ($audience as $orgUser) {
             $token = Str::random(40);
             $recipientRows[] = [
                 'campaign_id' => $campaignId,
-                'target_id' => (int) $target->id,
+                'org_user_id' => (int) $orgUser->id,
                 'tracking_token' => $token,
                 'status' => 'sent',
                 'sent_at' => $startsAt,
                 'created_at' => $startsAt,
                 'updated_at' => $startsAt,
             ];
-            $recipientKeys[] = (int) $target->id;
+            $recipientKeys[] = (int) $orgUser->id;
             if (count($recipientRows) >= $chunk) {
                 DB::table('campaign_recipients')->insert($recipientRows);
                 $recipientRows = [];
@@ -497,26 +497,26 @@ class SeedCompanyReportsCommand extends Command
 
         $recipients = DB::table('campaign_recipients')
             ->where('campaign_id', $campaignId)
-            ->whereIn('target_id', $recipientKeys)
-            ->pluck('id', 'target_id');
+            ->whereIn('org_user_id', $recipientKeys)
+            ->pluck('id', 'org_user_id');
 
-        foreach ($audience as $index => $target) {
-            $name = trim(((string) $target->first_name).' '.((string) $target->last_name));
+        foreach ($audience as $index => $orgUser) {
+            $name = trim(((string) $orgUser->first_name).' '.((string) $orgUser->last_name));
             if ($name === '') {
-                $name = (string) $target->email;
+                $name = (string) $orgUser->email;
             }
             $assignmentRows[] = [
                 'campaign_id' => $campaignId,
                 'campaign_name' => $campaignName,
                 'course_id' => (int) $course->id,
                 'course_title' => (string) $course->title,
-                'target_id' => (int) $target->id,
-                'target_name' => $name,
-                'target_email' => (string) $target->email,
-                'group_id' => (int) $target->group_id,
-                'group_name' => (string) $target->group_name,
-                'enrollment_id' => (int) ($enrollments[(int) $target->id] ?? 0) ?: null,
-                'recipient_id' => (int) ($recipients[(int) $target->id] ?? 0) ?: null,
+                'org_user_id' => (int) $orgUser->id,
+                'org_user_name' => $name,
+                'org_user_email' => (string) $orgUser->email,
+                'group_id' => (int) $orgUser->group_id,
+                'group_name' => (string) $orgUser->group_name,
+                'enrollment_id' => (int) ($enrollments[(int) $orgUser->id] ?? 0) ?: null,
+                'recipient_id' => (int) ($recipients[(int) $orgUser->id] ?? 0) ?: null,
                 'is_remedial' => $remedial,
                 'status' => 'no_action',
                 'sent_at' => $startsAt,

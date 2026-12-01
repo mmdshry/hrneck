@@ -53,7 +53,7 @@ export function LandingAudiences() {
             <Headphones className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           </span>
           <p className="max-w-3xl leading-relaxed">
-            {t.rich("employeesUse", {
+            {t.rich("orgUsersUse", {
               learnerLink: (chunks) => (
                 <Link
                   href="/portal"

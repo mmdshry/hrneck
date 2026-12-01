@@ -84,6 +84,33 @@ describe("AssistantPanel", () => {
     expect(mocks.startAssistantConversation).not.toHaveBeenCalled();
   });
 
+  it("hides the greeting bubble after five seconds and keeps it hidden after the panel closes", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<AssistantPanel tenant="itneck" />);
+      await act(async () => {});
+      expect(screen.getByText("greeting")).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(4999);
+      });
+      expect(screen.getByText("greeting")).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByText("greeting")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "open" }));
+      const region = screen.getByRole("region", { name: "title" });
+      fireEvent.click(within(region).getByRole("button", { name: "close" }));
+
+      expect(screen.queryByText("greeting")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("toggles thumbs feedback on a bot reply without calling the server", async () => {
     mocks.sendAssistantMessage.mockResolvedValue({
       replies: [{ id: "r1", text: "You have 2 open tickets." }],

@@ -33,7 +33,7 @@ class EnrollmentResource extends Resource
     {
         return $schema->components([
             Select::make('course_id')->relationship('course', 'title')->required(),
-            Select::make('target_id')->relationship('target', 'email')->required()->searchable(),
+            Select::make('org_user_id')->relationship('orgUser', 'email')->required()->searchable(),
             Select::make('status')->options([
                 'assigned' => 'assigned',
                 'in_progress' => 'in_progress',
@@ -53,7 +53,7 @@ class EnrollmentResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('course.title'),
-                TextColumn::make('target.email'),
+                TextColumn::make('orgUser.email'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('progress'),
                 TextColumn::make('source'),

@@ -8,11 +8,11 @@ export const reportingGuide: GuideModule = {
   keywords: ["reports", "pdf", "csv", "schedule", "export", "analytics", "archive"],
   openInAppHref: "/org/reports",
   overview:
-    "Reporting covers summary dashboards plus detailed tabs (company, users, targets, campaigns, training, checklists, ticketing) with CSV download. Each CSV stops at 5,000 rows and shows a warning when it does. Schedule monthly or quarterly email reports (weekly is CSV only), choosing which section each email carries, export quarterly PDFs from the calendar UI, and browse archives (pruned after six months). The Training tab counts enrollments, while the PDF counts each assignment's latest assessment outcome, so the two totals can differ.",
+    "Reporting covers summary dashboards plus detailed tabs (company, users, users, campaigns, training, checklists, ticketing) with CSV download. Each CSV stops at 5,000 rows and shows a warning when it does. Schedule monthly or quarterly email reports (weekly is CSV only), choosing which section each email carries, export quarterly PDFs from the calendar UI, and browse archives (pruned after six months). The Training tab counts enrollments, while the PDF counts each assignment's latest assessment outcome, so the two totals can differ.",
   example: {
     title: "Board pack for Q4",
     narrative:
-      "On the first Monday of January, Mira opens Export, selects Q4, generates the DomPDF pack covering training completion and risk, downloads the archive, and confirms the scheduled quarterly CSV also mailed to leadership@acme.test.",
+      "On the first Monday of January, Mira opens the PDF tab in Reporting, selects Q4, generates the DomPDF pack covering training completion and risk, downloads the archive, and confirms the scheduled quarterly CSV also mailed to leadership@acme.test.",
   },
   steps: [
     {
@@ -32,7 +32,7 @@ export const reportingGuide: GuideModule = {
     {
       title: "Export quarterly PDF",
       body: "Use the export calendar to generate and download DomPDF archives.",
-      href: "/org/reports/export",
+      href: "/org/reports",
     },
     {
       title: "Check archives",
@@ -56,7 +56,7 @@ export const reportingGuide: GuideModule = {
     ],
   },
   mock: {
-    chromeTitle: "Acme · Report export",
+    chromeTitle: "Acme · Reporting · PDF",
     stats: [
       { label: "Q4 PDF", value: "Ready" },
       { label: "Schedules", value: "3" },

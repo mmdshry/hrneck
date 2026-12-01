@@ -15,11 +15,11 @@ export const gettingStartedGuide: GuideModule = {
   ],
   openInAppHref: "/org",
   overview:
-    "Los espacios de trabajo de tenant de HRneck se ejecutan en {slug}.hrneck.test (o el alias app.hrneck.test). Los administradores de la organización usan la barra lateral izquierda para gestionar formación, empleados, checklists, ticketing, informes, usuarios y ajustes. Las guías permanecen públicas para que pueda revisar los flujos antes de iniciar sesión.",
+    "Los espacios de trabajo de tenant de HRneck se ejecutan en {slug}.hrneck.test (o el alias app.hrneck.test). Los administradores de la organización usan la barra lateral izquierda para gestionar formación, usuarios, checklists, ticketing, informes, usuarios y ajustes. Las guías permanecen públicas para que pueda revisar los flujos antes de iniciar sesión.",
   example: {
     title: "Primer acceso de Acme Corp",
     narrative:
-      "Sara (org_admin@acme.test) abre acme.hrneck.test, inicia sesión con su cuenta protegida por MFA, llega al panel de la organización y usa Guías para confirmar SMTP y empleados antes de lanzar la campaña de concienciación del Q4.",
+      "Sara (org_admin@acme.test) abre acme.hrneck.test, inicia sesión con su cuenta protegida por MFA, llega al panel de la organización y usa Guías para confirmar SMTP y usuarios antes de lanzar la campaña de concienciación del Q4.",
   },
   steps: [
     {
@@ -33,12 +33,12 @@ export const gettingStartedGuide: GuideModule = {
     },
     {
       title: "Explore la barra lateral",
-      body: "Panel, Formación, Checklists, Ticketing, Empleados, Departamentos, Grupos, Usuarios, Roles, Informes, Anuncios y Ajustes se corresponden 1:1 con las capacidades del tenant.",
+      body: "Panel, Formación, Checklists, Ticketing, Usuarios, Departamentos, Grupos, Usuarios, Roles, Informes, Anuncios y Ajustes se corresponden 1:1 con las capacidades del tenant.",
       href: "/org",
     },
     {
       title: "Siga la ruta de inicio",
-      body: "Importe empleados con el asistente de mapeo CSV → verifique SMTP → conecte packs/checklists de onboarding → asigne una campaña de formación → abra Informes. Cada paso tiene una guía dedicada.",
+      body: "Importe usuarios con el asistente de mapeo CSV → verifique SMTP → conecte packs/checklists de onboarding → asigne una campaña de formación → abra Informes. Cada paso tiene una guía dedicada.",
     },
     {
       title: "Invite a operadores con roles",
@@ -50,14 +50,14 @@ export const gettingStartedGuide: GuideModule = {
     title: "Ruta de la primera semana del operador",
     nodes: [
       { id: "login", label: "Iniciar sesión" },
-      { id: "targets", label: "Importar empleados" },
+      { id: "users", label: "Importar usuarios" },
       { id: "smtp", label: "Verificar SMTP" },
       { id: "campaign", label: "Lanzar campaña" },
       { id: "report", label: "Revisar informes" },
     ],
     edges: [
-      { from: "login", to: "targets" },
-      { from: "targets", to: "smtp" },
+      { from: "login", to: "users" },
+      { from: "users", to: "smtp" },
       { from: "smtp", to: "campaign" },
       { from: "campaign", to: "report" },
     ],
@@ -65,7 +65,7 @@ export const gettingStartedGuide: GuideModule = {
   mock: {
     chromeTitle: "Acme · Checklist de primeros pasos",
     stats: [
-      { label: "Empleados", value: "0 → 186" },
+      { label: "Usuarios", value: "0 → 186" },
       { label: "SMTP", value: "Conectado" },
       { label: "Campañas", value: "Listo" },
     ],
@@ -75,7 +75,7 @@ export const gettingStartedGuide: GuideModule = {
       progress: 75,
     },
     rows: [
-      { title: "Importar empleados de Finanzas y Operaciones", meta: "Hecho · CSV" },
+      { title: "Importar usuarios de Finanzas y Operaciones", meta: "Hecho · CSV" },
       { title: "Confirmar SMTP de mail.hrneck.com", meta: "Hecho · Integraciones" },
       { title: "Crear Concienciación de seguridad Q4", meta: "Siguiente · Campañas" },
     ],
@@ -90,5 +90,5 @@ export const gettingStartedGuide: GuideModule = {
       },
     ],
   },
-  related: ["auth", "targets-groups", "settings", "training", "msp"],
+  related: ["auth", "users-groups", "settings", "training", "msp"],
 };

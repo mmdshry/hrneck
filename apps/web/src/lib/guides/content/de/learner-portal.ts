@@ -4,7 +4,7 @@ export const learnerPortalGuide: GuideModule = {
   slug: "learner-portal",
   title: "Lernerportal",
   summary:
-    "Schließen Sie zugewiesene Kurse ab, sehen Sie Lektionen mit aufgezeichneter Watch Time, machen Sie Quizzes und folgen Sie Schulungsbenachrichtigungen auf Ihrem Mitarbeiter-Dashboard unter /portal.",
+    "Schließen Sie zugewiesene Kurse ab, sehen Sie Lektionen mit aufgezeichneter Watch Time, machen Sie Quizzes und folgen Sie Schulungsbenachrichtigungen auf Ihrem Benutzer-Dashboard unter /portal.",
   keywords: [
     "lerner",
     "learn",
@@ -18,7 +18,7 @@ export const learnerPortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal",
   overview:
-    "Mitarbeitende landen nach der Anmeldung auf ihrem Dashboard unter /portal. Unter Meine Kurse stehen die Security-Awareness-Schulungen, die ihnen zugewiesen wurden: Operatoren weisen Kurse unter /org/training zu, und Lernende öffnen jeden Kurs, um Lektionen zu sehen, Artikel zu lesen, hochgeladenes oder eingebettetes Video anzusehen (Watch Time wird gemeldet), PDFs zu öffnen, Lektionen als abgeschlossen zu markieren und Quizzes mit Bestehenspunktzahlen, optionalen Flags, Countdowns und Essay-Antworten zu machen. Dasselbe Dashboard verlinkt auf Meine Tickets und die Wissensdatenbank. HR-Checklisten erscheinen hier nie. Die Benachrichtigungsglocke zeigt training_assigned-Ereignisse mit Deep Links zurück nach /portal. Der Plan kann Meine Kurse ausblenden; der Rest des Dashboards funktioniert weiter.",
+    "Benutzende landen nach der Anmeldung auf ihrem Dashboard unter /portal. Unter Meine Kurse stehen die Security-Awareness-Schulungen, die ihnen zugewiesen wurden: Operatoren weisen Kurse unter /org/training zu, und Lernende öffnen jeden Kurs, um Lektionen zu sehen, Artikel zu lesen, hochgeladenes oder eingebettetes Video anzusehen (Watch Time wird gemeldet), PDFs zu öffnen, Lektionen als abgeschlossen zu markieren und Quizzes mit Bestehenspunktzahlen, optionalen Flags, Countdowns und Essay-Antworten zu machen. Dasselbe Dashboard verlinkt auf Meine Tickets und die Wissensdatenbank. HR-Checklisten erscheinen hier nie. Die Benachrichtigungsglocke zeigt training_assigned-Ereignisse mit Deep Links zurück nach /portal. Der Plan kann Meine Kurse ausblenden; der Rest des Dashboards funktioniert weiter.",
   example: {
     title: "Finance-Analyst schließt Phishing Essentials ab",
     narrative:
@@ -31,7 +31,7 @@ export const learnerPortalGuide: GuideModule = {
       href: "/login",
     },
     {
-      title: "Mitarbeiter-Dashboard unter /portal öffnen",
+      title: "Benutzer-Dashboard unter /portal öffnen",
       body: "Unter Meine Kurse sehen Sie zugewiesene Schulungen mit Status und Fortschritt. Nur Einschreibungen aus Schulungszuweisungen oder Kampagnen erscheinen. Meine Tickets und die Wissensdatenbank sind einen Klick entfernt.",
       href: "/portal",
     },
@@ -54,7 +54,7 @@ export const learnerPortalGuide: GuideModule = {
       steps: [
         {
           title: "Keine HR-Checklisten",
-          body: "Onboarding-/Offboarding-Formulare sind admin-only unter /org/checklists. Mitarbeitende sind Zielgruppendatensätze; Checklist-Instanzen werden von HR-Operatoren ausgefüllt.",
+          body: "Onboarding-/Offboarding-Formulare sind admin-only unter /org/checklists. Benutzende sind Zielgruppendatensätze; Checklist-Instanzen werden von HR-Operatoren ausgefüllt.",
         },
         {
           title: "Keine Org-Admin-Seitenleiste",

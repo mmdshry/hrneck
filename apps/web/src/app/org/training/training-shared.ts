@@ -153,10 +153,12 @@ export type EnrollmentRow = {
   progress: number;
   opened_at?: string | null;
   completed_at?: string | null;
-  quiz_passed?: boolean;
+  /** False when the course has required quizzes that are not all passed; null when there is no attempt to judge. */
+  quiz_passed?: boolean | null;
+  quiz_required?: boolean;
   quiz_score?: number | null;
   course?: { id: number; title: string; lessons?: Lesson[] } | null;
-  target?: {
+  org_user?: {
     id: number;
     email: string;
     first_name?: string | null;

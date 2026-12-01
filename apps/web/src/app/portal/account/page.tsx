@@ -10,7 +10,7 @@ export async function generateMetadata() {
   };
 }
 
-/** Employee copy of the account page: same component, without the org console settings link. */
+/** User copy of the account page: same component, without the org console settings link. */
 export default function PortalAccountPage() {
   return <MfaSetupClient showSettingsLink={false} />;
 }

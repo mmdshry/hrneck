@@ -4,8 +4,8 @@ namespace Database\Seeders;
 
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\Tenancy\Actions\ProvisionTenant;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\Concerns\SeedsStandardDemoTenants;
@@ -23,7 +23,7 @@ class DemoSeeder extends Seeder
         User::query()->whereIn('email', [
             'unshields@gmail.com',
             'test@mmdshry.com',
-            ...array_map(static fn (int $n): string => "employee{$n}@mmdshry.com", range(1, 10)),
+            ...array_map(static fn (int $n): string => "org_user{$n}@mmdshry.com", range(1, 10)),
         ])->delete();
 
         $tenantIds = $this->seedStandardDemoTenants(extraTenantIds: ['mmdshry']);
@@ -42,7 +42,7 @@ class DemoSeeder extends Seeder
                 'slug' => $slug,
                 'name' => 'mmdshry',
                 'industry' => 'Technology',
-                'employee_band' => '11-50',
+                'headcount_band' => '11-50',
             ]);
         }
 
@@ -65,7 +65,7 @@ class DemoSeeder extends Seeder
 
         app(CreateOrgUser::class)->handle(
             $slug,
-            'Test Employee',
+            'Test User',
             'test@mmdshry.com',
             $password,
             [OrgPermissionCatalog::LEARNER],
@@ -76,11 +76,11 @@ class DemoSeeder extends Seeder
         $departments = ['Engineering', 'Finance', 'HR', 'Operations', 'Sales'];
 
         tenancy()->initialize(Tenant::query()->findOrFail($slug));
-        Target::query()->updateOrCreate(
+        OrgUser::query()->updateOrCreate(
             ['email' => 'test@mmdshry.com'],
             [
                 'first_name' => 'Test',
-                'last_name' => 'Employee',
+                'last_name' => 'org_user',
                 'department' => 'General',
                 'status' => 'active',
             ],
@@ -88,7 +88,7 @@ class DemoSeeder extends Seeder
         tenancy()->end();
 
         foreach (range(1, 10) as $n) {
-            $email = "employee{$n}@mmdshry.com";
+            $email = "org_user{$n}@mmdshry.com";
             $first = $firstNames[$n - 1];
             $last = $lastNames[$n - 1];
 
@@ -101,7 +101,7 @@ class DemoSeeder extends Seeder
             );
 
             tenancy()->initialize(Tenant::query()->findOrFail($slug));
-            Target::query()->updateOrCreate(
+            OrgUser::query()->updateOrCreate(
                 ['email' => $email],
                 [
                     'first_name' => $first,

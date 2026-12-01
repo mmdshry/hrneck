@@ -21,7 +21,7 @@ export const trainingGuide: GuideModule = {
   ],
   openInAppHref: "/org/training",
   overview:
-    "Kurse enthält die Bibliothek (Artikel-, Video- und PDF-Lektionen plus Quizzes). Schulung weist einen oder mehrere Kurse Mitarbeitenden und/oder Gruppen zu, führt Kampagnen aus, die mehrere Kurse enthalten können (Kurse per Drag & Drop hinzufügen und ihre Reihenfolge festlegen) und beim Start pro Empfänger eine E-Mail-Erinnerung mit allen Kursen einreihen (über SMTP und Sendeprofile), und prüft den Fortschritt pro Lektion mit CSV- oder PDF-Export. Lernende konsumieren zugewiesene Inhalte auf dem Mitarbeiter-Dashboard unter /portal—nicht in der Org-Warteschlange. Eine sekundäre Beispiel-Liste unter /org/campaigns existiert für schnelle Demos; der Operator-Workflow liegt unter Schulung → Kampagnen.",
+    "Kurse enthält die Bibliothek (Artikel-, Video- und PDF-Lektionen plus Quizzes). Schulung weist einen oder mehrere Kurse Benutzenden und/oder Gruppen zu, führt Kampagnen aus, die mehrere Kurse enthalten können (Kurse per Drag & Drop hinzufügen und ihre Reihenfolge festlegen) und beim Start pro Empfänger eine E-Mail-Erinnerung mit allen Kursen einreihen (über SMTP und Sendeprofile), und prüft den Fortschritt pro Lektion mit CSV- oder PDF-Export. Lernende konsumieren zugewiesene Inhalte auf dem Benutzer-Dashboard unter /portal—nicht in der Org-Warteschlange. Eine sekundäre Beispiel-Liste unter /org/campaigns existiert für schnelle Demos; der Operator-Workflow liegt unter Schulung → Kampagnen.",
   example: {
     title: "Acme Finance Q4-Awareness-Kampagne",
     narrative:
@@ -35,12 +35,12 @@ export const trainingGuide: GuideModule = {
     },
     {
       title: "Inhalt zuweisen",
-      body: "Wählen Sie unter Schulung einen oder mehrere Kurse und weisen Sie sie Mitarbeitenden und/oder Gruppen zu. Lernende sehen Einschreibungen auf /portal nach der Zuweisung.",
+      body: "Wählen Sie unter Schulung einen oder mehrere Kurse und weisen Sie sie Benutzenden und/oder Gruppen zu. Lernende sehen Einschreibungen auf /portal nach der Zuweisung.",
       href: "/org/training",
     },
     {
       title: "Kampagne erstellen",
-      body: "Benennen Sie die Kampagne, wählen Sie einen oder mehrere Kurse, wählen Sie group_ids und/oder Targets und starten Sie. Der Start reiht pro Empfänger eine E-Mail-Erinnerung mit allen Kursen der Kampagne ein—es gibt keinen wöchentlichen Erinnerungsrhythmus. Bestätigen Sie zuerst SMTP und das Sendeprofil.",
+      body: "Benennen Sie die Kampagne, wählen Sie einen oder mehrere Kurse, wählen Sie group_ids und/oder Users und starten Sie. Der Start reiht pro Empfänger eine E-Mail-Erinnerung mit allen Kursen der Kampagne ein—es gibt keinen wöchentlichen Erinnerungsrhythmus. Bestätigen Sie zuerst SMTP und das Sendeprofil.",
       href: "/org/training/campaigns",
     },
     {
@@ -78,7 +78,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Einen oder mehrere Kurse zuweisen",
-          body: "Wählen Sie unter Schulung Kurse und zielen Sie auf Mitarbeitende und/oder Gruppen. Sie können ein vollständiges Kursbibliotheks-Item zuweisen; Kampagnen bleiben der Weg für zeitgesteuerte Wellen mit Erinnerungen.",
+          body: "Wählen Sie unter Schulung Kurse und zielen Sie auf Benutzende und/oder Gruppen. Sie können ein vollständiges Kursbibliotheks-Item zuweisen; Kampagnen bleiben der Weg für zeitgesteuerte Wellen mit Erinnerungen.",
           href: "/org/training",
         },
         {
@@ -102,7 +102,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Von Schulung → Kampagnen starten",
-          body: "Benennen Sie die Welle, fügen Sie einen oder mehrere Kurse hinzu, wählen Sie Gruppen/Mitarbeitende und starten Sie. Jeder Empfänger erhält eine E-Mail-Erinnerung mit allen Kursen der Welle—keinen wiederkehrenden Wochenrhythmus.",
+          body: "Benennen Sie die Welle, fügen Sie einen oder mehrere Kurse hinzu, wählen Sie Gruppen/Benutzende und starten Sie. Jeder Empfänger erhält eine E-Mail-Erinnerung mit allen Kursen der Welle—keinen wiederkehrenden Wochenrhythmus.",
           href: "/org/training/campaigns",
         },
         {
@@ -135,7 +135,7 @@ export const trainingGuide: GuideModule = {
     title: "Kampagnen-Lebenszyklus",
     nodes: [
       { id: "library", label: "Kurse" },
-      { id: "audience", label: "Targets / Gruppen" },
+      { id: "audience", label: "Users / Gruppen" },
       { id: "campaign", label: "Kampagne" },
       { id: "mail", label: "Erinnerungen" },
       { id: "learn", label: "Lernerportal" },
@@ -172,5 +172,5 @@ export const trainingGuide: GuideModule = {
       { label: "Erinnerungen", note: "Ein Job pro Empfänger beim Start; Abbrechen stoppt ausstehende Sends." },
     ],
   },
-  related: ["learner-portal", "targets-groups", "settings", "reporting"],
+  related: ["learner-portal", "users-groups", "settings", "reporting"],
 };

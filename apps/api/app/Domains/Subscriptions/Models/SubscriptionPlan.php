@@ -18,8 +18,8 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property string $name
  * @property string $slug
  * @property int $sort_order
- * @property int|null $max_employees
  * @property int|null $max_users
+ * @property int|null $storage_limit_mb
  * @property array<string, bool> $features
  * @property string|null $monthly_price
  * @property string|null $currency
@@ -30,8 +30,8 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
     'name',
     'slug',
     'sort_order',
-    'max_employees',
     'max_users',
+    'storage_limit_mb',
     'features',
     'monthly_price',
     'currency',
@@ -58,7 +58,6 @@ class SubscriptionPlan extends Model
     public function limitFor(PlanLimit $limit): ?int
     {
         return match ($limit) {
-            PlanLimit::Employees => $this->max_employees,
             PlanLimit::Users => $this->max_users,
         };
     }
@@ -76,8 +75,8 @@ class SubscriptionPlan extends Model
         return [
             'features' => 'array',
             'sort_order' => 'integer',
-            'max_employees' => 'integer',
             'max_users' => 'integer',
+            'storage_limit_mb' => 'integer',
             'monthly_price' => 'decimal:2',
             'is_default' => 'boolean',
             'is_active' => 'boolean',

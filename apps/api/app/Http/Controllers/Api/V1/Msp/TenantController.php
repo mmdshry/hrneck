@@ -22,11 +22,11 @@ class TenantController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = Tenant::query();
-        ListQuery::applySearch($query, $request, ['name', 'industry', 'status', 'employee_band']);
+        ListQuery::applySearch($query, $request, ['name', 'industry', 'status', 'headcount_band']);
         ListQuery::applyLikeFilters($query, $request, [
             'name' => 'name',
             'industry' => 'industry',
-            'employee_band' => 'employee_band',
+            'headcount_band' => 'headcount_band',
         ]);
         ListQuery::applyExactFilters($query, $request, [
             'status' => 'status',
@@ -51,7 +51,7 @@ class TenantController extends Controller
             'slug' => $request->string('slug')->toString(),
             'name' => $request->string('name')->toString(),
             'industry' => $request->input('industry'),
-            'employee_band' => $request->input('employee_band', '1-10'),
+            'headcount_band' => $request->input('headcount_band', '1-10'),
             'status' => 'active',
             'training_enabled' => true,
         ]);
@@ -67,7 +67,7 @@ class TenantController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:160'],
             'industry' => ['nullable', 'string', 'max:120'],
-            'employee_band' => ['nullable', 'string', 'max:40'],
+            'headcount_band' => ['nullable', 'string', 'max:40'],
             'status' => ['sometimes', 'in:active,inactive'],
             'training_enabled' => ['sometimes', 'boolean'],
         ]);

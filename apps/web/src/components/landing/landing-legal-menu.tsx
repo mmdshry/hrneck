@@ -23,8 +23,8 @@ export function LandingLegalMenu({ className }: { className?: string }) {
 
     function onPointerDown(event: MouseEvent) {
       const root = rootRef.current;
-      const target = event.target;
-      if (target instanceof Node && root?.contains(target)) return;
+      const node = event.target;
+      if (node instanceof Node && root?.contains(node)) return;
       setOpen(false);
     }
 

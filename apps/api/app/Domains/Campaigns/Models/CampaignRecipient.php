@@ -2,19 +2,20 @@
 
 namespace App\Domains\Campaigns\Models;
 
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * @property int $org_user_id
  * @property-read Campaign|null $campaign
- * @property-read Target|null $target
+ * @property-read OrgUser|null $orgUser
  */
 class CampaignRecipient extends Model
 {
     protected $fillable = [
         'campaign_id',
-        'target_id',
+        'org_user_id',
         'tracking_token',
         'status',
         'sent_at',
@@ -41,9 +42,9 @@ class CampaignRecipient extends Model
         return $this->belongsTo(Campaign::class);
     }
 
-    /** @return BelongsTo<Target, $this> */
-    public function target(): BelongsTo
+    /** @return BelongsTo<OrgUser, $this> */
+    public function orgUser(): BelongsTo
     {
-        return $this->belongsTo(Target::class);
+        return $this->belongsTo(OrgUser::class);
     }
 }

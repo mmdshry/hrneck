@@ -108,10 +108,17 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $tenantId = tenant('id');
+            if (! is_string($tenantId) || $tenantId === '') {
+                return null;
+            }
+
+            // A platform super admin email holds the whole organization catalog in every tenant, without entering it.
+            if (in_array($ability, OrgPermissionCatalog::all(), true) && $user->isPlatformSuperAdminIdentity()) {
+                return true;
+            }
+
             if (
                 $user->isPlatformStaff()
-                && is_string($tenantId)
-                && $tenantId !== ''
                 && StaffTenant::matches($tenantId)
                 && in_array($ability, OrgPermissionCatalog::staffTenantPermissionsFor($user), true)
             ) {

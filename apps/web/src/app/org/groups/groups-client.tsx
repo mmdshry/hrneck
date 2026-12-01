@@ -28,7 +28,7 @@ import {
 import { matchesCells } from "@/lib/table-filter";
 import { resolveTenant } from "@/lib/tenant";
 
-type Target = {
+type OrgUser = {
   id: number;
   email: string;
   first_name?: string | null;
@@ -38,8 +38,8 @@ type Target = {
 type Group = {
   id: number;
   name: string;
-  targets_count?: number;
-  target_ids?: number[];
+  org_users_count?: number;
+  org_user_ids?: number[];
 };
 
 type GroupsPayload = {
@@ -50,15 +50,15 @@ function toggleId(ids: number[], id: number): number[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
 }
 
-function targetLabel(target: Target): string {
-  const name = [target.first_name, target.last_name].filter(Boolean).join(" ").trim();
-  return name ? `${name} · ${target.email}` : target.email;
+function orgUserLabel(orgUser: OrgUser): string {
+  const name = [orgUser.first_name, orgUser.last_name].filter(Boolean).join(" ").trim();
+  return name ? `${name} · ${orgUser.email}` : orgUser.email;
 }
 
 function groupCells(group: Group): Record<string, string> {
   return {
     name: group.name,
-    targets_count: String(group.targets_count ?? group.target_ids?.length ?? 0),
+    org_users_count: String(group.org_users_count ?? group.org_user_ids?.length ?? 0),
   };
 }
 
@@ -72,12 +72,12 @@ export function GroupsClient() {
   const [groupsMeta, setGroupsMeta] = useState<PaginationMeta>(emptyMeta());
   const [groupsPage, setGroupsPage] = useState(1);
   const [groupsPerPage, setGroupsPerPage] = useState<PageSize>(DEFAULT_PAGE_SIZE);
-  const [targets, setTargets] = useState<Target[]>([]);
+  const [orgUsers, setOrgUsers] = useState<OrgUser[]>([]);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<Group | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
   const [groupName, setGroupName] = useState("");
-  const [selectedTargetIds, setSelectedTargetIds] = useState<number[]>([]);
+  const [selectedOrgUserIds, setSelectedOrgUserIds] = useState<number[]>([]);
   const [memberQuery, setMemberQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -89,14 +89,14 @@ export function GroupsClient() {
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
   const filtersKeyRef = useRef(filtersKey);
 
-  const filteredTargets = useMemo(() => {
+  const filteredOrgUsers = useMemo(() => {
     const q = memberQuery.trim().toLowerCase();
-    if (!q) return targets;
-    return targets.filter((t) => {
+    if (!q) return orgUsers;
+    return orgUsers.filter((t) => {
       const hay = `${t.first_name ?? ""} ${t.last_name ?? ""} ${t.email}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [targets, memberQuery]);
+  }, [orgUsers, memberQuery]);
 
   const applyLiveSlice = useCallback(
     (
@@ -138,13 +138,13 @@ export function GroupsClient() {
     [],
   );
 
-  const loadTargetsForPicker = useCallback(async () => {
+  const loadOrgUsersForPicker = useCallback(async () => {
     const tenantSlug = resolveTenant();
-    const res = await api(`/api/v1/org/targets?${paginationQuery(1, 500)}`, {
+    const res = await api(`/api/v1/org/users?${paginationQuery(1, 500)}`, {
       tenant: tenantSlug,
     });
-    const parsed = parsePaginatedResponse<Target>(res, 500);
-    setTargets(parsed.data);
+    const parsed = parsePaginatedResponse<OrgUser>(res, 500);
+    setOrgUsers(parsed.data);
   }, []);
 
   const { status, error: liveError } = useLiveTopic<GroupsPayload>({
@@ -158,12 +158,12 @@ export function GroupsClient() {
         await ensureCsrf();
         const me = await fetchSessionUser();
         if (!me) return;
-        await loadTargetsForPicker();
+        await loadOrgUsersForPicker();
       } catch (err: unknown) {
         toastError(err instanceof Error ? err.message : tCommon("loadFailed"));
       }
     })();
-  }, [loadTargetsForPicker]);
+  }, [loadOrgUsersForPicker]);
 
   useEffect(() => {
     if (filtersKeyRef.current !== filtersKey) {
@@ -212,7 +212,7 @@ export function GroupsClient() {
   function openCreateModal() {
     setEditingGroup(null);
     setGroupName("");
-    setSelectedTargetIds([]);
+    setSelectedOrgUserIds([]);
     setMemberQuery("");
     setModalOpen(true);
   }
@@ -220,7 +220,7 @@ export function GroupsClient() {
   function openEditModal(group: Group) {
     setEditingGroup(group);
     setGroupName(group.name);
-    setSelectedTargetIds(group.target_ids ?? []);
+    setSelectedOrgUserIds(group.org_user_ids ?? []);
     setMemberQuery("");
     setModalOpen(true);
   }
@@ -230,7 +230,7 @@ export function GroupsClient() {
     setModalOpen(false);
     setEditingGroup(null);
     setGroupName("");
-    setSelectedTargetIds([]);
+    setSelectedOrgUserIds([]);
     setMemberQuery("");
   }
 
@@ -243,7 +243,7 @@ export function GroupsClient() {
       const tenantSlug = resolveTenant();
       const payload = {
         name: groupName.trim(),
-        target_ids: selectedTargetIds,
+        org_user_ids: selectedOrgUserIds,
       };
       if (editingGroup) {
         await api(`/api/v1/org/groups/${editingGroup.id}`, {
@@ -266,7 +266,7 @@ export function GroupsClient() {
       setModalOpen(false);
       setEditingGroup(null);
       setGroupName("");
-      setSelectedTargetIds([]);
+      setSelectedOrgUserIds([]);
       setMemberQuery("");
       await afterMutation(editingGroup ? groupsPage : 1);
     } catch (err) {
@@ -301,11 +301,11 @@ export function GroupsClient() {
       cell: (group) => group.name,
     },
     {
-      id: "targets_count",
+      id: "org_users_count",
       header: tCommon("members"),
       filter: "none",
-      filterValue: (group) => group.targets_count ?? group.target_ids?.length ?? 0,
-      cell: (group) => group.targets_count ?? group.target_ids?.length ?? 0,
+      filterValue: (group) => group.org_users_count ?? group.org_user_ids?.length ?? 0,
+      cell: (group) => group.org_users_count ?? group.org_user_ids?.length ?? 0,
     },
     {
       id: "actions",
@@ -418,23 +418,23 @@ export function GroupsClient() {
                 type="button"
                 className="text-xs text-[var(--muted-foreground)] underline-offset-2 hover:underline"
                 onClick={() => {
-                  const visibleIds = filteredTargets.map((t) => t.id);
+                  const visibleIds = filteredOrgUsers.map((t) => t.id);
                   const allVisibleSelected =
                     visibleIds.length > 0 &&
-                    visibleIds.every((id) => selectedTargetIds.includes(id));
+                    visibleIds.every((id) => selectedOrgUserIds.includes(id));
                   if (allVisibleSelected) {
-                    setSelectedTargetIds(
-                      selectedTargetIds.filter((id) => !visibleIds.includes(id)),
+                    setSelectedOrgUserIds(
+                      selectedOrgUserIds.filter((id) => !visibleIds.includes(id)),
                     );
                     return;
                   }
-                  setSelectedTargetIds(
-                    Array.from(new Set([...selectedTargetIds, ...visibleIds])),
+                  setSelectedOrgUserIds(
+                    Array.from(new Set([...selectedOrgUserIds, ...visibleIds])),
                   );
                 }}
               >
-                {filteredTargets.length > 0 &&
-                filteredTargets.every((row) => selectedTargetIds.includes(row.id))
+                {filteredOrgUsers.length > 0 &&
+                filteredOrgUsers.every((row) => selectedOrgUserIds.includes(row.id))
                   ? tCommon("clear")
                   : tCommon("selectAll")}
               </button>
@@ -442,36 +442,36 @@ export function GroupsClient() {
             <Input
               value={memberQuery}
               onChange={(e) => setMemberQuery(e.target.value)}
-              placeholder={tCommon("searchEmployeesPlaceholder")}
-              aria-label={tCommon("searchEmployees")}
+              placeholder={tCommon("searchOrgUsersPlaceholder")}
+              aria-label={tCommon("searchOrgUsers")}
             />
             <div className="max-h-64 space-y-1 overflow-y-auto rounded-[var(--radius)] border border-[var(--border)] p-2">
-              {filteredTargets.length === 0 ? (
+              {filteredOrgUsers.length === 0 ? (
                 <p className="px-1 py-2 text-sm text-[var(--muted-foreground)]">
-                  {targets.length === 0
-                    ? t("noEmployeesAvailable")
-                    : t("noEmployeesMatch")}
+                  {orgUsers.length === 0
+                    ? t("noOrgUsersAvailable")
+                    : t("noOrgUsersMatch")}
                 </p>
               ) : (
-                filteredTargets.map((target) => (
+                filteredOrgUsers.map((orgUser) => (
                   <label
-                    key={target.id}
+                    key={orgUser.id}
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[var(--muted)]"
                   >
                     <input
                       type="checkbox"
-                      checked={selectedTargetIds.includes(target.id)}
+                      checked={selectedOrgUserIds.includes(orgUser.id)}
                       onChange={() =>
-                        setSelectedTargetIds(toggleId(selectedTargetIds, target.id))
+                        setSelectedOrgUserIds(toggleId(selectedOrgUserIds, orgUser.id))
                       }
                     />
-                    <span className="truncate">{targetLabel(target)}</span>
+                    <span className="truncate">{orgUserLabel(orgUser)}</span>
                   </label>
                 ))
               )}
             </div>
             <p className="text-xs text-[var(--muted-foreground)]">
-              {selectedTargetIds.length} selected
+              {selectedOrgUserIds.length} selected
             </p>
           </div>
         </form>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toastError } from "@/lib/toast";
 import { useTranslations } from "next-intl";
-import type { AudienceGroup, AudienceTarget } from "@/app/org/training/audience-picker";
+import type { AudienceGroup, AudienceOrgUser } from "@/app/org/training/audience-picker";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { LinkButton } from "@/components/ui/link-button";
@@ -41,7 +41,7 @@ type InstancesPayload = {
 function instanceCells(row: ChecklistInstance): Record<string, string> {
   return {
     title: row.title,
-    email: row.target?.email ?? "",
+    email: row.org_user?.email ?? "",
     status: row.status,
   };
 }
@@ -65,7 +65,7 @@ export function ChecklistInstancesClient() {
   const [meta, setMeta] = useState<PaginationMeta>(emptyMeta());
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState<PageSize>(DEFAULT_PAGE_SIZE);
-  const [targets, setTargets] = useState<AudienceTarget[]>([]);
+  const [orgUsers, setOrgUsers] = useState<AudienceOrgUser[]>([]);
   const [groups, setGroups] = useState<AudienceGroup[]>([]);
   const [connectOpen, setConnectOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -104,9 +104,9 @@ export function ChecklistInstancesClient() {
     setSession(me);
     if (!me) return;
     const t = resolveTenant();
-    const canTargets = hasPermission(me, "org.targets.manage");
+    const canOrgUsers = hasPermission(me, "org.users.manage");
     const canGroups = hasPermission(me, "org.groups.manage");
-    const [tpl, packRes, targetRes, groupRes] = await Promise.all([
+    const [tpl, packRes, orgUserRes, groupRes] = await Promise.all([
       apiOptional<{ data: ChecklistTemplate[] }>(
         `/api/v1/org/checklists/templates?${paginationQuery(1, 100, { editable_only: 1 })}`,
         { tenant: t },
@@ -115,8 +115,8 @@ export function ChecklistInstancesClient() {
         `/api/v1/org/checklists/packs?${paginationQuery(1, 100)}`,
         { tenant: t },
       ),
-      canTargets
-        ? apiOptional<{ data: AudienceTarget[] }>("/api/v1/org/targets?per_page=500", {
+      canOrgUsers
+        ? apiOptional<{ data: AudienceOrgUser[] }>("/api/v1/org/users?per_page=500", {
             tenant: t,
           })
         : Promise.resolve(null),
@@ -129,8 +129,8 @@ export function ChecklistInstancesClient() {
     setTemplates(tpl?.data ?? []);
     const nextPacks = (packRes?.data ?? []).filter((row) => row.status !== "archived");
     setPacks(nextPacks);
-    setTargets(
-      (targetRes?.data ?? []).map((row) => ({
+    setOrgUsers(
+      (orgUserRes?.data ?? []).map((row) => ({
         id: row.id,
         email: row.email,
         first_name: row.first_name,
@@ -231,16 +231,16 @@ export function ChecklistInstancesClient() {
     },
     {
       id: "email",
-      header: tCommon("employee"),
-      filterValue: (row) => row.target?.email ?? "",
+      header: tCommon("user"),
+      filterValue: (row) => row.org_user?.email ?? "",
       cell: (row) =>
-        row.target_id ? (
+        row.org_user_id ? (
           <LinkButton
-            href={`/org/targets/${row.target_id}`}
+            href={`/org/users/${row.org_user_id}`}
             variant="link"
             className="h-auto min-h-0 px-0 py-0 text-sm"
           >
-            {row.target?.email ?? t("employeeFallback", { id: String(row.target_id) })}
+            {row.org_user?.email ?? t("orgUserFallback", { id: String(row.org_user_id) })}
           </LinkButton>
         ) : (
           tCommon("emDash")
@@ -315,7 +315,7 @@ export function ChecklistInstancesClient() {
         <ConnectChecklistWizard
           templates={templates}
           packs={packs}
-          targets={targets}
+          orgUsers={orgUsers}
           groups={groups}
           onConnected={handleConnected}
           onClose={() => setConnectOpen(false)}

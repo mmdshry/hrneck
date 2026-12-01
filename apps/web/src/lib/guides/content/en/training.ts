@@ -21,7 +21,7 @@ export const trainingGuide: GuideModule = {
   ],
   openInAppHref: "/org/training",
   overview:
-    "Courses holds the library (article, video, and PDF lessons plus quizzes). Training assigns one or more courses to employees and/or groups, runs campaigns that can hold several courses (drag them in and arrange their order) and queue one reminder email per recipient on launch that lists every course (via SMTP and sending profiles), and reviews per-lesson progress with CSV or PDF export. Learners consume assigned content in the employee dashboard at /portal—not in the org queue. A secondary sample list at /org/campaigns exists for quick demos; the operator workflow lives under Training → Campaigns.",
+    "Courses holds the library (article, video, and PDF lessons plus quizzes). Training assigns one or more courses to users and/or groups, runs campaigns that can hold several courses (drag them in and arrange their order) and queue one reminder email per recipient on launch that lists every course (via SMTP and sending profiles), and reviews per-lesson progress with CSV or PDF export. Learners consume assigned content in the user dashboard at /portal—not in the org queue. A secondary sample list at /org/campaigns exists for quick demos; the operator workflow lives under Training → Campaigns.",
   example: {
     title: "Acme Finance Q4 awareness campaign",
     narrative:
@@ -35,12 +35,12 @@ export const trainingGuide: GuideModule = {
     },
     {
       title: "Assign content",
-      body: "On Training, select one or more courses and assign them to employees and/or groups. Learners see enrollments under My courses on /portal after assignment.",
+      body: "On Training, select one or more courses and assign them to users and/or groups. Learners see enrollments under My courses on /portal after assignment.",
       href: "/org/training",
     },
     {
       title: "Create a campaign",
-      body: "Name the campaign, pick one or more courses, choose group_ids and/or targets, and launch. Launch queues one reminder email per recipient that lists every course in the campaign—there is no weekly reminder cadence. Confirm SMTP and the sending profile first.",
+      body: "Name the campaign, pick one or more courses, choose group_ids and/or users, and launch. Launch queues one reminder email per recipient that lists every course in the campaign—there is no weekly reminder cadence. Confirm SMTP and the sending profile first.",
       href: "/org/training/campaigns",
     },
     {
@@ -78,7 +78,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Assign one or more courses",
-          body: "From Training, pick courses and target employees and/or groups. You can assign a full course library item; campaigns remain the path for timed waves with reminders.",
+          body: "From Training, pick courses and user users and/or groups. You can assign a full course library item; campaigns remain the path for timed waves with reminders.",
           href: "/org/training",
         },
         {
@@ -102,7 +102,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Launch from Training → Campaigns",
-          body: "Name the wave, add one or more courses, select groups/employees, and launch. Each recipient gets one reminder email that lists all of the wave's courses—no recurring weekly cadence.",
+          body: "Name the wave, add one or more courses, select groups/users, and launch. Each recipient gets one reminder email that lists all of the wave's courses—no recurring weekly cadence.",
           href: "/org/training/campaigns",
         },
         {
@@ -135,7 +135,7 @@ export const trainingGuide: GuideModule = {
     title: "Campaign lifecycle",
     nodes: [
       { id: "library", label: "Courses" },
-      { id: "audience", label: "Targets / groups" },
+      { id: "audience", label: "Users / groups" },
       { id: "campaign", label: "Campaign" },
       { id: "mail", label: "Reminders" },
       { id: "learn", label: "Learner portal" },
@@ -172,5 +172,5 @@ export const trainingGuide: GuideModule = {
       { label: "Reminders", note: "One job per recipient on launch; cancel stops pending sends." },
     ],
   },
-  related: ["learner-portal", "targets-groups", "settings", "reporting"],
+  related: ["learner-portal", "users-groups", "settings", "reporting"],
 };

@@ -4,8 +4,8 @@ namespace App\Domains\AnalyticsReporting\Actions;
 
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -26,7 +26,7 @@ class BuildCampaignReport
      *   completed_pct: float,
      *   no_action_pct: float,
      *   enrollments: int,
-     *   active_employees: int
+     *   active_org_users: int
      * }
      */
     public function handle(
@@ -62,7 +62,7 @@ class BuildCampaignReport
 
         $campaigns = $campaignQuery->with(['courses', 'recipients' => function ($q) use ($departmentId, $from, $to): void {
             if ($departmentId) {
-                $q->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+                $q->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
             }
             if ($from) {
                 $q->where(function (Builder $inner) use ($from): void {
@@ -86,7 +86,7 @@ class BuildCampaignReport
             ->values();
         $enrollmentQuery = Enrollment::query()->whereIn('course_id', $courseIds);
         if ($departmentId) {
-            $enrollmentQuery->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $enrollmentQuery->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if ($from) {
             $enrollmentQuery->where('created_at', '>=', $from);
@@ -108,9 +108,9 @@ class BuildCampaignReport
         $metricTotal = max($enrollments->count(), $recipientTotal);
         $noAction = $metricTotal === 0 ? 0 : max(0, $metricTotal - $openedCount);
 
-        $employeesQuery = Target::query()->where('status', 'active');
+        $orgUsersQuery = OrgUser::query()->where('status', 'active');
         if ($departmentId) {
-            $employeesQuery->where('department_id', $departmentId);
+            $orgUsersQuery->where('department_id', $departmentId);
         }
 
         return [
@@ -124,7 +124,7 @@ class BuildCampaignReport
             'completed_pct' => $metricTotal === 0 ? 0 : round(($completedCount / $metricTotal) * 100, 1),
             'no_action_pct' => $metricTotal === 0 ? 0 : round(($noAction / $metricTotal) * 100, 1),
             'enrollments' => $enrollments->count(),
-            'active_employees' => $employeesQuery->count(),
+            'active_org_users' => $orgUsersQuery->count(),
         ];
     }
 }

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useWizardLabels } from "@/components/ui/use-wizard-labels";
 import { WizardDialog } from "@/components/ui/wizard-dialog";
-import type { AudienceGroup, AudienceTarget } from "../audience-picker";
+import type { AudienceGroup, AudienceOrgUser } from "../audience-picker";
 import type { AssignDraft } from "../training-assign-draft";
 import { useAssignWizard, type AssignCourse } from "../training-assign-steps";
 
@@ -14,7 +14,7 @@ type LaunchCampaignWizardProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   courses: AssignCourse[];
-  targets: AudienceTarget[];
+  orgUsers: AudienceOrgUser[];
   groups: AudienceGroup[];
   /** Resolves true when the campaign was created, which closes the wizard. */
   onLaunch: (name: string, draft: AssignDraft) => Promise<boolean>;
@@ -24,7 +24,7 @@ export function LaunchCampaignWizard({
   open,
   onOpenChange,
   courses,
-  targets,
+  orgUsers,
   groups,
   onLaunch,
 }: LaunchCampaignWizardProps) {
@@ -33,7 +33,7 @@ export function LaunchCampaignWizard({
   const [name, setName] = useState("");
   const wizard = useAssignWizard({
     courses,
-    targets,
+    orgUsers,
     groups,
     reviewFields: (
       <div className="space-y-1">

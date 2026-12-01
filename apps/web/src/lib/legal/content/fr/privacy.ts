@@ -23,7 +23,7 @@ export const privacyFr: LegalDocument = {
         "Selon l’usage que fait le client de HRneck, nous traitons pour son compte les catégories d’informations suivantes :",
       ],
       bullets: [
-        "Données du personnel et des cibles : noms, adresses e-mail professionnelles, numéros de téléphone, localisations, numéros d’employé, services et appartenance à des groupes.",
+        "Données du personnel et des cibles : noms, adresses e-mail professionnelles, numéros de téléphone, localisations, numéros d’utilisateur, services et appartenance à des groupes.",
         "Données de formation : inscriptions aux cours, progression, résultats de quiz et attestations de formation.",
         "Données de simulations de hameçonnage : événements de campagne tels que la livraison, les ouvertures, les clics et les soumissions.",
         "Données du service desk : tickets, notes, pièces jointes et contenu des e-mails entrants envoyés à une boîte de ticketing configurée.",

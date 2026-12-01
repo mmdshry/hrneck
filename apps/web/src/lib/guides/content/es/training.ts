@@ -21,7 +21,7 @@ export const trainingGuide: GuideModule = {
   ],
   openInAppHref: "/org/training",
   overview:
-    "Cursos alberga la biblioteca (lecciones de artículo, vídeo y PDF más cuestionarios). Formación asigna uno o más cursos a empleados y/o grupos, ejecuta campañas que pueden incluir varios cursos (arrástrelos y ordene su secuencia) y encolan un recordatorio por correo por destinatario al lanzar con todos los cursos (vía SMTP y perfiles de envío), y revisa el progreso por lección con exportación CSV o PDF. Los alumnos consumen el contenido asignado en el panel del empleado en /portal—no en la cola de la org. Existe una lista de muestra secundaria en /org/campaigns para demos rápidas; el flujo del operador vive en Formación → Campañas.",
+    "Cursos alberga la biblioteca (lecciones de artículo, vídeo y PDF más cuestionarios). Formación asigna uno o más cursos a usuarios y/o grupos, ejecuta campañas que pueden incluir varios cursos (arrástrelos y ordene su secuencia) y encolan un recordatorio por correo por destinatario al lanzar con todos los cursos (vía SMTP y perfiles de envío), y revisa el progreso por lección con exportación CSV o PDF. Los alumnos consumen el contenido asignado en el panel del usuario en /portal—no en la cola de la org. Existe una lista de muestra secundaria en /org/campaigns para demos rápidas; el flujo del operador vive en Formación → Campañas.",
   example: {
     title: "Campaña de concienciación Q4 de Finanzas de Acme",
     narrative:
@@ -35,12 +35,12 @@ export const trainingGuide: GuideModule = {
     },
     {
       title: "Asigne contenido",
-      body: "En Formación, seleccione uno o más cursos y asígnelos a empleados y/o grupos. Los alumnos ven las inscripciones en /portal tras la asignación.",
+      body: "En Formación, seleccione uno o más cursos y asígnelos a usuarios y/o grupos. Los alumnos ven las inscripciones en /portal tras la asignación.",
       href: "/org/training",
     },
     {
       title: "Cree una campaña",
-      body: "Nombre la campaña, elija uno o más cursos, seleccione group_ids y/o targets y lance. El lanzamiento encola un correo de recordatorio por destinatario con todos los cursos de la campaña—no hay cadencia semanal de recordatorios. Confirme primero SMTP y el perfil de envío.",
+      body: "Nombre la campaña, elija uno o más cursos, seleccione group_ids y/o users y lance. El lanzamiento encola un correo de recordatorio por destinatario con todos los cursos de la campaña—no hay cadencia semanal de recordatorios. Confirme primero SMTP y el perfil de envío.",
       href: "/org/training/campaigns",
     },
     {
@@ -78,7 +78,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Asigne uno o más cursos",
-          body: "Desde Formación, elija cursos y destine empleados y/o grupos. Puede asignar un ítem completo de la biblioteca; las campañas siguen siendo la vía para oleadas temporizadas con recordatorios.",
+          body: "Desde Formación, elija cursos y destine usuarios y/o grupos. Puede asignar un ítem completo de la biblioteca; las campañas siguen siendo la vía para oleadas temporizadas con recordatorios.",
           href: "/org/training",
         },
         {
@@ -102,7 +102,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Lance desde Formación → Campañas",
-          body: "Nombre la oleada, añada uno o más cursos, seleccione grupos/empleados y lance. Cada destinatario recibe un correo de recordatorio con todos los cursos de la oleada—sin cadencia semanal recurrente.",
+          body: "Nombre la oleada, añada uno o más cursos, seleccione grupos/usuarios y lance. Cada destinatario recibe un correo de recordatorio con todos los cursos de la oleada—sin cadencia semanal recurrente.",
           href: "/org/training/campaigns",
         },
         {
@@ -135,7 +135,7 @@ export const trainingGuide: GuideModule = {
     title: "Ciclo de vida de la campaña",
     nodes: [
       { id: "library", label: "Cursos" },
-      { id: "audience", label: "Targets / grupos" },
+      { id: "audience", label: "Users / grupos" },
       { id: "campaign", label: "Campaña" },
       { id: "mail", label: "Recordatorios" },
       { id: "learn", label: "Portal del alumno" },
@@ -178,5 +178,5 @@ export const trainingGuide: GuideModule = {
       },
     ],
   },
-  related: ["learner-portal", "targets-groups", "settings", "reporting"],
+  related: ["learner-portal", "users-groups", "settings", "reporting"],
 };

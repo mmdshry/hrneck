@@ -34,15 +34,13 @@ const PERMISSION = {
   ROLES_MANAGE: "org.roles.manage",
   SETTINGS_MANAGE: "org.settings.manage",
   SETTINGS_VIEW: "org.settings.view",
-  TARGETS_MANAGE: "org.targets.manage",
-  TARGETS_VIEW: "org.targets.view",
+  USERS_MANAGE: "org.users.manage",
+  USERS_VIEW: "org.users.view",
   TICKETING_ADMIN: "org.ticketing.admin",
   TICKETING_REPORTS: "org.ticketing.reports",
   TICKETING_TICKETS: "org.ticketing.tickets",
   TRAINING_MANAGE: "org.training.manage",
   TRAINING_VIEW: "org.training.view",
-  USERS_MANAGE: "org.users.manage",
-  USERS_VIEW: "org.users.view",
 } as const;
 
 /** Matches `path` itself and anything below it, on whole path segments only. */
@@ -50,7 +48,7 @@ function underPath(path: string): (pathname: string) => boolean {
   return (pathname) => pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** Matches a single-segment detail page such as `/org/targets/12`. */
+/** Matches a single-segment detail page such as `/org/users/12`. */
 const singleSegmentUnder = (path: string) =>
   (pathname: string) =>
     pathname.startsWith(`${path}/`) && !pathname.slice(path.length + 1).includes("/");
@@ -62,8 +60,8 @@ const ORG_ROUTE_RULES: readonly OrgRouteRule[] = [
   { match: underPath("/org/settings/sending-profiles"), anyOf: [PERMISSION.SETTINGS_MANAGE] },
   { match: underPath("/org/settings"), anyOf: [PERMISSION.SETTINGS_VIEW, PERMISSION.SETTINGS_MANAGE] },
 
-  { match: underPath("/org/reports/export"), anyOf: [PERMISSION.REPORTS_EXPORT] },
-  { match: underPath("/org/reports"), anyOf: [PERMISSION.REPORTS_VIEW] },
+  // Reporting hosts the analytics tabs (view) and the PDF archives tab (export).
+  { match: underPath("/org/reports"), anyOf: [PERMISSION.REPORTS_VIEW, PERMISSION.REPORTS_EXPORT] },
 
   { match: underPath("/org/ticketing/desks"), anyOf: [PERMISSION.TICKETING_TICKETS, PERMISSION.TICKETING_ADMIN] },
   { match: underPath("/org/ticketing/email"), anyOf: [PERMISSION.TICKETING_ADMIN] },
@@ -88,29 +86,26 @@ const ORG_ROUTE_RULES: readonly OrgRouteRule[] = [
   { match: underPath("/org/announcements"), anyOf: [PERMISSION.ANNOUNCEMENTS_MANAGE] },
   { match: underPath("/org/audit"), anyOf: [PERMISSION.AUDIT_VIEW] },
   { match: underPath("/org/roles"), anyOf: [PERMISSION.ROLES_MANAGE] },
-  { match: underPath("/org/users"), anyOf: [PERMISSION.USERS_VIEW, PERMISSION.USERS_MANAGE] },
   { match: underPath("/org/groups"), anyOf: [PERMISSION.GROUPS_VIEW, PERMISSION.GROUPS_MANAGE] },
   {
     match: underPath("/org/departments"),
     anyOf: [
       PERMISSION.DEPARTMENTS_VIEW,
       PERMISSION.DEPARTMENTS_MANAGE,
-      PERMISSION.TARGETS_MANAGE,
       PERMISSION.USERS_MANAGE,
       PERMISSION.REPORTS_VIEW,
     ],
   },
 
-  { match: singleSegmentUnder("/org/targets"), anyOf: [PERMISSION.TARGETS_VIEW, PERMISSION.TARGETS_MANAGE] },
+  // Users: a detail page needs the user permissions; the list also shows groups for the audience picker.
+  { match: singleSegmentUnder("/org/users"), anyOf: [PERMISSION.USERS_VIEW, PERMISSION.USERS_MANAGE] },
   {
-    match: underPath("/org/targets"),
+    match: underPath("/org/users"),
     anyOf: [
-      PERMISSION.TARGETS_VIEW,
-      PERMISSION.TARGETS_MANAGE,
-      PERMISSION.GROUPS_VIEW,
-      PERMISSION.GROUPS_MANAGE,
       PERMISSION.USERS_VIEW,
       PERMISSION.USERS_MANAGE,
+      PERMISSION.GROUPS_VIEW,
+      PERMISSION.GROUPS_MANAGE,
     ],
   },
 ];

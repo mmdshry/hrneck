@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Course> $courses Ordered by the pivot sort_order.
  * @property Carbon|null $starts_at
  * @property Carbon|null $expires_at
- * @property array{target_ids?: list<int>, group_ids?: list<int>}|null $launch_audience
+ * @property array{org_user_ids?: list<int>, group_ids?: list<int>}|null $launch_audience
  */
 class Campaign extends Model
 {
@@ -76,7 +76,7 @@ class Campaign extends Model
     /**
      * The audience captured when a training campaign was held until its start time.
      *
-     * @return array{target_ids: list<int>, group_ids: list<int>}|null
+     * @return array{org_user_ids: list<int>, group_ids: list<int>}|null
      */
     public function launchAudience(): ?array
     {
@@ -86,7 +86,7 @@ class Campaign extends Model
         }
 
         return [
-            'target_ids' => array_map(intval(...), $audience['target_ids'] ?? []),
+            'org_user_ids' => array_map(intval(...), $audience['org_user_ids'] ?? []),
             'group_ids' => array_map(intval(...), $audience['group_ids'] ?? []),
         ];
     }

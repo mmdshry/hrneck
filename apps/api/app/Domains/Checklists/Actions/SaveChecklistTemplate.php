@@ -8,7 +8,9 @@ use App\Domains\Checklists\Models\ChecklistTemplate;
 use App\Domains\Checklists\Models\ChecklistTemplateVersion;
 use App\Domains\Checklists\Support\ChecklistSchemaValidator;
 use App\Domains\Checklists\Support\ChecklistVisibility;
+use App\Support\Storage\StorageLedger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class SaveChecklistTemplate
@@ -17,6 +19,7 @@ class SaveChecklistTemplate
         private ChecklistSchemaValidator $validator,
         private ChecklistVisibility $visibility,
         private LogChecklistActivity $audit,
+        private StorageLedger $ledger,
     ) {}
 
     /**
@@ -167,6 +170,7 @@ class SaveChecklistTemplate
                         'item_key' => $answer->item_key,
                         'old' => $answer->decodedValue(),
                     ];
+                    $this->releaseAnswerFile($answer);
                     $answer->delete();
                 }
             }
@@ -205,5 +209,22 @@ class SaveChecklistTemplate
         }
 
         return $map;
+    }
+
+    /**
+     * Deletes the file an answer pointed at, once the answer itself is removed.
+     */
+    private function releaseAnswerFile(ChecklistAnswer $answer): void
+    {
+        $path = $answer->file_disk_path;
+        if (! is_string($path) || $path === '') {
+            return;
+        }
+
+        $disk = (string) config('filesystems.training_disk', 'local');
+        if (Storage::disk($disk)->exists($path)) {
+            Storage::disk($disk)->delete($path);
+        }
+        $this->ledger->forget((string) tenant('id'), $disk, $path);
     }
 }

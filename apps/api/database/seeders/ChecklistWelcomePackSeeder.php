@@ -14,7 +14,7 @@ class ChecklistWelcomePackSeeder extends Seeder
     {
         $this->call(ChecklistHrTemplatesSeeder::class);
 
-        $onboarding = $this->ensureOrgCopy('hr-employee-onboarding', 'Employee Onboarding');
+        $onboarding = $this->ensureOrgCopy('hr-org-user-onboarding', 'User Onboarding');
         $itAccess = $this->ensureOrgCopy('hr-it-access-provisioning', 'IT Access Provisioning');
 
         if ($onboarding === null) {
@@ -25,7 +25,7 @@ class ChecklistWelcomePackSeeder extends Seeder
             ['slug' => 'welcome-pack'],
             [
                 'name' => 'Welcome Pack',
-                'description' => 'Auto-assigned onboarding bundle for new employees: onboarding paperwork and IT access.',
+                'description' => 'Auto-assigned onboarding bundle for new users: onboarding paperwork and IT access.',
                 'status' => ChecklistPack::STATUS_PUBLISHED,
                 'auto_assign_on_create' => true,
             ],

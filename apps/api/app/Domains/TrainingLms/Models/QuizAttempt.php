@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class QuizAttempt extends Model
 {
     protected $fillable = [
-        'quiz_id', 'target_id', 'score', 'passed', 'answers', 'started_at',
+        'quiz_id', 'org_user_id', 'score', 'passed', 'answers', 'started_at',
     ];
 
     protected function casts(): array

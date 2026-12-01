@@ -18,7 +18,7 @@ class TenantResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name ?? data_get($this->data, 'name'),
             'industry' => $this->industry,
-            'employee_band' => $this->employee_band,
+            'headcount_band' => $this->headcount_band,
             'status' => $this->status ?? 'active',
             'training_enabled' => (bool) ($this->training_enabled ?? true),
             'domains' => $this->whenLoaded('domains', fn () => $this->domains->pluck('domain')),

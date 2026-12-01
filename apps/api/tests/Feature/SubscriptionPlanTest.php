@@ -8,7 +8,7 @@ use App\Domains\Subscriptions\Models\TenantSubscription;
 use App\Domains\Subscriptions\Support\PlanFeature;
 use App\Domains\Subscriptions\Support\SubscriptionStatus;
 use App\Domains\Subscriptions\Support\TenantEntitlements;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Resources\SubscriptionPlans\Pages\ManageSubscriptionPlans;
 use App\Filament\Resources\Tenants\Pages\ManageTenants;
 use App\Models\Tenant;
@@ -40,16 +40,16 @@ function setItneckSubscription(
     );
 }
 
-function itneckEmployeeUsage(): int
+function itneckSeatUsage(): int
 {
-    return app(TenantEntitlements::class)->usage('itneck')['employees'];
+    return app(TenantEntitlements::class)->usage('itneck')['users'];
 }
 
 test('tenants without a subscription row fall back to the default plan limits', function () {
     TenantSubscription::query()->where('tenant_id', 'itneck')->delete();
-    SubscriptionPlan::query()->where('is_default', true)->update(['max_employees' => 0]);
+    SubscriptionPlan::query()->where('is_default', true)->update(['max_users' => 0]);
 
-    expect(fn () => app(TenantEntitlements::class)->assertCanCreateTargets('itneck'))
+    expect(fn () => app(TenantEntitlements::class)->assertCanAddUsers('itneck'))
         ->toThrow(PlanLimitReached::class);
 });
 
@@ -60,7 +60,7 @@ test('tenants are unrestricted when no default plan exists', function () {
     $entitlements = app(TenantEntitlements::class);
 
     expect($entitlements->hasFeature('itneck', PlanFeature::Ticketing))->toBeTrue();
-    $entitlements->assertCanCreateTargets('itneck', 1000);
+    $entitlements->assertCanAddUsers('itneck', 1000);
 });
 
 test('assigning the default plan is idempotent for a tenant', function () {
@@ -78,21 +78,21 @@ test('assigning the default plan is idempotent for a tenant', function () {
         ->and($rows->first()->status)->toBe(SubscriptionStatus::Active);
 });
 
-test('employee limit blocks creating a target through the org API without creating a row', function () {
-    $before = itneckEmployeeUsage();
-    setItneckSubscription(SubscriptionPlan::factory()->limited($before, null)->create());
+test('user limit blocks creating a user through the org API without creating a row', function () {
+    $before = itneckSeatUsage();
+    setItneckSubscription(SubscriptionPlan::factory()->limited($before)->create());
 
     $this->actingAs(orgAdmin())
         ->withHeaders(['X-Tenant' => 'itneck'])
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'blocked.'.Str::lower(Str::random(8)).'@example.test',
             'first_name' => 'Blocked',
-            'last_name' => 'Target',
+            'last_name' => 'org_user',
         ])
         ->assertForbidden()
         ->assertJsonPath('code', 'plan_limit_reached');
 
-    expect(itneckEmployeeUsage())->toBe($before);
+    expect(itneckSeatUsage())->toBe($before);
 });
 
 test('a disabled feature is blocked by the API with plan_feature_disabled', function () {
@@ -117,7 +117,7 @@ test('read-only subscriptions keep reads working but block every org write', fun
 
     $this->actingAs(orgAdmin())
         ->withHeaders(['X-Tenant' => 'itneck'])
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs(orgAdmin())
@@ -127,7 +127,7 @@ test('read-only subscriptions keep reads working but block every org write', fun
 
     $this->actingAs(orgAdmin())
         ->withHeaders(['X-Tenant' => 'itneck'])
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'readonly.'.Str::lower(Str::random(8)).'@example.test',
             'first_name' => 'Read',
             'last_name' => 'Only',
@@ -150,7 +150,7 @@ test('a trial whose end date has passed becomes read-only and reads as expired',
 
     expect($entitlements->readOnlyStatus('itneck'))->toBe(SubscriptionStatus::Expired)
         ->and($entitlements->hasFeature('itneck', PlanFeature::Ticketing))->toBeTrue();
-    expect(fn () => $entitlements->assertCanCreateTargets('itneck'))
+    expect(fn () => $entitlements->assertCanAddUsers('itneck'))
         ->toThrow(PlanLimitReached::class);
 });
 
@@ -200,8 +200,8 @@ test('a manually reactivated subscription is writable again after the trial job 
 });
 
 test('auth me reports the plan, status and usage against limits for the active organization', function () {
-    $used = itneckEmployeeUsage();
-    $plan = SubscriptionPlan::factory()->limited(max(0, $used - 1), null)->create(['name' => 'Growth plan']);
+    $used = itneckSeatUsage();
+    $plan = SubscriptionPlan::factory()->limited(max(0, $used - 1))->create(['name' => 'Growth plan']);
     setItneckSubscription($plan);
 
     $this->actingAs(orgAdmin())
@@ -211,10 +211,9 @@ test('auth me reports the plan, status and usage against limits for the active o
         ->assertJsonPath('data.subscription.plan_name', 'Growth plan')
         ->assertJsonPath('data.subscription.status', 'active')
         ->assertJsonPath('data.subscription.read_only', false)
-        ->assertJsonPath('data.subscription.usage.employees.used', $used)
-        ->assertJsonPath('data.subscription.usage.employees.limit', max(0, $used - 1))
-        ->assertJsonPath('data.subscription.usage.employees.over_limit', $used > 0)
-        ->assertJsonPath('data.subscription.usage.users.limit', null)
+        ->assertJsonPath('data.subscription.usage.users.used', $used)
+        ->assertJsonPath('data.subscription.usage.users.limit', max(0, $used - 1))
+        ->assertJsonPath('data.subscription.usage.users.over_limit', $used > 0)
         ->assertJsonPath('data.subscription.over_limit', $used > 0);
 });
 
@@ -322,20 +321,20 @@ test('changing the plan restarts the subscription start date but keeping the pla
         ->and(TenantSubscription::query()->where('tenant_id', 'itneck')->count())->toBe(1);
 });
 
-test('only new emails consume employee seats', function () {
+test('only new emails consume user seats', function () {
     $entitlements = app(TenantEntitlements::class);
-    setItneckSubscription(SubscriptionPlan::factory()->limited(itneckEmployeeUsage(), null)->create());
+    setItneckSubscription(SubscriptionPlan::factory()->limited(itneckSeatUsage())->create());
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    $existing = Target::query()->where('status', 'active')->value('email');
+    $existing = OrgUser::query()->where('status', 'active')->value('email');
     Tenancy::end();
 
     expect($existing)->not->toBeNull();
 
-    $entitlements->assertCanCreateTargetsForEmails('itneck', [$existing]);
-    $entitlements->assertCanGrantEmployeeTarget('itneck', $existing, null);
+    $entitlements->assertCanAddUsersForEmails('itneck', [$existing]);
+    $entitlements->assertCanAddUserForAccount('itneck', $existing, null);
 
-    expect(fn () => $entitlements->assertCanCreateTargetsForEmails('itneck', ['new.'.Str::lower(Str::random(8)).'@example.test']))
+    expect(fn () => $entitlements->assertCanAddUsersForEmails('itneck', ['new.'.Str::lower(Str::random(8)).'@example.test']))
         ->toThrow(PlanLimitReached::class);
 });
 
@@ -369,16 +368,14 @@ test('platform staff can create a subscription plan from Filament', function () 
             'sort_order' => 2,
             'is_active' => true,
             'is_default' => false,
-            'max_employees' => 50,
-            'max_users' => null,
+            'max_users' => 50,
             'features' => [PlanFeature::Ticketing->value => true],
         ])
         ->assertHasNoActionErrors();
 
     $plan = SubscriptionPlan::query()->where('slug', $slug)->firstOrFail();
 
-    expect($plan->max_employees)->toBe(50)
-        ->and($plan->max_users)->toBeNull()
+    expect($plan->max_users)->toBe(50)
         ->and($plan->includesFeature(PlanFeature::Ticketing))->toBeTrue()
         ->and($plan->includesFeature(PlanFeature::Training))->toBeFalse();
 });

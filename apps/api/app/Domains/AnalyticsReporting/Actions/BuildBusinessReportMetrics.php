@@ -235,10 +235,10 @@ class BuildBusinessReportMetrics
             $items[] = [
                 'status' => $row['status'],
                 'status_label' => ClassifyTrainingAssignmentOutcome::STATUS_LABELS[$row['status']],
-                'name' => $row['assignment']->target_name,
+                'name' => $row['assignment']->org_user_name,
                 'course' => $row['assignment']->course_title,
                 'group' => $row['assignment']->group_name,
-                'email' => $row['assignment']->target_email,
+                'email' => $row['assignment']->org_user_email,
                 'at' => $row['at'],
             ];
         }
@@ -265,7 +265,7 @@ class BuildBusinessReportMetrics
     }
 
     /**
-     * Completion rate is passed divided by users targeted, matching the sample PDFs.
+     * Completion rate is passed divided by users assigned, matching the sample PDFs.
      *
      * @param  Collection<int, array{assignment: TrainingAssignment, status: string, at: Carbon}>  $rows
      * @return array{truncated: bool, rows: list<array<string, mixed>>}
@@ -279,8 +279,8 @@ class BuildBusinessReportMetrics
             $summary = $this->classifier->summarize($group);
             $courses[] = [
                 'course' => (string) $title,
-                'groups_targeted' => $group->map(fn (array $row): string => (string) $row['assignment']->group_name)->unique()->count(),
-                'users_targeted' => $summary['assigned'],
+                'groups_assigned' => $group->map(fn (array $row): string => (string) $row['assignment']->group_name)->unique()->count(),
+                'users_assigned' => $summary['assigned'],
                 'incomplete_or_no_action' => $summary['counts']['no_action'] + $summary['counts']['incomplete'],
                 'failed' => $summary['counts']['failed'],
                 'completion_rate' => $this->classifier->pct($summary['counts']['passed'], $summary['assigned']),
@@ -339,9 +339,9 @@ class BuildBusinessReportMetrics
         });
 
         $people = $rows->map(function (array $row): string {
-            $email = strtolower(trim((string) $row['assignment']->target_email));
+            $email = strtolower(trim((string) $row['assignment']->org_user_email));
 
-            return $email !== '' ? $email : 'id:'.(string) $row['assignment']->target_id;
+            return $email !== '' ? $email : 'id:'.(string) $row['assignment']->org_user_id;
         })->unique()->count();
 
         return [

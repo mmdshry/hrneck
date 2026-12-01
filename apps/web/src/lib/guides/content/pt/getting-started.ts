@@ -8,11 +8,11 @@ export const gettingStartedGuide: GuideModule = {
   keywords: ["onboarding", "login", "demo", "funções", "hosts", "início"],
   openInAppHref: "/org",
   overview:
-    "Os espaços de trabalho de tenant da HRneck correm em {slug}.hrneck.test (ou no alias app.hrneck.test). Os administradores da organização usam a barra lateral esquerda para gerir formação, colaboradores, checklists, ticketing, relatórios, utilizadores e definições. Os guias permanecem públicos para que possa rever os fluxos antes de iniciar sessão.",
+    "Os espaços de trabalho de tenant da HRneck correm em {slug}.hrneck.test (ou no alias app.hrneck.test). Os administradores da organização usam a barra lateral esquerda para gerir formação, utilizadores, checklists, ticketing, relatórios, utilizadores e definições. Os guias permanecem públicos para que possa rever os fluxos antes de iniciar sessão.",
   example: {
     title: "Primeiro login da Acme Corp",
     narrative:
-      "A Sara (org_admin@acme.test) abre acme.hrneck.test, inicia sessão com a conta protegida por MFA, chega ao painel da organização e usa os Guias para confirmar o SMTP e os colaboradores antes de lançar a campanha de sensibilização do Q4.",
+      "A Sara (org_admin@acme.test) abre acme.hrneck.test, inicia sessão com a conta protegida por MFA, chega ao painel da organização e usa os Guias para confirmar o SMTP e os utilizadores antes de lançar a campanha de sensibilização do Q4.",
   },
   steps: [
     {
@@ -26,11 +26,11 @@ export const gettingStartedGuide: GuideModule = {
     },
     {
       title: "Percorra a barra lateral",
-      body: "Painel, Formação, Checklists, Ticketing, Colaboradores, Departamentos, Grupos, Utilizadores, Funções, Relatórios, Anúncios e Definições mapeiam 1:1 para as capacidades do tenant.",
+      body: "Painel, Formação, Checklists, Ticketing, Utilizadores, Departamentos, Grupos, Utilizadores, Funções, Relatórios, Anúncios e Definições mapeiam 1:1 para as capacidades do tenant.",
     },
     {
       title: "Siga o percurso inicial",
-      body: "Importe colaboradores com o assistente de mapeamento CSV → verifique o SMTP → ligue packs/checklists de onboarding → atribua uma campanha de formação → abra Relatórios. Cada passo tem um guia dedicado.",
+      body: "Importe utilizadores com o assistente de mapeamento CSV → verifique o SMTP → ligue packs/checklists de onboarding → atribua uma campanha de formação → abra Relatórios. Cada passo tem um guia dedicado.",
     },
     {
       title: "Convide operadores com funções",
@@ -42,14 +42,14 @@ export const gettingStartedGuide: GuideModule = {
     title: "Percurso da primeira semana do operador",
     nodes: [
       { id: "login", label: "Iniciar sessão" },
-      { id: "targets", label: "Importar colaboradores" },
+      { id: "users", label: "Importar utilizadores" },
       { id: "smtp", label: "Verificar SMTP" },
       { id: "campaign", label: "Lançar campanha" },
       { id: "report", label: "Rever relatórios" },
     ],
     edges: [
-      { from: "login", to: "targets" },
-      { from: "targets", to: "smtp" },
+      { from: "login", to: "users" },
+      { from: "users", to: "smtp" },
       { from: "smtp", to: "campaign" },
       { from: "campaign", to: "report" },
     ],
@@ -57,7 +57,7 @@ export const gettingStartedGuide: GuideModule = {
   mock: {
     chromeTitle: "Acme · Checklist de início",
     stats: [
-      { label: "Colaboradores", value: "0 → 186" },
+      { label: "Utilizadores", value: "0 → 186" },
       { label: "SMTP", value: "Ligado" },
       { label: "Campanhas", value: "Prontas" },
     ],
@@ -67,7 +67,7 @@ export const gettingStartedGuide: GuideModule = {
       progress: 75,
     },
     rows: [
-      { title: "Importar colaboradores de Finanças + Ops", meta: "Concluído · CSV" },
+      { title: "Importar utilizadores de Finanças + Ops", meta: "Concluído · CSV" },
       { title: "Confirmar SMTP mail.hrneck.com", meta: "Concluído · Integrações" },
       { title: "Criar Sensibilização de Segurança Q4", meta: "Seguinte · Campanhas" },
     ],
@@ -76,5 +76,5 @@ export const gettingStartedGuide: GuideModule = {
       { label: "Abrir na app", note: "As ligações profundas saltam para a rota ativa da organização quando autenticado." },
     ],
   },
-  related: ["auth", "targets-groups", "settings", "training", "msp"],
+  related: ["auth", "users-groups", "settings", "training", "msp"],
 };

@@ -2,7 +2,6 @@ import {
   BarChart3,
   ClipboardList,
   ContactRound,
-  Download,
   GraduationCap,
   KeyRound,
   Layers,
@@ -24,12 +23,11 @@ export type DashboardNavKey =
   | "courses"
   | "checklists"
   | "ticketing"
-  | "employees"
+  | "users"
   | "departments"
   | "groups"
   | "roles"
   | "reporting"
-  | "export"
   | "announcements"
   | "settings";
 
@@ -46,10 +44,8 @@ type DashboardNavEntry = {
   permissions: readonly string[];
 };
 
-/** Employees and login accounts are one list, so either family opens it. */
-const EMPLOYEE_PERMISSIONS = [
-  "org.targets.view",
-  "org.targets.manage",
+/** Users and login accounts are one list, so either family opens it. */
+const ORG_USER_PERMISSIONS = [
   "org.users.view",
   "org.users.manage",
 ] as const;
@@ -79,10 +75,10 @@ const DASHBOARD_NAV: Record<DashboardNavKey, DashboardNavEntry> = {
     icon: Ticket,
     permissions: ["org.ticketing.tickets"],
   },
-  employees: {
-    href: "/org/targets",
+  users: {
+    href: "/org/users",
     icon: ContactRound,
-    permissions: EMPLOYEE_PERMISSIONS,
+    permissions: ORG_USER_PERMISSIONS,
   },
   departments: {
     href: "/org/departments",
@@ -102,12 +98,7 @@ const DASHBOARD_NAV: Record<DashboardNavKey, DashboardNavEntry> = {
   reporting: {
     href: "/org/reports",
     icon: BarChart3,
-    permissions: ["org.reports.view"],
-  },
-  export: {
-    href: "/org/reports/export",
-    icon: Download,
-    permissions: ["org.reports.export"],
+    permissions: ["org.reports.view", "org.reports.export"],
   },
   announcements: {
     href: "/org/announcements",
@@ -127,7 +118,7 @@ const WIDGETS: Array<{ id: DashboardWidgetId; navKey: DashboardNavKey }> = [
   { id: "training", navKey: "training" },
   { id: "checklists", navKey: "checklists" },
   { id: "ticketing", navKey: "ticketing" },
-  { id: "people", navKey: "employees" },
+  { id: "people", navKey: "users" },
 ];
 
 export type DashboardWidgetDef = {
@@ -166,7 +157,7 @@ export function canShowTicketingWidget(user: SessionUser | null): boolean {
 }
 
 export function canShowPeopleWidget(user: SessionUser | null): boolean {
-  return hasAnyPermission(user, EMPLOYEE_PERMISSIONS);
+  return hasAnyPermission(user, ORG_USER_PERMISSIONS);
 }
 
 export function resolveDashboardWidgets(

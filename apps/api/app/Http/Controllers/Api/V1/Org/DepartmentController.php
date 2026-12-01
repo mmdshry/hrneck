@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api\V1\Org;
 use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Models\Department;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Department;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Http\Controllers\Controller;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -20,7 +20,7 @@ class DepartmentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Department::query()->withCount('targets');
+        $query = Department::query()->withCount('orgUsers');
 
         if ($request->boolean('active_only')) {
             $query->where('is_active', true);
@@ -36,7 +36,7 @@ class DepartmentController extends Controller
         ListQuery::applySort($query, $request, [
             'name' => 'name',
             'is_active' => 'is_active',
-            'targets_count' => 'targets_count',
+            'org_users_count' => 'org_users_count',
         ], 'name', 'asc');
 
         $rows = $query->paginate(ApiPagination::perPage($request, max: 500));
@@ -65,7 +65,7 @@ class DepartmentController extends Controller
 
         $this->publishLive();
 
-        return response()->json(['data' => $department->loadCount('targets')], 201);
+        return response()->json(['data' => $department->loadCount('orgUsers')], 201);
     }
 
     public function update(Request $request, Department $department, LogOrgActivity $audit): JsonResponse
@@ -89,7 +89,7 @@ class DepartmentController extends Controller
         $department->fill($data)->save();
 
         if (array_key_exists('name', $data) && $before['name'] !== $department->name) {
-            Target::query()
+            OrgUser::query()
                 ->where('department_id', $department->id)
                 ->update(['department' => $department->name]);
 
@@ -113,15 +113,15 @@ class DepartmentController extends Controller
 
         $this->publishLive();
 
-        return response()->json(['data' => $department->loadCount('targets')]);
+        return response()->json(['data' => $department->loadCount('orgUsers')]);
     }
 
     public function destroy(Department $department, LogOrgActivity $audit): JsonResponse
     {
-        $assigned = $department->targets()->count();
+        $assigned = $department->orgUsers()->count();
         if ($assigned > 0) {
             return response()->json([
-                'message' => 'Cannot delete a department that still has employees assigned.',
+                'message' => 'Cannot delete a department that still has users assigned.',
                 'assigned' => $assigned,
             ], 422);
         }
@@ -142,7 +142,7 @@ class DepartmentController extends Controller
     {
         PublishLive::org([
             LiveTopics::DEPARTMENTS,
-            LiveTopics::TARGETS,
+            LiveTopics::ORG_USERS,
             LiveTopics::REPORTS_DETAILED,
         ]);
     }

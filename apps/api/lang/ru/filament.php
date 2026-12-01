@@ -6,6 +6,6 @@ return [
     'sending_domain_saved' => 'Домен отправки сохранён',
     'pdf_generated' => 'PDF создан',
     'imported_rows' => 'Импортировано строк: :count',
-    'employees' => 'Сотрудники',
-    'employees_select_organization' => 'Сотрудники — выберите организацию',
+    'users' => 'Пользователи',
+    'org_users_select_organization' => 'Пользователи — выберите организацию',
 ];

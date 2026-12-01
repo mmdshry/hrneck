@@ -19,7 +19,7 @@ class ProvisionTenant
      *     slug?: string,
      *     name: string,
      *     industry?: string|null,
-     *     employee_band?: string|null,
+     *     headcount_band?: string|null,
      *     status?: string,
      *     training_enabled?: bool,
      * }  $data
@@ -43,7 +43,7 @@ class ProvisionTenant
             'id' => $slug,
             'name' => $name,
             'industry' => $data['industry'] ?? null,
-            'employee_band' => $data['employee_band'] ?? '1-10',
+            'headcount_band' => $data['headcount_band'] ?? '1-10',
             'status' => $data['status'] ?? 'active',
             'training_enabled' => (bool) ($data['training_enabled'] ?? true),
             'data' => json_encode(['tenancy_db_name' => $dbName], JSON_THROW_ON_ERROR),

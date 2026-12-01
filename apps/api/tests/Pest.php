@@ -1,6 +1,9 @@
 <?php
 
+use App\Domains\UsersGroups\Models\OrgUser;
+use App\Models\Tenant;
 use App\Models\User;
+use Stancl\Tenancy\Facades\Tenancy;
 use Tests\Support\RefreshTestingTenancy;
 use Tests\TestCase;
 
@@ -25,6 +28,26 @@ uses(RefreshTestingTenancy::class)->in('Feature');
 function orgAdmin(string $tenantId = 'itneck'): User
 {
     return User::query()->where('email', 'admin@'.$tenantId.'.test')->firstOrFail();
+}
+
+/**
+ * The Users-list record (`org_users.id`) linked to a sign-in account. Routes that act on a
+ * user record (`/org/users/{orgUser}`) take this id, while role routes take the login id.
+ */
+function orgUserRecordIdFor(User $user, string $tenantId = 'itneck'): int
+{
+    $wasInitialized = tenancy()->initialized;
+    if (! $wasInitialized) {
+        Tenancy::initialize(Tenant::query()->findOrFail($tenantId));
+    }
+
+    $orgUserId = (int) OrgUser::query()->where('user_id', $user->id)->value('id');
+
+    if (! $wasInitialized) {
+        Tenancy::end();
+    }
+
+    return $orgUserId;
 }
 
 /**

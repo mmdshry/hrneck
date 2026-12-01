@@ -16,7 +16,7 @@ test('provision tenant creates database domain and sample content', function () 
         'slug' => $slug,
         'name' => 'Provisioned Org',
         'industry' => 'Technology',
-        'employee_band' => '11-50',
+        'headcount_band' => '11-50',
     ]);
 
     expect($tenant->id)->toBe($slug)

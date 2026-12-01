@@ -33,6 +33,7 @@ final class AssignTenantSubscription
         $subscription = $existing ?? new TenantSubscription(['tenant_id' => $tenantId]);
         $subscription->fill([
             'subscription_plan_id' => $planId,
+            'storage_limit_mb' => $this->nullableInt($data['storage_limit_mb'] ?? null),
             'status' => $status,
             'starts_at' => $planChanged ? now() : $existing->starts_at,
             'trial_ends_at' => $status === SubscriptionStatus::Trial ? $trialEndsAt : null,
@@ -45,5 +46,10 @@ final class AssignTenantSubscription
     private function parseDate(mixed $value): ?Carbon
     {
         return filled($value) ? Carbon::parse((string) $value) : null;
+    }
+
+    private function nullableInt(mixed $value): ?int
+    {
+        return filled($value) ? (int) $value : null;
     }
 }

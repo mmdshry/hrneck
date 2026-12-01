@@ -43,4 +43,4 @@ cd apps\api; php artisan test
 cd apps\web; pnpm test; pnpm test:e2e
 ```
 
-Lighthouse URL list: `apps/web/lighthouse/urls.json` (target 100 / Agentic 2/2).
+Lighthouse URL list: `apps/web/lighthouse/urls.json` (goal 100 / Agentic 2/2).

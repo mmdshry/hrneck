@@ -40,7 +40,7 @@ class AuthAvatarController extends Controller
 
         $publishTenant = $user->resolvedActiveTenantId() ?? $user->tenant_id;
         if ($publishTenant) {
-            PublishLive::org([LiveTopics::USERS, LiveTopics::TARGETS], (string) $publishTenant);
+            PublishLive::org([LiveTopics::USERS, LiveTopics::ORG_USERS], (string) $publishTenant);
         }
 
         return response()->json([
@@ -61,7 +61,7 @@ class AuthAvatarController extends Controller
 
         $publishTenant = $user->resolvedActiveTenantId() ?? $user->tenant_id;
         if ($publishTenant) {
-            PublishLive::org([LiveTopics::USERS, LiveTopics::TARGETS], (string) $publishTenant);
+            PublishLive::org([LiveTopics::USERS, LiveTopics::ORG_USERS], (string) $publishTenant);
         }
 
         return response()->json([

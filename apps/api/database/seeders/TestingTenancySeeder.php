@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
 use App\Models\Tenant;
+use App\Models\User;
 use Database\Seeders\Concerns\SeedsStandardDemoTenants;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +48,9 @@ class TestingTenancySeeder extends Seeder
                 continue;
             }
 
+            // Sign-in accounts live in the central DB, so read them before the tenant schema is swapped in.
+            $accounts = User::query()->where('tenant_id', $tenantId)->get();
+
             tenancy()->initialize($tenant);
 
             $tables = self::$tableNames ??= self::baseTableNames();
@@ -57,6 +62,13 @@ class TestingTenancySeeder extends Seeder
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
             (new TestingTenantFixtureSeeder)->run();
+
+            // The truncate removed each account's user record; restore it so account-linked routes resolve.
+            $provision = app(ProvisionOrgUserPair::class);
+            foreach ($accounts as $account) {
+                $provision->ensureOrgUserForAccount($account, $tenantId);
+            }
+
             tenancy()->end();
         }
     }

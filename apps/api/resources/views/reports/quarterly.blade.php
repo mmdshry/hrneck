@@ -234,8 +234,8 @@
           <thead>
             <tr>
               <th>{{ __('reports.col_training_course') }}</th>
-              <th>{{ __('reports.col_groups_targeted') }}</th>
-              <th>{{ __('reports.col_users_targeted') }}</th>
+              <th>{{ __('reports.col_groups_assigned') }}</th>
+              <th>{{ __('reports.col_users_assigned') }}</th>
               <th>{{ __('reports.col_incomplete_or_no_action') }}</th>
               <th>{{ __('reports.status_failed') }}</th>
               <th>{{ __('reports.col_completion_rate') }}</th>
@@ -245,8 +245,8 @@
             @foreach($report['training']['risk']['courses'] as $course)
               <tr>
                 <td>{{ $course['course'] }}</td>
-                <td>{{ $course['groups_targeted'] }}</td>
-                <td>{{ $course['users_targeted'] }}</td>
+                <td>{{ $course['groups_assigned'] }}</td>
+                <td>{{ $course['users_assigned'] }}</td>
                 <td>{{ $course['incomplete_or_no_action'] }}</td>
                 <td>{{ $course['failed'] }}</td>
                 <td>{{ $course['completion_rate'] }}%</td>

@@ -16,11 +16,11 @@ export const reportingGuide: GuideModule = {
   ],
   openInAppHref: "/org/reports",
   overview:
-    "Rapports couvre les tableaux de synthèse plus les onglets détaillés (entreprise, utilisateurs, targets, campagnes, formation, checklists, ticketing) avec téléchargement CSV. Planifiez des rapports e-mail mensuels/hebdomadaires/trimestriels, exportez des PDF trimestriels depuis l'UI calendrier et parcourez les archives (purgées après six mois).",
+    "Rapports couvre les tableaux de synthèse plus les onglets détaillés (entreprise, utilisateurs, users, campagnes, formation, checklists, ticketing) avec téléchargement CSV. Planifiez des rapports e-mail mensuels/hebdomadaires/trimestriels, exportez des PDF trimestriels depuis l'UI calendrier et parcourez les archives (purgées après six mois).",
   example: {
     title: "Pack conseil pour le Q4",
     narrative:
-      "Le premier lundi de janvier, Mira ouvre Exporter, sélectionne Q4, génère le pack DomPDF couvrant l'achèvement de formation et le risque, télécharge l'archive et confirme que le CSV trimestriel planifié a aussi été envoyé à leadership@acme.test.",
+      "Le premier lundi de janvier, Mira ouvre l'onglet PDF de Rapports, sélectionne Q4, génère le pack DomPDF couvrant l'achèvement de formation et le risque, télécharge l'archive et confirme que le CSV trimestriel planifié a aussi été envoyé à leadership@acme.test.",
   },
   steps: [
     {
@@ -40,7 +40,7 @@ export const reportingGuide: GuideModule = {
     {
       title: "Exportez le PDF trimestriel",
       body: "Utilisez le calendrier d'export pour générer et télécharger les archives DomPDF.",
-      href: "/org/reports/export",
+      href: "/org/reports",
     },
     {
       title: "Consultez les archives",
@@ -64,7 +64,7 @@ export const reportingGuide: GuideModule = {
     ],
   },
   mock: {
-    chromeTitle: "Acme · Export de rapports",
+    chromeTitle: "Acme · Rapports · PDF",
     stats: [
       { label: "PDF Q4", value: "Prêt" },
       { label: "Planifications", value: "3" },

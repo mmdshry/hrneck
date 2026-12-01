@@ -13,7 +13,7 @@ const ALL_ORG_PERMISSIONS = [
   "org.checklists.manage",
   "org.ticketing.tickets",
   "org.ticketing.reports",
-  "org.targets.manage",
+  "org.users.manage",
   "org.departments.manage",
   "org.groups.manage",
   "org.users.manage",
@@ -63,14 +63,13 @@ function dashboardFor(user: SessionUser | null) {
 describe("org dashboard cards and shortcuts", () => {
   it("shows every card and only the uncovered shortcuts for a full org admin", () => {
     expect(dashboardFor(orgUser(ALL_ORG_PERMISSIONS))).toEqual({
-      widgets: ["training", "checklists", "ticketing", "employees"],
+      widgets: ["training", "checklists", "ticketing", "users"],
       shortcuts: [
         "courses",
         "departments",
         "groups",
         "roles",
         "reporting",
-        "export",
         "announcements",
         "settings",
       ],
@@ -89,6 +88,16 @@ describe("org dashboard cards and shortcuts", () => {
     });
   });
 
+  it("shows the reporting shortcut to export-only access, which opens the PDF tab", () => {
+    expect(dashboardFor(orgUser(["org.reports.export"]))).toEqual({
+      widgets: [],
+      shortcuts: ["reporting"],
+    });
+    expect(
+      resolveDashboardModuleLinks(orgUser(["org.reports.export"]), new Set()).map((s) => s.href),
+    ).toEqual(["/org/reports"]);
+  });
+
   it("keeps a shortcut when its module has no metric card", () => {
     expect(
       dashboardFor(orgUser(["org.training.manage", "org.checklists.manage"])),
@@ -105,9 +114,9 @@ describe("org dashboard cards and shortcuts", () => {
     });
   });
 
-  it("shows the employees card to a user who can only manage employees, with no shortcut", () => {
-    expect(dashboardFor(orgUser(["org.targets.manage"]))).toEqual({
-      widgets: ["employees"],
+  it("shows the users card to a user who can only manage users, with no shortcut", () => {
+    expect(dashboardFor(orgUser(["org.users.manage"]))).toEqual({
+      widgets: ["users"],
       shortcuts: [],
     });
   });
@@ -135,13 +144,12 @@ describe("org dashboard cards and shortcuts", () => {
         }),
       ),
     ).toEqual({
-      widgets: ["training", "checklists", "ticketing", "employees"],
+      widgets: ["training", "checklists", "ticketing", "users"],
       shortcuts: [
         "courses",
         "departments",
         "groups",
         "reporting",
-        "export",
         "announcements",
       ],
     });
@@ -157,24 +165,23 @@ describe("org dashboard cards and shortcuts", () => {
         }),
       ),
     ).toEqual({
-      widgets: ["training", "checklists", "ticketing", "employees"],
+      widgets: ["training", "checklists", "ticketing", "users"],
       shortcuts: [
         "courses",
         "departments",
         "groups",
         "roles",
         "reporting",
-        "export",
         "announcements",
         "settings",
       ],
     });
   });
 
-  it("maps the people card to the merged employees list and its route", () => {
+  it("maps the people card to the merged users list and its route", () => {
     expect(
       resolveDashboardWidgets(orgUser(["org.users.manage"])),
-    ).toMatchObject([{ id: "people", navKey: "employees", href: "/org/targets" }]);
+    ).toMatchObject([{ id: "people", navKey: "users", href: "/org/users" }]);
   });
 
   it("links the checklists card to the checklists overview", () => {

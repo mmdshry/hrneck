@@ -15,11 +15,11 @@ export const gettingStartedGuide: GuideModule = {
   ],
   openInAppHref: "/org",
   overview:
-    "Les espaces de travail tenant HRneck s'exécutent sur {slug}.hrneck.test (ou l'alias app.hrneck.test). Les administrateurs d'organisation utilisent la barre latérale gauche pour gérer la formation, les employés, les checklists, le ticketing, les rapports, les utilisateurs et les paramètres. Les guides restent publics afin que vous puissiez examiner les flux avant de vous connecter.",
+    "Les espaces de travail tenant HRneck s'exécutent sur {slug}.hrneck.test (ou l'alias app.hrneck.test). Les administrateurs d'organisation utilisent la barre latérale gauche pour gérer la formation, les utilisateurs, les checklists, le ticketing, les rapports, les utilisateurs et les paramètres. Les guides restent publics afin que vous puissiez examiner les flux avant de vous connecter.",
   example: {
     title: "Première connexion d'Acme Corp",
     narrative:
-      "Sara (org_admin@acme.test) ouvre acme.hrneck.test, se connecte avec son compte protégé par MFA, arrive sur le tableau de bord de l'organisation et utilise les Guides pour confirmer SMTP et les employés avant de lancer la campagne de sensibilisation du Q4.",
+      "Sara (org_admin@acme.test) ouvre acme.hrneck.test, se connecte avec son compte protégé par MFA, arrive sur le tableau de bord de l'organisation et utilise les Guides pour confirmer SMTP et les utilisateurs avant de lancer la campagne de sensibilisation du Q4.",
   },
   steps: [
     {
@@ -33,12 +33,12 @@ export const gettingStartedGuide: GuideModule = {
     },
     {
       title: "Parcourez la barre latérale",
-      body: "Tableau de bord, Formation, Checklists, Ticketing, Employés, Départements, Groupes, Utilisateurs, Rôles, Rapports, Annonces et Paramètres correspondent 1:1 aux capacités du tenant.",
+      body: "Tableau de bord, Formation, Checklists, Ticketing, Utilisateurs, Départements, Groupes, Utilisateurs, Rôles, Rapports, Annonces et Paramètres correspondent 1:1 aux capacités du tenant.",
       href: "/org",
     },
     {
       title: "Suivez le parcours de démarrage",
-      body: "Importez les employés avec l'assistant de mapping CSV → vérifiez SMTP → connectez les packs/checklists d'onboarding → assignez une campagne de formation → ouvrez Rapports. Chaque étape dispose d'un guide dédié.",
+      body: "Importez les utilisateurs avec l'assistant de mapping CSV → vérifiez SMTP → connectez les packs/checklists d'onboarding → assignez une campagne de formation → ouvrez Rapports. Chaque étape dispose d'un guide dédié.",
     },
     {
       title: "Invitez des opérateurs avec des rôles",
@@ -50,14 +50,14 @@ export const gettingStartedGuide: GuideModule = {
     title: "Parcours de la première semaine de l'opérateur",
     nodes: [
       { id: "login", label: "Se connecter" },
-      { id: "targets", label: "Importer les employés" },
+      { id: "users", label: "Importer les utilisateurs" },
       { id: "smtp", label: "Vérifier SMTP" },
       { id: "campaign", label: "Lancer la campagne" },
       { id: "report", label: "Consulter les rapports" },
     ],
     edges: [
-      { from: "login", to: "targets" },
-      { from: "targets", to: "smtp" },
+      { from: "login", to: "users" },
+      { from: "users", to: "smtp" },
       { from: "smtp", to: "campaign" },
       { from: "campaign", to: "report" },
     ],
@@ -65,7 +65,7 @@ export const gettingStartedGuide: GuideModule = {
   mock: {
     chromeTitle: "Acme · Checklist des premiers pas",
     stats: [
-      { label: "Employés", value: "0 → 186" },
+      { label: "Utilisateurs", value: "0 → 186" },
       { label: "SMTP", value: "Connecté" },
       { label: "Campagnes", value: "Prêt" },
     ],
@@ -77,7 +77,7 @@ export const gettingStartedGuide: GuideModule = {
     },
     rows: [
       {
-        title: "Importer les employés Finance + Ops",
+        title: "Importer les utilisateurs Finance + Ops",
         meta: "Terminé · CSV",
       },
       {
@@ -100,5 +100,5 @@ export const gettingStartedGuide: GuideModule = {
       },
     ],
   },
-  related: ["auth", "targets-groups", "settings", "training", "msp"],
+  related: ["auth", "users-groups", "settings", "training", "msp"],
 };

@@ -6,6 +6,8 @@ use App\Domains\Ticketing\Jobs\PollTicketingEmailReadersJob;
 use App\Domains\Ticketing\Jobs\ProcessTicketEscalationsJob;
 use App\Domains\Ticketing\Jobs\SendDelayedTicketNotificationsJob;
 use App\Models\Tenant;
+use App\Support\Storage\BackfillStorageLedger;
+use App\Support\Storage\StorageLedger;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -35,6 +37,25 @@ Artisan::command('hrneck:launch-scheduled-campaigns', function (LaunchDueSchedul
     $this->info("Launched {$total} scheduled training campaign(s).");
 })->purpose('Launch training campaigns whose start time has arrived');
 
+Artisan::command('subscriptions:backfill-storage', function (BackfillStorageLedger $backfill) {
+    $total = 0;
+    foreach (Tenant::query()->get() as $tenant) {
+        Tenancy::initialize($tenant);
+        $total += $backfill->handle((string) $tenant->id);
+        Tenancy::end();
+    }
+    $this->info("Recorded {$total} existing upload(s) in the storage ledger.");
+})->purpose('Add existing uploads to the organization storage ledger');
+
+Artisan::command('subscriptions:prune-unlinked-storage', function (StorageLedger $ledger) {
+    $removed = 0;
+    foreach (Tenant::query()->pluck('id') as $tenantId) {
+        $removed += $ledger->pruneUnlinked((string) $tenantId, now()->subHours(24));
+    }
+    $this->info("Removed {$removed} unlinked staged upload(s) older than 24 hours.");
+})->purpose('Delete staged uploads that were never linked to a record');
+
+Schedule::command('subscriptions:prune-unlinked-storage')->hourly()->withoutOverlapping();
 Schedule::command('hrneck:launch-scheduled-campaigns')->everyMinute()->withoutOverlapping();
 Schedule::command('hrneck:dispatch-report-schedules')->hourly();
 Schedule::command('hrneck:prune-report-archives')->daily();

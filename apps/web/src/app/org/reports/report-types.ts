@@ -1,17 +1,18 @@
+/** Analytics tabs plus the PDF archives tab (calendar, user reports, archive log). */
 export type ReportTab =
   | "overview"
   | "company"
   | "users"
-  | "targets"
   | "campaigns"
   | "training"
   | "checklists"
-  | "ticketing";
+  | "ticketing"
+  | "archives";
 
 export type ReportSection =
   | "company"
   | "users"
-  | "targets"
+  | "org_users"
   | "campaigns"
   | "recipients"
   | "training"
@@ -36,7 +37,7 @@ export type CampaignSummary = {
   completed_pct: number;
   no_action_pct: number;
   enrollments: number;
-  active_employees: number;
+  active_org_users: number;
 };
 
 export type StatusSegments = Record<string, number>;
@@ -74,7 +75,7 @@ export type CampaignsPeopleBlock = {
   opened_pct: number;
   completed_pct: number;
   no_action_pct: number;
-  active_employees: number;
+  active_org_users: number;
   segments: StatusSegments;
 };
 
@@ -90,7 +91,7 @@ export type DetailedOverview = {
   blocks: OverviewBlocks;
   counts: {
     users: number;
-    targets: number;
+    org_users: number;
     groups: number;
     campaigns: number;
     enrollments: number;
@@ -117,7 +118,7 @@ export type CompanyPayload = {
   };
   by_department: Array<{
     department: string;
-    targets: number;
+    org_users: number;
     sent: number;
     opened: number;
     completed: number;
@@ -129,7 +130,7 @@ export type CompanyPayload = {
   by_group: Array<{
     id: number;
     name: string;
-    targets: number;
+    org_users: number;
     source: string | null;
   }>;
   by_role: Array<{
@@ -161,12 +162,14 @@ export type SectionResponse<T> = {
   summary?: Record<string, unknown>;
 };
 
-/** Tab order for the Reporting screen. Labels are translated where the tabs render. */
+/**
+ * Analytics tab order for the Reporting screen. Labels are translated where the tabs render.
+ * The archives tab is appended by `visibleReportTabs` and is gated by export permission.
+ */
 export const REPORT_TABS: ReportTab[] = [
   "overview",
   "company",
   "users",
-  "targets",
   "campaigns",
   "training",
   "checklists",

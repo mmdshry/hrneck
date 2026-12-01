@@ -11,7 +11,7 @@ import { toastWarning } from "@/lib/toast";
 import {
   AudiencePicker,
   type AudienceGroup,
-  type AudienceTarget,
+  type AudienceOrgUser,
 } from "./audience-picker";
 import {
   emptyAssignDraft,
@@ -126,7 +126,7 @@ function AssignReviewSummary({ courses, draft }: AssignReviewSummaryProps) {
     {
       label: t("stepAudience"),
       value: t("audienceSummary", {
-        targets: draft.targetIds.length,
+        orgUsers: draft.orgUserIds.length,
         groups: draft.groupIds.length,
       }),
     },
@@ -158,7 +158,7 @@ function AssignReviewSummary({ courses, draft }: AssignReviewSummaryProps) {
 
 type UseAssignWizardOptions = {
   courses: AssignCourse[];
-  targets: AudienceTarget[];
+  orgUsers: AudienceOrgUser[];
   groups: AudienceGroup[];
   /** Inputs shown above the summary on the review step, e.g. a campaign name. */
   reviewFields?: ReactNode;
@@ -177,7 +177,7 @@ export type AssignWizard = {
  */
 export function useAssignWizard({
   courses,
-  targets,
+  orgUsers,
   groups,
   reviewFields,
 }: UseAssignWizardOptions): AssignWizard {
@@ -211,19 +211,19 @@ export function useAssignWizard({
       id: "audience",
       title: t("stepAudience"),
       validate: () => {
-        if (draft.targetIds.length === 0 && draft.groupIds.length === 0) {
-          toastWarning(t("selectTargetOrGroup"));
+        if (draft.orgUserIds.length === 0 && draft.groupIds.length === 0) {
+          toastWarning(t("selectOrgUserOrGroup"));
           return false;
         }
         return true;
       },
       render: () => (
         <AudiencePicker
-          targets={targets}
+          orgUsers={orgUsers}
           groups={groups}
-          selectedTargetIds={draft.targetIds}
+          selectedOrgUserIds={draft.orgUserIds}
           selectedGroupIds={draft.groupIds}
-          onChangeTargets={(targetIds) => patch({ targetIds })}
+          onChangeOrgUsers={(orgUserIds) => patch({ orgUserIds })}
           onChangeGroups={(groupIds) => patch({ groupIds })}
         />
       ),

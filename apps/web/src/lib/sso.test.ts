@@ -50,7 +50,7 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/org/users")).toBe("/org/users");
   });
 
-  it("rejects absolute, protocol-relative and backslash targets", () => {
+  it("rejects absolute, protocol-relative and backslash users", () => {
     expect(safeNextPath("https://evil.test")).toBeNull();
     expect(safeNextPath("//evil.test")).toBeNull();
     expect(safeNextPath("/\\evil.test")).toBeNull();

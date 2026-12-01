@@ -30,7 +30,7 @@ type Feedback = "helpful" | "not_helpful";
 const GREETING_ID = 0;
 
 /** Launcher mascot. The launcher falls back to the Bot icon if this file is missing. */
-const MASCOT_SRC = "/assistant/necki.png";
+const MASCOT_SRC = "/assistant/necki.webp";
 
 /** Brand teal from the Necki design. */
 const TEAL = "bg-[#1E556A]";
@@ -55,6 +55,7 @@ export function AssistantPanel({ tenant }: { tenant: string }) {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Partial<Record<number, Feedback>>>({});
   const [mascotFailed, setMascotFailed] = useState(false);
+  const [bubbleVisible, setBubbleVisible] = useState(true);
   const conversationIdRef = useRef<string | null>(null);
   const nextLineId = useRef(GREETING_ID);
   const logRef = useRef<HTMLDivElement>(null);
@@ -77,6 +78,12 @@ export function AssistantPanel({ tenant }: { tenant: string }) {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [lines, pending, open]);
+
+  useEffect(() => {
+    if (!status?.enabled) return;
+    const timer = setTimeout(() => setBubbleVisible(false), 5000);
+    return () => clearTimeout(timer);
+  }, [status?.enabled]);
 
   if (!status?.enabled) {
     return null;
@@ -314,21 +321,26 @@ export function AssistantPanel({ tenant }: { tenant: string }) {
             </Button>
           </form>
         </section>
-      ) : (
+      ) : bubbleVisible ? (
         <div className="max-w-[16rem] rounded-2xl bg-[var(--card)] px-4 py-3 text-sm text-[var(--card-foreground)] shadow-[var(--shadow-md)]">
           {t("greeting")}
         </div>
-      )}
+      ) : null}
 
       <button
         type="button"
         aria-expanded={open}
         aria-label={open ? t("close") : t("open")}
         onClick={() => setOpen((current) => !current)}
-        className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-white shadow-[var(--shadow-md)] transition-transform duration-[var(--motion)] hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E556A]"
+        className="flex items-center justify-center transition-transform duration-[var(--motion)] hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E556A]"
       >
         {mascotFailed ? (
-          <span className={cn("flex h-full w-full items-center justify-center text-white", TEAL)}>
+          <span
+            className={cn(
+              "flex h-16 w-16 items-center justify-center rounded-full text-white shadow-[var(--shadow-md)]",
+              TEAL,
+            )}
+          >
             <Bot className="h-6 w-6" aria-hidden />
           </span>
         ) : (
@@ -336,7 +348,7 @@ export function AssistantPanel({ tenant }: { tenant: string }) {
           <img
             src={MASCOT_SRC}
             alt=""
-            className="h-full w-full object-cover"
+            className="h-16 w-auto object-contain"
             onError={() => setMascotFailed(true)}
           />
         )}

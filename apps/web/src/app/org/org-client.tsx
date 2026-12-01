@@ -207,7 +207,7 @@ function metricsForWidget(
     slaResolveBreach: string;
     tickets: string;
     inQueue: string;
-    activeEmployees: string;
+    activeOrgUsers: string;
     groups: string;
     dash: string;
   },
@@ -323,17 +323,17 @@ function metricsForWidget(
       return null;
     }
     case "people": {
-      // Employees and login accounts are one list now, so the card counts employees.
-      const employees =
-        blocks?.campaigns_people?.active_employees ??
-        campaign?.active_employees ??
-        counts?.targets;
-      if (employees == null) {
+      // Users and login accounts are one list now, so the card counts users.
+      const orgUsers =
+        blocks?.campaigns_people?.active_org_users ??
+        campaign?.active_org_users ??
+        counts?.org_users;
+      if (orgUsers == null) {
         return null;
       }
       return {
-        primaryLabel: labels.activeEmployees,
-        primaryValue: employees,
+        primaryLabel: labels.activeOrgUsers,
+        primaryValue: orgUsers,
         progress: null,
         stats: [{ label: labels.groups, value: counts?.groups ?? labels.dash }],
       };
@@ -550,7 +550,7 @@ export function OrgDashboardClient() {
       slaResolveBreach: t("slaResolveBreach"),
       tickets: t("tickets"),
       inQueue: t("inQueue"),
-      activeEmployees: t("activeEmployees"),
+      activeOrgUsers: t("activeOrgUsers"),
       groups: t("groups"),
       dash: tCommon("emDash"),
     }),

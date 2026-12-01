@@ -7,9 +7,9 @@ use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\Notifications\Actions\CreateUserNotification;
 use App\Domains\Notifications\Models\UserNotification;
-use App\Domains\Notifications\Support\ResolveUsersFromTargets;
+use App\Domains\Notifications\Support\ResolveUsersFromOrgUsers;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -18,10 +18,10 @@ class LaunchTrainingCampaign
     public function __construct(private CreateTrainingAssignments $assignments) {}
 
     /**
-     * @param  list<int>  $targetIds
+     * @param  list<int>  $orgUserIds
      * @param  list<int>  $groupIds  Groups the campaign was sent to, in request order.
      */
-    public function handle(Campaign $campaign, array $targetIds, array $groupIds = []): Campaign
+    public function handle(Campaign $campaign, array $orgUserIds, array $groupIds = []): Campaign
     {
         $groupIds = array_values(array_filter(
             array_map(intval(...), $groupIds),
@@ -36,17 +36,17 @@ class LaunchTrainingCampaign
         }
         $courseLabel = $courses->pluck('title')->implode(', ');
 
-        $targets = Target::query()->with('groups')->whereIn('id', $targetIds)->get();
+        $orgUsers = OrgUser::query()->with('groups')->whereIn('id', $orgUserIds)->get();
 
-        foreach ($targets as $target) {
+        foreach ($orgUsers as $orgUser) {
             // One recipient per learner: a single reminder covers every course in the campaign.
             $recipient = CampaignRecipient::query()->create([
                 'campaign_id' => $campaign->id,
-                'target_id' => $target->id,
+                'org_user_id' => $orgUser->id,
                 'status' => 'pending',
             ]);
 
-            $this->assignments->handle($campaign, $courses, $target, $groupIds, $recipient);
+            $this->assignments->handle($campaign, $courses, $orgUser, $groupIds, $recipient);
 
             SendTrainingReminderJob::dispatch($recipient->id);
         }
@@ -57,7 +57,7 @@ class LaunchTrainingCampaign
         ])->save();
 
         $courseIds = $courses->pluck('id')->map(intval(...))->all();
-        $userIds = app(ResolveUsersFromTargets::class)->handle($targetIds);
+        $userIds = app(ResolveUsersFromOrgUsers::class)->handle($orgUserIds);
         $notify = app(CreateUserNotification::class);
         foreach ($userIds as $userId) {
             $notify->handle(

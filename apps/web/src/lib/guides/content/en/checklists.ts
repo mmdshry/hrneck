@@ -22,11 +22,11 @@ export const checklistsGuide: GuideModule = {
   ],
   openInAppHref: "/org/checklists",
   overview:
-    "Checklists are internal HR workflows—not learner content and never shown on /portal. Admins design flexible templates, copy the five system HR templates, bundle packs (for example a Welcome Pack), connect instances to employees, and fill them as operators. On save you choose whether a new template schema applies to open instances or only to new ones. Published packs can auto-assign when a new employee is created. Every answer change lands in the tenant activity log.",
+    "Checklists are internal HR workflows—not learner content and never shown on /portal. Admins design flexible templates, copy the five system HR templates, bundle packs (for example a Welcome Pack), connect instances to users, and fill them as operators. On save you choose whether a new template schema applies to open instances or only to new ones. Published packs can auto-assign when a new user is created. Every answer change lands in the tenant activity log.",
   example: {
     title: "New hire Welcome Pack",
     narrative:
-      "HR copies Onboarding and IT Access system templates, adds a “Needs laptop?” select that reveals a laptop checkbox via visible_when, and a manager sign-off that requires MFA enrolled. They publish a Welcome Pack with auto-assign. When alex.ng@acme.test is added, both instances appear on the employee profile; operators fill items and the audit trail shows who checked MFA enrollment.",
+      "HR copies Onboarding and IT Access system templates, adds a “Needs laptop?” select that reveals a laptop checkbox via visible_when, and a manager sign-off that requires MFA enrolled. They publish a Welcome Pack with auto-assign. When alex.ng@acme.test is added, both instances appear on the user profile; operators fill items and the audit trail shows who checked MFA enrollment.",
   },
   steps: [
     {
@@ -40,23 +40,23 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Build a pack",
-      body: "Bundle templates into a Welcome Pack and optionally enable auto-assign on employee create.",
+      body: "Bundle templates into a Welcome Pack and optionally enable auto-assign on user create.",
       href: "/org/checklists/packs",
     },
     {
       title: "Connect and fill",
-      body: "Assign from Instances or an employee profile, complete items as HR, and review the activity-log history.",
+      body: "Assign from Instances or a user profile, complete items as HR, and review the activity-log history.",
       href: "/org/checklists/instances",
     },
   ],
   sections: [
     {
       title: "Template builder",
-      body: "Templates are versioned form definitions. Employees never fill these—only operators with org.checklists.manage.",
+      body: "Templates are versioned form definitions. Users never fill these—only operators with org.checklists.manage.",
       steps: [
         {
           title: "Start from a system template when possible",
-          body: "Five seeded templates cover Employee Onboarding, Employee Offboarding, IT Access Provisioning, Internal Transfer / Role Change, and Leave Return. Copy before editing so the system original stays intact.",
+          body: "Five seeded templates cover User Onboarding, User Offboarding, IT Access Provisioning, Internal Transfer / Role Change, and Leave Return. Copy before editing so the system original stays intact.",
           href: "/org/checklists",
         },
         {
@@ -102,7 +102,7 @@ export const checklistsGuide: GuideModule = {
         },
         {
           title: "Enable auto-assign on hire",
-          body: "When enabled, creating a new employee attaches pack instances automatically. Confirm this on the employee profile after CSV import or manual add.",
+          body: "When enabled, creating a new user attaches pack instances automatically. Confirm this on the user profile after CSV import or manual add.",
         },
         {
           title: "Welcome Pack seed",
@@ -112,11 +112,11 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Instances and audit",
-      body: "An instance is one template version bound to one employee.",
+      body: "An instance is one template version bound to one user.",
       steps: [
         {
-          title: "Assign from Instances or the employee profile",
-          body: "Connect a template or pack from /org/checklists/instances or from /org/targets/[id]. Progress shows on both surfaces.",
+          title: "Assign from Instances or the user profile",
+          body: "Connect a template or pack from /org/checklists/instances or from /org/users/[id]. Progress shows on both surfaces.",
           href: "/org/checklists/instances",
         },
         {
@@ -131,11 +131,11 @@ export const checklistsGuide: GuideModule = {
     },
   ],
   diagram: {
-    title: "Template, pack, and employee flow",
+    title: "Template, pack, and user flow",
     nodes: [
       { id: "template", label: "Template version" },
       { id: "pack", label: "Checklist pack" },
-      { id: "target", label: "Employee" },
+      { id: "user", label: "User" },
       { id: "instance", label: "Instance" },
       { id: "audit", label: "Audit trail" },
     ],
@@ -143,7 +143,7 @@ export const checklistsGuide: GuideModule = {
       { from: "template", to: "pack" },
       { from: "template", to: "instance" },
       { from: "pack", to: "instance" },
-      { from: "target", to: "instance" },
+      { from: "user", to: "instance" },
       { from: "instance", to: "audit" },
     ],
   },
@@ -169,5 +169,5 @@ export const checklistsGuide: GuideModule = {
       { label: "Audit", note: "Every answer change is logged in the tenant DB." },
     ],
   },
-  related: ["targets-groups", "users-roles", "reporting"],
+  related: ["users-groups", "users-roles", "reporting"],
 };

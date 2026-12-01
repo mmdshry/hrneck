@@ -25,4 +25,5 @@ return [
     'tenant_required' => 'Connectez-vous à l’adresse de votre organisation.',
     'tenant_not_found' => 'Cette organisation n’existe pas.',
     'organization_not_found' => 'Cette organisation n’existe pas.',
+    'platform_super_admin_staff_host' => 'Ce compte se connecte sur la page de connexion du personnel, et non à l’adresse d’une organisation.',
 ];

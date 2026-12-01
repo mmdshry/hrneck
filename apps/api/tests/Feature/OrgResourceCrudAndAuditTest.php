@@ -3,29 +3,29 @@
 use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Support\AuditsFilamentMutation;
 use App\Models\Role;
 use Spatie\Activitylog\Models\Activity;
 use Stancl\Tenancy\Facades\Tenancy;
 
-test('org admin can update archive and delete targets and groups with audit', function () {
+test('org admin can update archive and delete org_users and groups with audit', function () {
     $admin = orgAdmin();
 
     $create = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
-            'email' => 'audit.target@itneck.test',
+        ->postJson('/api/v1/org/users', [
+            'email' => 'audit.user@itneck.test',
             'first_name' => 'Audit',
-            'last_name' => 'Target',
+            'last_name' => 'org_user',
         ])
         ->assertCreated();
 
-    $targetId = (int) $create->json('data.id');
+    $orgUserId = (int) $create->json('data.id');
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->patchJson('/api/v1/org/targets/'.$targetId, [
+        ->patchJson('/api/v1/org/users/'.$orgUserId, [
             'department' => 'Security',
             'status' => 'inactive',
         ])
@@ -37,7 +37,7 @@ test('org admin can update archive and delete targets and groups with audit', fu
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/groups', [
             'name' => 'Audit Group',
-            'target_ids' => [$targetId],
+            'org_user_ids' => [$orgUserId],
         ])
         ->assertCreated();
 
@@ -50,14 +50,14 @@ test('org admin can update archive and delete targets and groups with audit', fu
         ->assertJsonFragment([
             'id' => $groupId,
             'name' => 'Audit Group',
-            'target_ids' => [$targetId],
+            'org_user_ids' => [$orgUserId],
         ]);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
         ->patchJson('/api/v1/org/groups/'.$groupId, [
             'name' => 'Audit Group Renamed',
-            'target_ids' => [],
+            'org_user_ids' => [],
         ])
         ->assertOk()
         ->assertJsonPath('data.name', 'Audit Group Renamed');
@@ -76,14 +76,14 @@ test('org admin can update archive and delete targets and groups with audit', fu
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->deleteJson('/api/v1/org/targets/'.$targetId)
+        ->deleteJson('/api/v1/org/users/'.$orgUserId)
         ->assertOk();
 
     Tenancy::initialize('itneck');
-    expect(Activity::query()->inLog('targets')->where('event', 'archived')->count())->toBeGreaterThan(0);
-    expect(Activity::query()->inLog('targets')->where('event', 'deleted')->count())->toBeGreaterThan(0);
+    expect(Activity::query()->inLog('org_users')->where('event', 'archived')->count())->toBeGreaterThan(0);
+    expect(Activity::query()->inLog('org_users')->where('event', 'deleted')->count())->toBeGreaterThan(0);
     expect(Activity::query()->inLog('groups')->where('event', 'archived')->count())->toBeGreaterThan(0);
-    expect(Target::query()->find($targetId))->toBeNull();
+    expect(OrgUser::query()->find($orgUserId))->toBeNull();
     Tenancy::end();
 });
 
@@ -103,9 +103,9 @@ test('org admin can manage departments with rename sync and blocked delete', fun
 
     $departmentId = (int) $department->json('data.id');
 
-    $target = $this->actingAs($admin)
+    $orgUser = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => $suffix.'@itneck.test',
             'department_id' => $departmentId,
         ])
@@ -113,7 +113,7 @@ test('org admin can manage departments with rename sync and blocked delete', fun
         ->assertJsonPath('data.department', $name)
         ->assertJsonPath('data.department_id', $departmentId);
 
-    $targetId = (int) $target->json('data.id');
+    $orgUserId = (int) $orgUser->json('data.id');
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
@@ -125,10 +125,10 @@ test('org admin can manage departments with rename sync and blocked delete', fun
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets?include_inactive=1')
+        ->getJson('/api/v1/org/users?include_inactive=1')
         ->assertOk()
         ->assertJsonFragment([
-            'id' => $targetId,
+            'id' => $orgUserId,
             'department' => $renamed,
             'department_id' => $departmentId,
         ]);
@@ -140,7 +140,7 @@ test('org admin can manage departments with rename sync and blocked delete', fun
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->deleteJson('/api/v1/org/targets/'.$targetId)
+        ->deleteJson('/api/v1/org/users/'.$orgUserId)
         ->assertOk();
 
     $this->actingAs($admin)
@@ -161,16 +161,16 @@ test('org admin can cancel campaigns and mutate sending profiles', function () {
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/campaigns', [
             'name' => 'Draft Campaign',
-            'target_ids' => [],
+            'org_user_ids' => [],
             'group_ids' => [],
             'launch' => false,
         ]);
 
-    // Campaign may require audience — create a target first if needed.
+    // Campaign may require audience — create a user first if needed.
     if ($campaign->status() === 422) {
-        $target = $this->actingAs($admin)
+        $orgUser = $this->actingAs($admin)
             ->withHeader('X-Tenant', 'itneck')
-            ->postJson('/api/v1/org/targets', [
+            ->postJson('/api/v1/org/users', [
                 'email' => 'campaign.audience@itneck.test',
             ])
             ->assertCreated();
@@ -179,7 +179,7 @@ test('org admin can cancel campaigns and mutate sending profiles', function () {
             ->withHeader('X-Tenant', 'itneck')
             ->postJson('/api/v1/org/campaigns', [
                 'name' => 'Draft Campaign',
-                'target_ids' => [(int) $target->json('data.id')],
+                'org_user_ids' => [(int) $orgUser->json('data.id')],
                 'launch' => false,
             ])
             ->assertCreated();
@@ -245,10 +245,10 @@ test('org admin can patch users announcements schedules and archives routes exis
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
         ->patchJson('/api/v1/org/users/'.$userId, [
-            'name' => 'Patched Name',
+            'first_name' => 'Patched',
         ])
         ->assertOk()
-        ->assertJsonPath('data.name', 'Patched Name');
+        ->assertJsonPath('data.first_name', 'Patched');
 
     $announcement = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
@@ -297,7 +297,7 @@ test('org admin can patch users announcements schedules and archives routes exis
         ->assertOk();
 });
 
-test('user without manage permission cannot mutate targets', function () {
+test('user without manage permission cannot mutate users', function () {
     $viewer = app(CreateOrgUser::class)->handle(
         'itneck',
         'Reports Viewer',
@@ -318,7 +318,7 @@ test('user without manage permission cannot mutate targets', function () {
 
     $this->actingAs($viewer)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'forbidden@itneck.test',
         ])
         ->assertForbidden();
@@ -328,10 +328,10 @@ test('org audit log hides the staff source marker from organization users', func
     $admin = orgAdmin();
 
     Tenancy::initialize('itneck');
-    AuditsFilamentMutation::log('targets', 'updated', 'Staff target update', null, [
+    AuditsFilamentMutation::log('org_users', 'updated', 'Staff org_user update', null, [
         'email' => 'staff.source@itneck.test',
     ]);
-    app(LogOrgActivity::class)->handle('targets', 'updated', 'Legacy staff target update', null, [
+    app(LogOrgActivity::class)->handle('org_users', 'updated', 'Legacy staff org_user update', null, [
         'email' => 'legacy.source@itneck.test',
         'source' => 'filament',
     ]);
@@ -339,7 +339,7 @@ test('org audit log hides the staff source marker from organization users', func
 
     $response = $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/audit?log=targets')
+        ->getJson('/api/v1/org/audit?log=org_users')
         ->assertOk()
         ->assertJsonFragment(['email' => 'staff.source@itneck.test'])
         ->assertJsonFragment(['email' => 'legacy.source@itneck.test']);

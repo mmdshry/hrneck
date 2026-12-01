@@ -3,14 +3,14 @@
 namespace App\Domains\Campaigns\Actions;
 
 use App\Domains\Campaigns\Models\CampaignRecipient;
-use App\Domains\TargetsGroups\Actions\RecalculateTargetRisk;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Actions\RecalculateOrgUserRisk;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class RecordPhishingRecipientEvent
 {
-    public function __construct(private readonly RecalculateTargetRisk $recalculate) {}
+    public function __construct(private readonly RecalculateOrgUserRisk $recalculate) {}
 
     /**
      * @param  string  $event  One of clicked, submitted, reported. Other values are rejected.
@@ -62,9 +62,9 @@ class RecordPhishingRecipientEvent
         }
 
         if ($recalculateRisk) {
-            $target = Target::query()->find($recipient->target_id);
-            if ($target !== null) {
-                $this->recalculate->handle($target);
+            $orgUser = OrgUser::query()->find($recipient->org_user_id);
+            if ($orgUser !== null) {
+                $this->recalculate->handle($orgUser);
             }
         }
 

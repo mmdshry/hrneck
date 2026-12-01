@@ -22,7 +22,7 @@ export const ticketingGuide: GuideModule = {
   ],
   openInAppHref: "/org/ticketing",
   overview:
-    "O módulo de ticketing cobre o básico de service desk ITIL para operadores em /org/ticketing: mesas, tickets com notas/tarefas/anexos, ações em massa, procedimentos e escalamento, políticas de SLA, leitores de e-mail IMAP, artigos KB (incluindo conversão ticket→KB), Search All, preferências e relatórios CSV/PDF/JSON. Os colaboradores submetem e acompanham trabalho no portal de serviço separado (/portal)—consulte esse guia para os passos do utilizador final. As permissões dividem-se por org.ticketing.tickets, .admin, .reports e .portal, com funções seed sd_* / kb_admin. Os artigos KB têm seção própria (/org/kb) com as permissões org.kb.view e org.kb.manage.",
+    "O módulo de ticketing cobre o básico de service desk ITIL para operadores em /org/ticketing: mesas, tickets com notas/tarefas/anexos, ações em massa, procedimentos e escalamento, políticas de SLA, leitores de e-mail IMAP, artigos KB (incluindo conversão ticket→KB), Search All, preferências e relatórios CSV/PDF/JSON. Os utilizadores submetem e acompanham trabalho no portal de serviço separado (/portal)—consulte esse guia para os passos do utilizador final. As permissões dividem-se por org.ticketing.tickets, .admin, .reports e .portal, com funções seed sd_* / kb_admin. Os artigos KB têm seção própria (/org/kb) com as permissões org.kb.view e org.kb.manage.",
   example: {
     title: "Relatório de phishing torna-se artigo KB",
     narrative:
@@ -124,7 +124,7 @@ export const ticketingGuide: GuideModule = {
       steps: [
         {
           title: "Crie e publique artigos",
-          body: "Crie, edite, publique/despublique ou elimine artigos KB. Rascunhos não publicados ficam fora do portal do colaborador.",
+          body: "Crie, edite, publique/despublique ou elimine artigos KB. Rascunhos não publicados ficam fora do portal do utilizador.",
           href: "/org/kb",
         },
         {
@@ -191,7 +191,7 @@ export const ticketingGuide: GuideModule = {
     ],
     annotations: [
       { label: "Mesas", note: "As mesas ITIL partilham padrões de etapa mas mantêm filas separadas." },
-      { label: "Portal", note: "Os colaboradores submetem via /portal/tickets, não na fila da org." },
+      { label: "Portal", note: "Os utilizadores submetem via /portal/tickets, não na fila da org." },
     ],
   },
   related: [

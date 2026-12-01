@@ -6,6 +6,7 @@ use App\Domains\IdentityAccess\Actions\ListSignInOrganizations;
 use App\Domains\IdentityAccess\Models\WebauthnCredential;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Support\ActiveOrgTenant;
+use App\Support\StaffTenant;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
@@ -55,20 +56,57 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function isPlatformStaff(): bool
     {
-        if ($this->belongsToAnyTenant()) {
-            return false;
-        }
-
-        return $this->hasGlobalPlatformRole(OrgPermissionCatalog::platformRoles());
+        return $this->isPlatformSuperAdminIdentity() || $this->hasGlobalPlatformStaffRole();
     }
 
     public function isPlatformSuperAdmin(): bool
+    {
+        if ($this->isPlatformSuperAdminIdentity()) {
+            return true;
+        }
+
+        return ! $this->belongsToAnyTenant()
+            && $this->hasGlobalPlatformRole(OrgPermissionCatalog::PLATFORM_SUPER_ADMIN);
+    }
+
+    /**
+     * An email that holds the global platform_super_admin role is a platform super admin everywhere. The role counts on
+     * this login or on the platform account with the same email, so every organization login with that email is one too.
+     * Memberships and organization roles do not change this: the organization roles are ignored, and the organization
+     * catalog comes from {@see canActInTenantAsPlatformStaff()} without entering the tenant through MSP.
+     */
+    public function isPlatformSuperAdminIdentity(): bool
+    {
+        if ($this->hasGlobalPlatformRole(OrgPermissionCatalog::PLATFORM_SUPER_ADMIN)) {
+            return true;
+        }
+
+        return User::query()
+            ->withEmail((string) $this->email)
+            ->whereNull('tenant_id')
+            ->get()
+            ->contains(fn (User $platformAccount): bool => $platformAccount->hasGlobalPlatformRole(OrgPermissionCatalog::PLATFORM_SUPER_ADMIN));
+    }
+
+    /**
+     * A platform super admin email acts in every tenant. Other platform staff act only in the tenant they entered through MSP.
+     */
+    public function canActInTenantAsPlatformStaff(string $tenantId): bool
+    {
+        if ($this->isPlatformSuperAdminIdentity()) {
+            return true;
+        }
+
+        return StaffTenant::matches($tenantId) && $this->hasGlobalPlatformStaffRole();
+    }
+
+    private function hasGlobalPlatformStaffRole(): bool
     {
         if ($this->belongsToAnyTenant()) {
             return false;
         }
 
-        return $this->hasGlobalPlatformRole(OrgPermissionCatalog::PLATFORM_SUPER_ADMIN);
+        return $this->hasGlobalPlatformRole(OrgPermissionCatalog::platformRoles());
     }
 
     /**

@@ -18,7 +18,7 @@ test.describe("DataTable filters", () => {
     await page.goto("/org/ticketing");
     await expect(page.getByLabel("Search table").filter({ visible: true })).toBeVisible();
     // Column filters sit in a desktop table row; on mobile they live in a sheet.
-    // Both mount in the DOM — always target a visible control.
+    // Both mount in the DOM — always user a visible control.
     let filterNumber = page.getByLabel("Filter Number").filter({ visible: true });
     if ((await filterNumber.count()) === 0) {
       await page.getByRole("button", { name: /^Filters/i }).filter({ visible: true }).click();

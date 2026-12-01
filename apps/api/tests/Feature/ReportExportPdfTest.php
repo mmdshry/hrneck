@@ -1,12 +1,12 @@
 <?php
 
+use App\Domains\AnalyticsReporting\Actions\BuildOrgUserReportMetrics;
 use App\Domains\AnalyticsReporting\Actions\BuildQuarterlyPdfReport;
-use App\Domains\AnalyticsReporting\Actions\BuildTargetReportMetrics;
 use App\Domains\AnalyticsReporting\Models\ReportArchive;
 use App\Domains\Campaigns\Models\TrainingAssignment;
 use App\Domains\Campaigns\Models\TrainingAssignmentEvent;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\Storage;
 use Stancl\Tenancy\Facades\Tenancy;
@@ -19,8 +19,8 @@ function seedAssignmentForExport(array $overrides, array $events): TrainingAssig
     $assignment = TrainingAssignment::query()->create(array_merge([
         'campaign_name' => 'Campaign',
         'course_title' => 'Course',
-        'target_name' => 'Learner',
-        'target_email' => 'learner-'.uniqid('', true).'@example.test',
+        'org_user_name' => 'Learner',
+        'org_user_email' => 'learner-'.uniqid('', true).'@example.test',
         'group_name' => 'Engineering',
         'is_remedial' => false,
         'status' => 'no_action',
@@ -82,7 +82,7 @@ test('org can generate and download quarterly pdf', function () {
         ->assertOk();
 });
 
-test('employee export supports single target list filter and validation', function () {
+test('user export supports single user list filter and validation', function () {
     Storage::fake('local');
 
     $user = orgAdmin();
@@ -91,7 +91,7 @@ test('employee export supports single target list filter and validation', functi
 
     $engineering = Group::query()->create(['name' => 'Engineering Export', 'source' => 'manual', 'status' => 'active']);
     $sales = Group::query()->create(['name' => 'Sales Export', 'source' => 'manual', 'status' => 'active']);
-    $alice = Target::query()->create([
+    $alice = OrgUser::query()->create([
         'email' => 'alice.export@example.test',
         'first_name' => 'Alice',
         'last_name' => 'Export',
@@ -99,7 +99,7 @@ test('employee export supports single target list filter and validation', functi
         'department' => 'Engineering',
         'job_title' => 'Analyst',
     ]);
-    $bob = Target::query()->create([
+    $bob = OrgUser::query()->create([
         'email' => 'bob.export@example.test',
         'first_name' => 'Bob',
         'last_name' => 'Export',
@@ -107,9 +107,9 @@ test('employee export supports single target list filter and validation', functi
     ]);
 
     seedAssignmentForExport([
-        'target_id' => $alice->id,
-        'target_name' => 'Alice Export',
-        'target_email' => $alice->email,
+        'org_user_id' => $alice->id,
+        'org_user_name' => 'Alice Export',
+        'org_user_email' => $alice->email,
         'group_id' => $engineering->id,
         'group_name' => $engineering->name,
         'course_title' => 'Phishing Basics',
@@ -118,9 +118,9 @@ test('employee export supports single target list filter and validation', functi
         ['type' => 'passed', 'at' => '2026-10-07 12:00:00'],
     ]);
     seedAssignmentForExport([
-        'target_id' => $bob->id,
-        'target_name' => 'Bob Export',
-        'target_email' => $bob->email,
+        'org_user_id' => $bob->id,
+        'org_user_name' => 'Bob Export',
+        'org_user_email' => $bob->email,
         'group_id' => $sales->id,
         'group_name' => $sales->name,
         'course_title' => 'Password Hygiene',
@@ -129,9 +129,9 @@ test('employee export supports single target list filter and validation', functi
         ['type' => 'failed', 'at' => '2026-10-08 12:00:00'],
     ]);
     seedAssignmentForExport([
-        'target_id' => $alice->id,
-        'target_name' => 'Alice Export',
-        'target_email' => $alice->email,
+        'org_user_id' => $alice->id,
+        'org_user_name' => 'Alice Export',
+        'org_user_email' => $alice->email,
         'group_id' => $engineering->id,
         'group_name' => $engineering->name,
         'course_title' => 'Q3 Course',
@@ -140,9 +140,9 @@ test('employee export supports single target list filter and validation', functi
         ['type' => 'passed', 'at' => '2026-07-12 12:00:00'],
     ]);
     seedAssignmentForExport([
-        'target_id' => $bob->id,
-        'target_name' => 'Bob Export',
-        'target_email' => $bob->email,
+        'org_user_id' => $bob->id,
+        'org_user_name' => 'Bob Export',
+        'org_user_email' => $bob->email,
         'group_id' => $sales->id,
         'group_name' => $sales->name,
         'course_title' => 'Q3 Sales Course',
@@ -151,28 +151,28 @@ test('employee export supports single target list filter and validation', functi
         ['type' => 'failed', 'at' => '2026-07-11 12:00:00'],
     ]);
 
-    $singleMetrics = app(BuildTargetReportMetrics::class)->handle('2026-10', 'UTC', [
+    $singleMetrics = app(BuildOrgUserReportMetrics::class)->handle('2026-10', 'UTC', [
         'mode' => 'single',
-        'target_id' => $alice->id,
+        'org_user_id' => $alice->id,
     ]);
     expect($singleMetrics['mode'])->toBe('single')
-        ->and($singleMetrics['employee']['email'])->toBe($alice->email)
+        ->and($singleMetrics['org_user']['email'])->toBe($alice->email)
         ->and($singleMetrics['summary']['assigned'])->toBe(1)
         ->and($singleMetrics['summary']['counts']['passed'])->toBe(1)
         ->and(collect($singleMetrics['assignments'])->pluck('course')->all())->toBe(['Phishing Basics']);
 
-    $listMetrics = app(BuildTargetReportMetrics::class)->handle('2026-Q3', 'UTC', [
+    $listMetrics = app(BuildOrgUserReportMetrics::class)->handle('2026-Q3', 'UTC', [
         'mode' => 'list',
         'group_id' => $engineering->id,
     ]);
     expect($listMetrics['mode'])->toBe('list')
         ->and($listMetrics['summary']['assigned'])->toBeGreaterThan(0)
-        ->and(collect($listMetrics['employees'])->pluck('email')->all())->toBe([$alice->email]);
+        ->and(collect($listMetrics['org_users'])->pluck('email')->all())->toBe([$alice->email]);
 
     $singlePdf = app(BuildQuarterlyPdfReport::class)->handle('2026-10', 'user', [
         'timezone' => 'UTC',
         'mode' => 'single',
-        'target_id' => $alice->id,
+        'org_user_id' => $alice->id,
     ]);
     expect(Storage::disk('local')->exists($singlePdf['path']))->toBeTrue()
         ->and(Storage::disk('local')->size($singlePdf['path']))->toBeGreaterThan(100);
@@ -194,7 +194,7 @@ test('employee export supports single target list filter and validation', functi
         ->postJson('/api/v1/org/reports/export', [
             'scope' => 'user',
             'mode' => 'single',
-            'target_id' => $alice->id,
+            'org_user_id' => $alice->id,
             'period_type' => 'monthly',
             'period_key' => '2026-10',
             'timezone' => 'UTC',
@@ -215,17 +215,17 @@ test('employee export supports single target list filter and validation', functi
         ])
         ->assertCreated();
 
-    expect($listCreated->json('data.name'))->toBe('EMPLOYEE LIST 2026-Q3');
+    expect($listCreated->json('data.name'))->toBe('USER LIST 2026-Q3');
 
     Tenancy::initialize($tenant);
     $archive = ReportArchive::query()->findOrFail($created->json('data.id'));
     expect($archive->scope)->toBe('user')
         ->and($archive->options['mode'] ?? null)->toBe('single')
-        ->and((int) ($archive->options['target_id'] ?? 0))->toBe($alice->id);
+        ->and((int) ($archive->options['org_user_id'] ?? 0))->toBe($alice->id);
     Tenancy::end();
 });
 
-test('employee export rejects an unknown mode', function () {
+test('user export rejects an unknown mode', function () {
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/reports/export', [
@@ -238,12 +238,12 @@ test('employee export rejects an unknown mode', function () {
         ->assertJsonValidationErrors(['mode']);
 });
 
-test('export options lists active employees and groups for the employee picker', function () {
+test('export options lists active users and groups for the user picker', function () {
     $user = orgAdmin();
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
 
     Group::query()->create(['name' => 'Picker Export Group', 'source' => 'manual', 'status' => 'active']);
-    Target::query()->create([
+    OrgUser::query()->create([
         'email' => 'picker.export@example.test',
         'first_name' => 'Pia',
         'last_name' => 'Picker',
@@ -256,7 +256,7 @@ test('export options lists active employees and groups for the employee picker',
         ->getJson('/api/v1/org/reports/export/options?q=picker')
         ->assertOk();
 
-    expect(collect($response->json('data.targets'))->pluck('email')->all())->toContain('picker.export@example.test')
+    expect(collect($response->json('data.org_users'))->pluck('email')->all())->toContain('picker.export@example.test')
         ->and(collect($response->json('data.groups'))->pluck('name')->all())->toContain('Picker Export Group');
 });
 

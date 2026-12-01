@@ -15,13 +15,13 @@ class AssignChecklistPack
     ) {}
 
     /**
-     * @param  list<int|string>  $targetIds
+     * @param  list<int|string>  $orgUserIds
      * @param  list<int|string>  $groupIds
      * @return list<ChecklistInstance>
      */
     public function handle(
         ChecklistPack $pack,
-        array $targetIds = [],
+        array $orgUserIds = [],
         array $groupIds = [],
         ?int $actorId = null,
         bool $requireCreated = true,
@@ -50,7 +50,7 @@ class AssignChecklistPack
 
             $batch = $this->createInstances->handle(
                 $template,
-                $targetIds,
+                $orgUserIds,
                 $groupIds,
                 $actorId,
                 requireCreated: false,
@@ -62,14 +62,14 @@ class AssignChecklistPack
 
         if ($created === [] && $requireCreated) {
             throw ValidationException::withMessages([
-                'target_ids' => ['No new instances created. Targets may already have open checklists for this pack.'],
+                'org_user_ids' => ['No new instances created. Users may already have open checklists for this pack.'],
             ]);
         }
 
         if ($created !== []) {
             $this->audit->handle(
                 'pack_assigned',
-                'Checklist pack assigned to employees',
+                'Checklist pack assigned to users',
                 $pack,
                 [
                     'pack_id' => $pack->id,

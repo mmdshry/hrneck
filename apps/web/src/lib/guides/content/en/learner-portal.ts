@@ -4,7 +4,7 @@ export const learnerPortalGuide: GuideModule = {
   slug: "learner-portal",
   title: "Learner portal",
   summary:
-    "Complete assigned courses, watch lessons with recorded watch time, take quizzes, and follow training notifications from your employee dashboard at /portal.",
+    "Complete assigned courses, watch lessons with recorded watch time, take quizzes, and follow training notifications from your user dashboard at /portal.",
   keywords: [
     "learner",
     "learn",
@@ -18,7 +18,7 @@ export const learnerPortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal",
   overview:
-    "Employees land on their dashboard at /portal after sign-in. My courses lists the security-awareness training assigned to them: operators assign courses from /org/training and learners open each course to see lessons, read articles, watch uploaded or embedded video (watch time is reported), view PDFs, mark lessons complete, and take quizzes with pass scores, optional flags, countdowns, and essay answers. The same dashboard links to My tickets and the Knowledge base. HR checklists never appear here. The notification bell surfaces training_assigned events with deep links back into /portal. The plan can switch My courses off; the rest of the dashboard still works.",
+    "Users land on their dashboard at /portal after sign-in. My courses lists the security-awareness training assigned to them: operators assign courses from /org/training and learners open each course to see lessons, read articles, watch uploaded or embedded video (watch time is reported), view PDFs, mark lessons complete, and take quizzes with pass scores, optional flags, countdowns, and essay answers. The same dashboard links to My tickets and the Knowledge base. HR checklists never appear here. The notification bell surfaces training_assigned events with deep links back into /portal. The plan can switch My courses off; the rest of the dashboard still works.",
   example: {
     title: "Finance analyst finishes Phishing Essentials",
     narrative:
@@ -54,7 +54,7 @@ export const learnerPortalGuide: GuideModule = {
       steps: [
         {
           title: "No HR checklists",
-          body: "Onboarding/offboarding forms are admin-only under /org/checklists. Employees are audience records; checklist instances are filled by HR operators.",
+          body: "Onboarding/offboarding forms are admin-only under /org/checklists. Users are audience records; checklist instances are filled by HR operators.",
         },
         {
           title: "No org admin sidebar",

@@ -1,7 +1,7 @@
 <?php
 
 use App\Domains\Audit\Actions\LogOrgActivity;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\User;
 use Stancl\Tenancy\Facades\Tenancy;
 
@@ -84,13 +84,13 @@ test('audit log resolves actor and subject names and emails from live rows', fun
     $email = $marker.'@example.test';
 
     Tenancy::initialize('itneck');
-    $target = Target::query()->create([
+    $orgUser = OrgUser::query()->create([
         'email' => $email,
         'first_name' => 'Laleh',
         'last_name' => 'Ahmadi',
         'status' => 'active',
     ]);
-    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'Target updated', $target, [], (int) $admin->id);
+    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'User updated', $orgUser, [], (int) $admin->id);
     Tenancy::end();
 
     $this->actingAs($admin)
@@ -101,8 +101,8 @@ test('audit log resolves actor and subject names and emails from live rows', fun
         ->assertJsonPath('data.0.causer.id', (int) $admin->id)
         ->assertJsonPath('data.0.causer.name', $admin->name)
         ->assertJsonPath('data.0.causer.email', $admin->email)
-        ->assertJsonPath('data.0.subject.type', 'Target')
-        ->assertJsonPath('data.0.subject.id', (int) $target->id)
+        ->assertJsonPath('data.0.subject.type', 'OrgUser')
+        ->assertJsonPath('data.0.subject.id', (int) $orgUser->id)
         ->assertJsonPath('data.0.subject.label', 'Laleh Ahmadi')
         ->assertJsonPath('data.0.subject.email', $email);
 });
@@ -113,8 +113,8 @@ test('audit log falls back to stored names when the actor and a deleted subject 
     $leaver = User::factory()->create(['name' => 'Leaving Person', 'email' => $marker.'@leaver.test']);
 
     Tenancy::initialize('itneck');
-    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'Target deleted', null, [
-        'target' => [
+    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'User deleted', null, [
+        'org_user' => [
             'id' => 987654,
             'email' => 'gone@example.test',
             'first_name' => 'Reza',
@@ -133,7 +133,7 @@ test('audit log falls back to stored names when the actor and a deleted subject 
         ->assertOk()
         ->assertJsonPath('data.0.causer.name', 'Leaving Person')
         ->assertJsonPath('data.0.causer.email', $marker.'@leaver.test')
-        ->assertJsonPath('data.0.subject.type', 'Target')
+        ->assertJsonPath('data.0.subject.type', 'Org User')
         ->assertJsonPath('data.0.subject.id', 987654)
         ->assertJsonPath('data.0.subject.label', 'Reza Karimi')
         ->assertJsonPath('data.0.subject.email', 'gone@example.test');
@@ -144,14 +144,14 @@ test('audit log keeps the subject type and id when the row is gone and no snapsh
     $marker = 'auditlb'.uniqid();
 
     Tenancy::initialize('itneck');
-    $target = Target::query()->create([
+    $orgUser = OrgUser::query()->create([
         'email' => $marker.'@gone.test',
         'first_name' => 'Gone',
-        'last_name' => 'Target',
+        'last_name' => 'Tracked',
         'status' => 'active',
     ]);
-    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'Target updated', $target, []);
-    $target->delete();
+    app(LogOrgActivity::class)->handle('audit_label_test', $marker, 'User updated', $orgUser, []);
+    $orgUser->delete();
     Tenancy::end();
 
     $this->actingAs($admin)
@@ -159,8 +159,8 @@ test('audit log keeps the subject type and id when the row is gone and no snapsh
         ->getJson('/api/v1/org/audit?event='.$marker)
         ->assertOk()
         ->assertJsonPath('data.0.causer', null)
-        ->assertJsonPath('data.0.subject.type', 'Target')
-        ->assertJsonPath('data.0.subject.id', (int) $target->id)
+        ->assertJsonPath('data.0.subject.type', 'OrgUser')
+        ->assertJsonPath('data.0.subject.id', (int) $orgUser->id)
         ->assertJsonPath('data.0.subject.label', null)
         ->assertJsonPath('data.0.subject.email', null);
 });

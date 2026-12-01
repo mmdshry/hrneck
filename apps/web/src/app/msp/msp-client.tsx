@@ -26,7 +26,7 @@ type TenantRow = {
   id: string;
   name: string;
   industry?: string | null;
-  employee_band?: string | null;
+  headcount_band?: string | null;
   status: string;
   training_enabled: boolean;
   domains?: string[];
@@ -36,15 +36,15 @@ type MspPayload = {
   data: TenantRow[];
 };
 
-const EMPLOYEE_BANDS = ["1-10", "11-50", "51-200", "201-500", "500+"] as const;
+const ORG_USER_BANDS = ["1-10", "11-50", "51-200", "201-500", "500+"] as const;
 
-const SELECT_FILTERS = new Set(["employee_band", "status", "training_enabled"]);
+const SELECT_FILTERS = new Set(["headcount_band", "status", "training_enabled"]);
 
 function tenantCells(tenant: TenantRow): Record<string, string> {
   return {
     name: tenant.name,
     industry: tenant.industry ?? "",
-    employee_band: tenant.employee_band ?? "",
+    headcount_band: tenant.headcount_band ?? "",
     status: tenant.status,
     training_enabled: tenant.training_enabled ? "on" : "off",
   };
@@ -58,7 +58,7 @@ function matchesTenant(
   const cells = tenantCells(tenant);
   const needle = q.trim().toLowerCase();
   if (needle) {
-    const hay = [cells.name, cells.industry, cells.status, cells.employee_band]
+    const hay = [cells.name, cells.industry, cells.status, cells.headcount_band]
       .join(" ")
       .toLowerCase();
     if (!hay.includes(needle)) return false;
@@ -101,13 +101,13 @@ export function MspClient() {
       cell: (tenant) => tenant.industry || dash,
     },
     {
-      id: "employee_band",
-      header: tCommon("employees"),
-      accessorKey: "employee_band",
+      id: "headcount_band",
+      header: tCommon("users"),
+      accessorKey: "headcount_band",
       filter: "select",
-      filterOptions: EMPLOYEE_BANDS.map((band) => ({ label: band, value: band })),
+      filterOptions: ORG_USER_BANDS.map((band) => ({ label: band, value: band })),
       enableSorting: false,
-      cell: (tenant) => tenant.employee_band || dash,
+      cell: (tenant) => tenant.headcount_band || dash,
     },
     {
       id: "status",

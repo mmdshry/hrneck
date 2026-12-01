@@ -4,7 +4,7 @@ namespace App\Domains\IdentityAccess\Actions;
 
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Subscriptions\Support\TenantEntitlements;
-use App\Domains\TargetsGroups\Support\ResolveDepartmentFields;
+use App\Domains\UsersGroups\Support\ResolveDepartmentFields;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
@@ -16,7 +16,7 @@ class CreateOrgUser
 {
     public function __construct(
         private readonly SeedRbacCatalog $rbac,
-        private readonly ProvisionEmployeePair $provision,
+        private readonly ProvisionOrgUserPair $provision,
         private readonly EnsureTenantMembership $memberships,
         private readonly TenantEntitlements $entitlements,
     ) {}
@@ -41,8 +41,8 @@ class CreateOrgUser
             ]);
         }
 
-        // Every organization account is an employee, so each account needs an employee seat.
-        $this->entitlements->assertCanGrantEmployeeTarget($tenantId, $email, null);
+        // Every organization account is a user, so each account needs a user seat.
+        $this->entitlements->assertCanAddUserForAccount($tenantId, $email, null);
 
         $this->rbac->ensureOrgAdminRole($tenantId);
 
@@ -86,7 +86,7 @@ class CreateOrgUser
         setPermissionsTeamId(null);
 
         $this->withTenant($tenantId, function () use ($user, $tenantId): void {
-            $this->provision->ensureTargetForAccount($user, $tenantId);
+            $this->provision->ensureOrgUserForAccount($user, $tenantId);
         });
 
         return $user->load(['roles', 'memberships.tenant']);

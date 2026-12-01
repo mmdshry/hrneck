@@ -7,14 +7,17 @@ use App\Filament\Concerns\RequiresFilamentTenant;
 use App\Filament\Resources\Courses\Pages\EditCourse;
 use App\Filament\Resources\Courses\Pages\ListCourses;
 use App\Filament\Resources\Courses\RelationManagers\LessonsRelationManager;
+use Closure;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -43,10 +46,16 @@ class CourseResource extends Resource
             Toggle::make('is_sample')->default(false),
             Repeater::make('course_quizzes')
                 ->label('Quizzes')
-                ->dehydrated(false)
                 ->schema([
+                    // Carries the existing quiz id so saving the course updates the quiz instead of replacing it.
+                    Hidden::make('id'),
                     TextInput::make('title')->required()->default('Quiz'),
-                    TextInput::make('pass_score')->numeric()->default(70)->required(),
+                    TextInput::make('pass_score')
+                        ->numeric()
+                        ->minValue(1)
+                        ->maxValue(100)
+                        ->default(70)
+                        ->required(),
                     Toggle::make('is_required')->default(true),
                     TextInput::make('time_limit_seconds')
                         ->label('Time limit (seconds)')
@@ -65,11 +74,32 @@ class CourseResource extends Resource
                             Textarea::make('options_text')
                                 ->label('Options (one per line)')
                                 ->helperText('Required for multiple choice. First option is index 0.')
-                                ->visible(fn ($get): bool => ($get('type') ?? 'mcq') === 'mcq'),
+                                ->visible(fn ($get): bool => ($get('type') ?? 'mcq') === 'mcq')
+                                ->rules([
+                                    fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                        if (($get('type') ?? 'mcq') !== 'mcq') {
+                                            return;
+                                        }
+                                        if (count(self::optionLines($value)) < 2) {
+                                            $fail('Multiple choice questions need at least two options.');
+                                        }
+                                    },
+                                ]),
                             TextInput::make('correct_index')
                                 ->numeric()
+                                ->minValue(0)
                                 ->default(0)
-                                ->visible(fn ($get): bool => ($get('type') ?? 'mcq') === 'mcq'),
+                                ->visible(fn ($get): bool => ($get('type') ?? 'mcq') === 'mcq')
+                                ->rules([
+                                    fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                        if (($get('type') ?? 'mcq') !== 'mcq') {
+                                            return;
+                                        }
+                                        if ((int) $value >= count(self::optionLines($get('options_text')))) {
+                                            $fail('The correct option index must point to one of the options (index 0 is the first option).');
+                                        }
+                                    },
+                                ]),
                         ])
                         ->defaultItems(1)
                         ->columnSpanFull(),
@@ -77,6 +107,19 @@ class CourseResource extends Resource
                 ->columnSpanFull()
                 ->defaultItems(0),
         ]);
+    }
+
+    /**
+     * Non-empty option lines from a one-per-line options field, in order.
+     *
+     * @return list<string>
+     */
+    public static function optionLines(mixed $optionsText): array
+    {
+        return array_values(array_filter(
+            array_map('trim', explode("\n", (string) $optionsText)),
+            static fn (string $line): bool => $line !== '',
+        ));
     }
 
     public static function table(Table $table): Table

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Tenants;
 use App\Domains\Realtime\Support\PublishLive;
 use App\Domains\Subscriptions\Actions\AssignTenantSubscription;
 use App\Domains\Subscriptions\Models\SubscriptionPlan;
+use App\Domains\Subscriptions\Support\StorageQuota;
 use App\Domains\Subscriptions\Support\SubscriptionStatus;
 use App\Domains\Subscriptions\Support\TenantEntitlements;
 use App\Domains\Tenancy\Actions\DeleteTenant;
@@ -57,7 +58,7 @@ class TenantResource extends Resource
                 ->maxLength(160),
             TextInput::make('industry')
                 ->maxLength(120),
-            Select::make('employee_band')
+            Select::make('headcount_band')
                 ->options([
                     '1-10' => '1-10',
                     '11-50' => '11-50',
@@ -84,7 +85,7 @@ class TenantResource extends Resource
                 TextColumn::make('id')->label('Slug')->searchable()->sortable(),
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('industry')->toggleable(),
-                TextColumn::make('employee_band')->label('Employees')->toggleable(),
+                TextColumn::make('headcount_band')->label('Users')->toggleable(),
                 TextColumn::make('status')->badge(),
                 IconColumn::make('training_enabled')->boolean()->label('Train'),
                 TextColumn::make('plan')
@@ -135,7 +136,12 @@ class TenantResource extends Resource
                             ->required(fn (callable $get): bool => $get('status') === SubscriptionStatus::Trial->value),
                         DateTimePicker::make('ends_at')
                             ->label('Ends at')
-                            ->helperText('Leave empty for no expiry. A past date restricts new employees, users and paid features.'),
+                            ->helperText('Leave empty for no expiry. A past date restricts new users, users and paid features.'),
+                        TextInput::make('storage_limit_mb')
+                            ->label('Storage limit (MB)')
+                            ->integer()
+                            ->minValue(0)
+                            ->helperText('Leave empty to use the plan default. Lowering the limit keeps existing files and only blocks new uploads.'),
                     ])
                     ->action(function (Tenant $record, array $data): void {
                         try {
@@ -155,6 +161,7 @@ class TenantResource extends Resource
                                 'tenant_id' => $record->id,
                                 'subscription_plan_id' => $subscription->subscription_plan_id,
                                 'status' => $subscription->status->value,
+                                'storage_limit_mb' => $subscription->storage_limit_mb,
                             ],
                         );
 
@@ -264,6 +271,7 @@ class TenantResource extends Resource
             'status' => $subscription?->status->value ?? SubscriptionStatus::Active->value,
             'trial_ends_at' => $subscription?->trial_ends_at?->format('Y-m-d H:i:s'),
             'ends_at' => $subscription?->ends_at?->format('Y-m-d H:i:s'),
+            'storage_limit_mb' => $subscription?->storage_limit_mb,
         ];
     }
 
@@ -275,10 +283,22 @@ class TenantResource extends Resource
         $readOnly = $record->currentSubscription()?->isReadOnly(now()) ?? false;
 
         return implode(' | ', array_filter([
-            'Employees: '.self::limitLabel($usage['employees'], $plan?->max_employees),
             'Users: '.self::limitLabel($usage['users'], $plan?->max_users),
+            'Storage: '.self::storageLabel(app(StorageQuota::class)->summary($record->id)),
             $readOnly ? 'Read-only: the org app blocks all changes until the status is reactivated.' : null,
         ]));
+    }
+
+    /**
+     * @param  array{used_bytes: int, limit_bytes: int|null}  $storage
+     */
+    private static function storageLabel(array $storage): string
+    {
+        $used = sprintf('%.1f MB', $storage['used_bytes'] / (1024 * 1024));
+
+        return $storage['limit_bytes'] === null
+            ? sprintf('%s (unlimited)', $used)
+            : sprintf('%s / %.1f MB', $used, $storage['limit_bytes'] / (1024 * 1024));
     }
 
     private static function limitLabel(int $usage, ?int $maximum): string

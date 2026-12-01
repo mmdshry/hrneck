@@ -146,8 +146,8 @@ export function LanguageSwitcher({
     function onPointerDown(event: MouseEvent) {
       const root = rootRef.current;
       const list = listRef.current;
-      const target = event.target as Node;
-      if (root?.contains(target) || list?.contains(target)) return;
+      const node = event.target as Node;
+      if (root?.contains(node) || list?.contains(node)) return;
       setOpen(false);
     }
 

@@ -20,7 +20,7 @@ class AuditEntityLabels
      */
     private const SNAPSHOT_KEYS = [
         'user',
-        'target',
+        'org_user',
         'group',
         'course',
         'lesson',

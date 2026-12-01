@@ -111,6 +111,11 @@ class SsoLogin
             throw new SsoLoginException(SsoError::AccountDisabled, 'Account is disabled.');
         }
 
+        // Platform super admin emails sign in on the staff host only, so no organization login is linked or used here.
+        if ($user->isPlatformSuperAdminIdentity()) {
+            throw new SsoLoginException(SsoError::NotLinked, 'Platform super admin accounts do not sign in to an organization.');
+        }
+
         return $user;
     }
 

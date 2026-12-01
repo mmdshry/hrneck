@@ -14,9 +14,18 @@ describe("requiredPermissionsFor", () => {
     expect(requiredPermissionsFor("/org/roles/")).toEqual(["org.roles.manage"]);
   });
 
+  it("opens reporting to view or export access, since the PDF tab needs only export", () => {
+    expect(requiredPermissionsFor("/org/reports")).toEqual([
+      "org.reports.view",
+      "org.reports.export",
+    ]);
+    expect(requiredPermissionsFor("/org/reports/export")).toEqual([
+      "org.reports.view",
+      "org.reports.export",
+    ]);
+  });
+
   it("prefers the most specific rule", () => {
-    expect(requiredPermissionsFor("/org/reports")).toEqual(["org.reports.view"]);
-    expect(requiredPermissionsFor("/org/reports/export")).toEqual(["org.reports.export"]);
     expect(requiredPermissionsFor("/org/settings/integrations")).toEqual(["org.settings.manage"]);
     expect(requiredPermissionsFor("/org/settings")).toEqual([
       "org.settings.view",
@@ -43,13 +52,13 @@ describe("requiredPermissionsFor", () => {
     expect(requiredPermissionsFor("/org/ticketing/tickets/9")).toEqual(["org.ticketing.tickets"]);
   });
 
-  it("uses the detail permissions for a single target, and the wider list for the list page", () => {
-    expect(requiredPermissionsFor("/org/targets/5")).toEqual([
-      "org.targets.view",
-      "org.targets.manage",
+  it("uses the detail permissions for a single user, and the wider list for the list page", () => {
+    expect(requiredPermissionsFor("/org/users/5")).toEqual([
+      "org.users.view",
+      "org.users.manage",
     ]);
-    expect(requiredPermissionsFor("/org/targets")).toContain("org.groups.view");
-    expect(requiredPermissionsFor("/org/targets")).toContain("org.users.view");
+    expect(requiredPermissionsFor("/org/users")).toContain("org.groups.view");
+    expect(requiredPermissionsFor("/org/users")).toContain("org.users.view");
   });
 
   it("treats a path with no rule as unrestricted", () => {
@@ -71,5 +80,11 @@ describe("isOrgRouteDenied", () => {
   it("never denies an open route", () => {
     expect(isOrgRouteDenied("/org", [])).toBe(false);
     expect(isOrgRouteDenied("/org/settings/mfa", [])).toBe(false);
+  });
+
+  it("lets export-only users into reporting, and denies users with neither reporting permission", () => {
+    expect(isOrgRouteDenied("/org/reports", ["org.reports.export"])).toBe(false);
+    expect(isOrgRouteDenied("/org/reports", ["org.reports.view"])).toBe(false);
+    expect(isOrgRouteDenied("/org/reports", ["org.training.view"])).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ use App\Domains\Ticketing\Models\SdTicket;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\PermissionRegistrar;
@@ -191,10 +192,30 @@ test('platform staff acting in a tenant can start a conversation', function () {
         ->assertJsonStructure(['data' => ['id', 'expires_at']]);
 });
 
-test('platform staff not acting in a tenant cannot start a conversation', function () {
+test('platform super admin email can start a conversation in any tenant without entering it', function () {
     assistantFakeDirectLine();
 
     $this->actingAs(platformAdmin())
+        ->withHeader('X-Tenant', 'itneck')
+        ->postJson('/api/v1/org/assistant/conversations')
+        ->assertCreated();
+});
+
+test('platform staff not acting in a tenant cannot start a conversation', function () {
+    assistantFakeDirectLine();
+
+    $agent = User::query()->create([
+        'name' => 'Assistant Platform Agent',
+        'email' => 'assistant-agent-'.uniqid('', true).'@hrneck.test',
+        'password' => Hash::make('DemoPass!234'),
+        'tenant_id' => null,
+    ]);
+    $agent->forceFill(['email_verified_at' => now()])->save();
+    setPermissionsTeamId(null);
+    $agent->syncRoles([OrgPermissionCatalog::PLATFORM_AGENT]);
+    setPermissionsTeamId(null);
+
+    $this->actingAs($agent)
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/assistant/conversations')
         ->assertForbidden();

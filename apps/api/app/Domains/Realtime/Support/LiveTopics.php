@@ -30,7 +30,7 @@ final class LiveTopics
 
     public const ROLES = 'roles';
 
-    public const TARGETS = 'targets';
+    public const ORG_USERS = 'org_users';
 
     public const DEPARTMENTS = 'departments';
 
@@ -71,7 +71,7 @@ final class LiveTopics
             self::SENDING_PROFILES,
             self::USERS,
             self::ROLES,
-            self::TARGETS,
+            self::ORG_USERS,
             self::DEPARTMENTS,
             self::GROUPS,
             self::CHECKLISTS,
@@ -112,7 +112,19 @@ final class LiveTopics
     }
 
     /**
-     * Any one of the returned permissions opens the topic. An empty list means the topic is unknown.
+     * Topics every member of the organization may subscribe to. Their payloads are already readable
+     * by any member over HTTP, so the live channel must not be narrower than the read endpoint.
+     *
+     * @return list<string>
+     */
+    public static function memberTopics(): array
+    {
+        return [self::BRANDING];
+    }
+
+    /**
+     * Any one of the returned permissions opens the topic. An empty list means the topic is unknown
+     * or open to members only (see memberTopics()).
      *
      * @return list<string>
      */
@@ -126,10 +138,10 @@ final class LiveTopics
                 OrgPermissionCatalog::CAMPAIGNS_MANAGE,
             ],
             self::TRAINING => [OrgPermissionCatalog::TRAINING_VIEW, OrgPermissionCatalog::TRAINING_MANAGE],
-            self::INTEGRATIONS, self::SENDING_PROFILES, self::BRANDING => [OrgPermissionCatalog::SETTINGS_MANAGE],
+            self::INTEGRATIONS, self::SENDING_PROFILES => [OrgPermissionCatalog::SETTINGS_MANAGE],
             self::USERS => [OrgPermissionCatalog::USERS_VIEW, OrgPermissionCatalog::USERS_MANAGE],
             self::ROLES => [OrgPermissionCatalog::ROLES_MANAGE],
-            self::TARGETS => [OrgPermissionCatalog::TARGETS_VIEW, OrgPermissionCatalog::TARGETS_MANAGE],
+            self::ORG_USERS => [OrgPermissionCatalog::USERS_VIEW, OrgPermissionCatalog::USERS_MANAGE],
             self::DEPARTMENTS => [OrgPermissionCatalog::DEPARTMENTS_VIEW, OrgPermissionCatalog::DEPARTMENTS_MANAGE],
             self::GROUPS => [OrgPermissionCatalog::GROUPS_VIEW, OrgPermissionCatalog::GROUPS_MANAGE],
             self::CHECKLISTS => [OrgPermissionCatalog::CHECKLISTS_VIEW, OrgPermissionCatalog::CHECKLISTS_MANAGE],

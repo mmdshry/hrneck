@@ -14,7 +14,7 @@ class SyncOrgUserRoles
 {
     public function __construct(
         private readonly SeedRbacCatalog $rbac,
-        private readonly ProvisionEmployeePair $provision,
+        private readonly ProvisionOrgUserPair $provision,
         private readonly TenantEntitlements $entitlements,
     ) {}
 
@@ -29,7 +29,7 @@ class SyncOrgUserRoles
             ]);
         }
 
-        $this->entitlements->assertCanGrantEmployeeTarget($tenantId, $user->email, $user->id);
+        $this->entitlements->assertCanAddUserForAccount($tenantId, $user->email, $user->id);
         if (in_array(OrgPermissionCatalog::LEARNER, $roleNames, true)) {
             $this->rbac->ensureLearnerRole($tenantId);
         }
@@ -58,7 +58,7 @@ class SyncOrgUserRoles
             }
         }
         try {
-            $this->provision->ensureTargetForAccount($user, $tenantId);
+            $this->provision->ensureOrgUserForAccount($user, $tenantId);
         } finally {
             if ($was !== $tenantId) {
                 Tenancy::end();

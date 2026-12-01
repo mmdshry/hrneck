@@ -37,7 +37,7 @@ export async function withRetry<T>(task: () => Promise<T>, options: RetryOptions
   }
 }
 
-/** Loads the desks a new ticket can target. The KB desk is not a ticket queue, so it is dropped. */
+/** Loads the desks a new ticket can user. The KB desk is not a ticket queue, so it is dropped. */
 export async function loadActiveDesks(
   request: () => Promise<{ data?: SdDesk[] }>,
   options?: RetryOptions,

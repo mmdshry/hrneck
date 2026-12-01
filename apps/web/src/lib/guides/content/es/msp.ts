@@ -18,11 +18,11 @@ export const mspGuide: GuideModule = {
   ],
   openInAppHref: "/msp",
   overview:
-    "La consola MSP en /msp es solo para personal de plataforma (platform_super_admin y platform_agent). Lista organizaciones tenant con sector, franja de empleados, estado y flags de formación, y permite Abrir administración del tenant—lo que entra en un contexto real de staff_tenant_id para que /org cargue ese cliente. Use Salir del tenant en el banner del entorno org para volver a /msp.",
+    "La consola MSP en /msp es solo para personal de plataforma (platform_super_admin y platform_agent). Lista organizaciones tenant con sector, franja de usuarios, estado y flags de formación, y permite Abrir administración del tenant—lo que entra en un contexto real de staff_tenant_id para que /org cargue ese cliente. Use Salir del tenant en el banner del entorno org para volver a /msp.",
   example: {
     title: "El personal ayuda a Acme antes del lanzamiento del Q4",
     narrative:
-      "El agente de plataforma Jordan abre /msp, encuentra Acme (activo, 100–249 empleados, formación activada), pulsa Abrir administración del tenant, llega a /org con todos los permisos, verifica SMTP en Ajustes, luego elige Salir del tenant y vuelve al directorio MSP.",
+      "El agente de plataforma Jordan abre /msp, encuentra Acme (activo, 100–249 usuarios, formación activada), pulsa Abrir administración del tenant, llega a /org con todos los permisos, verifica SMTP en Ajustes, luego elige Salir del tenant y vuelve al directorio MSP.",
   },
   steps: [
     {
@@ -32,7 +32,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "Abra el directorio MSP",
-      body: "Revise tenants: nombre, sector, franja de empleados (1–10 hasta 500+), activo/inactivo y formación activada/desactivada. Los hosts siguen {slug}.hrneck.test.",
+      body: "Revise tenants: nombre, sector, franja de usuarios (1–10 hasta 500+), activo/inactivo y formación activada/desactivada. Los hosts siguen {slug}.hrneck.test.",
       href: "/msp",
     },
     {
@@ -41,7 +41,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "Trabaje dentro de /org",
-      body: "Use la barra lateral normal de la org (formación, empleados, ticketing, ajustes, etc.). Las métricas en vivo y las Guías se comportan como una sesión de org_admin.",
+      body: "Use la barra lateral normal de la org (formación, usuarios, ticketing, ajustes, etc.). Las métricas en vivo y las Guías se comportan como una sesión de org_admin.",
       href: "/org",
     },
     {

@@ -3,7 +3,6 @@
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Realtime\Snapshots\LiveSnapshotBuilder;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
 use App\Domains\TrainingLms\Models\Lesson;
@@ -11,6 +10,7 @@ use App\Domains\TrainingLms\Models\LessonProgress;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizQuestion;
 use App\Domains\TrainingLms\Models\TrainingAttestation;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -18,7 +18,7 @@ use Stancl\Tenancy\Facades\Tenancy;
 
 /**
  * Creates a course with one text lesson (and optionally one required quiz) for the
- * seeded learner target, and returns the ids the tests need.
+ * seeded learner user, and returns the ids the tests need.
  *
  * @return array{course: int, lesson: int, quiz: ?int, enrollment: int, email: string}
  */
@@ -57,10 +57,10 @@ function attestationFixture(bool $withRequiredQuiz): array
         $quizId = $quiz->id;
     }
 
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     $enrollment = Enrollment::query()->create([
         'course_id' => $course->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'status' => 'assigned',
         'progress' => 0,
         'source' => 'manual',
@@ -71,7 +71,7 @@ function attestationFixture(bool $withRequiredQuiz): array
         'lesson' => $lesson->id,
         'quiz' => $quizId,
         'enrollment' => $enrollment->id,
-        'email' => $target->email,
+        'email' => $orgUser->email,
     ];
 
     Tenancy::end();

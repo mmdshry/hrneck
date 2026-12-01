@@ -36,7 +36,6 @@ function user(permissions: string[], options: UserOptions = {}): SessionUser {
             ends_at: null,
             over_limit: false,
             usage: {
-              employees: { used: 1, limit: null, over_limit: false },
               users: { used: 1, limit: null, over_limit: false },
             },
             features: { learner_portal: options.learnerPortal },
@@ -50,7 +49,7 @@ function menu(sessionUser: SessionUser | null): string[] {
 }
 
 describe("buildPortalNav", () => {
-  it("shows the employee pages and the account entries to a learner without console access", () => {
+  it("shows the user pages and the account entries to a learner without console access", () => {
     expect(menu(user([]))).toEqual([
       "My courses",
       "My tickets",
@@ -73,7 +72,7 @@ describe("buildPortalNav", () => {
     expect(menu(user([], { learnerPortal: true }))[0]).toBe("My courses");
   });
 
-  it("adds a permitted organization menu item after the employee pages", () => {
+  it("adds a permitted organization menu item after the user pages", () => {
     expect(menu(user(["org.ticketing.tickets"]))).toEqual([
       "My courses",
       "My tickets",
@@ -88,7 +87,7 @@ describe("buildPortalNav", () => {
     expect(menu(user(["org.training.view"]))).not.toContain("Dashboard");
   });
 
-  it("shows the org Dashboard to a user with org access, right after the employee pages", () => {
+  it("shows the org Dashboard to a user with org access, right after the user pages", () => {
     expect(menu(user(["org.training.view"], { hasOrgAccess: true }))).toEqual([
       "My courses",
       "My tickets",
@@ -121,7 +120,7 @@ describe("buildPortalNav", () => {
     expect(items[2]).toMatchObject({ href: "/portal/kb" });
   });
 
-  it("keeps the employee pages and account entries before the user has loaded", () => {
+  it("keeps the user pages and account entries before the user has loaded", () => {
     expect(menu(null)).toEqual([
       "My courses",
       "My tickets",

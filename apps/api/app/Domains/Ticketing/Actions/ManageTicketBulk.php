@@ -137,15 +137,15 @@ class ManageTicketBulk
     /**
      * @param  array<string, mixed>  $overrides
      */
-    public function copy(SdTicket $source, int $targetDeskId, array $overrides = [], bool $link = true, ?int $actorUserId = null): SdTicket
+    public function copy(SdTicket $source, int $orgUserDeskId, array $overrides = [], bool $link = true, ?int $actorUserId = null): SdTicket
     {
         $payload = array_merge([
-            'desk_id' => $targetDeskId,
+            'desk_id' => $orgUserDeskId,
             'summary' => $source->summary,
             'description' => $source->description,
             'priority_id' => null,
             'requester_user_id' => $source->requester_user_id,
-            'requester_target_id' => $source->requester_target_id,
+            'requester_org_user_id' => $source->requester_org_user_id,
             'custom_fields' => $source->custom_fields,
         ], $overrides);
 

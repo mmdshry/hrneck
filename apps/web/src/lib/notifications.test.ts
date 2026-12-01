@@ -40,7 +40,7 @@ describe("notificationHref", () => {
 });
 
 describe("inboxPathFor", () => {
-  it("opens the portal inbox from the employee area", () => {
+  it("opens the portal inbox from the user area", () => {
     expect(inboxPathFor("/portal")).toBe("/portal/notifications");
     expect(inboxPathFor("/portal/tickets/12")).toBe("/portal/notifications");
   });
@@ -50,7 +50,7 @@ describe("inboxPathFor", () => {
     expect(inboxPathFor("/org/roles")).toBe("/org/notifications");
   });
 
-  it("does not treat similarly named paths as the employee area", () => {
+  it("does not treat similarly named paths as the user area", () => {
     expect(inboxPathFor("/portalx")).toBe("/org/notifications");
   });
 });
