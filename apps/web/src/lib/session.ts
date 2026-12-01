@@ -24,6 +24,13 @@ export type SubscriptionUsageItem = {
   over_limit: boolean;
 };
 
+/** Upload storage for the active organization, in bytes. Null `limit_bytes` means unlimited. */
+export type SubscriptionStorageUsage = {
+  used_bytes: number;
+  limit_bytes: number | null;
+  over_limit: boolean;
+};
+
 /** Plan, status and usage for the active organization, from /auth/me. */
 export type SessionSubscription = {
   plan_name: string | null;
@@ -35,10 +42,11 @@ export type SessionSubscription = {
   ends_at: string | null;
   over_limit: boolean;
   usage: {
-    employees: SubscriptionUsageItem;
     users: SubscriptionUsageItem;
   };
-  /** Plan feature flags the organization workspace and employee experience depend on. */
+  /** Upload storage quota. Absent when the server did not send it. */
+  storage?: SubscriptionStorageUsage;
+  /** Plan feature flags the organization workspace and user experience depend on. */
   features?: {
     learner_portal: boolean;
     knowledge_base?: boolean;
@@ -53,12 +61,12 @@ export type SessionUser = {
   department_id?: number | null;
   department?: string | null;
   job_title?: string | null;
-  target_department?: string | null;
+  org_user_department?: string | null;
   avatar_url?: string | null;
   avatar_path?: string | null;
   roles: string[];
   permissions: string[];
-  /** True when the user holds any organization console permission (`/org`), not only the employee portal. */
+  /** True when the user holds any organization console permission (`/org`), not only the user portal. */
   has_org_access?: boolean;
   is_platform_staff: boolean;
   mfa_enabled?: boolean;
@@ -135,8 +143,8 @@ export function defaultPostLoginPath(user: PostLoginUser): string {
   if (user.needs_org_selection) {
     return "/select-org";
   }
-  // Org admins land in the organization console; employees (learners, or users without
-  // console permissions) land in the employee dashboard at /portal.
+  // Org admins land in the organization console; users (learners, or users without
+  // console permissions) land in the user dashboard at /portal.
   return user.has_org_access === true ? "/org" : "/portal";
 }
 

@@ -6,6 +6,6 @@ return [
     'sending_domain_saved' => 'Sending domain saved',
     'pdf_generated' => 'PDF generated',
     'imported_rows' => 'Imported :count rows',
-    'employees' => 'Employees',
-    'employees_select_organization' => 'Employees — select an organization',
+    'users' => 'Users',
+    'org_users_select_organization' => 'Users — select an organization',
 ];

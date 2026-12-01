@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { checkUploadSize, formatUploadSize, UPLOAD_MAX_BYTES } from "@/lib/uploads";
 import {
   isTimedMediaLesson,
   isUploadableContentType,
@@ -33,6 +34,24 @@ export function LessonContentFields({
 }: Props) {
   const t = useTranslations("org.courses");
   const tCommon = useTranslations("common");
+  const tUploads = useTranslations("uploads");
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (file) {
+      // Training media uses the general cap for every type (no separate image cap on the server).
+      const check = checkUploadSize(file, UPLOAD_MAX_BYTES);
+      if (!check.ok) {
+        event.target.value = "";
+        setFileError(tUploads("tooLarge", { size: formatUploadSize(check.maxBytes) }));
+        onFileChange(null);
+        return;
+      }
+    }
+    setFileError(null);
+    onFileChange(file);
+  }
 
   return (
     <div className="space-y-3">
@@ -110,8 +129,17 @@ export function LessonContentFields({
             id={`${idPrefix}-file`}
             type="file"
             accept={mediaAcceptForContentType(values.content_type)}
-            onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+            aria-describedby={`${idPrefix}-file-hint`}
+            onChange={handleFileChange}
           />
+          <p id={`${idPrefix}-file-hint`} className="text-xs text-[var(--muted-foreground)]">
+            {tUploads("maxSizeHint", { size: formatUploadSize(UPLOAD_MAX_BYTES) })}
+          </p>
+          {fileError ? (
+            <p role="alert" className="text-xs text-[var(--destructive)]">
+              {fileError}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

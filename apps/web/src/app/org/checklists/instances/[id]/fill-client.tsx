@@ -19,6 +19,12 @@ import { api, apiOptional, ensureCsrf } from "@/lib/api";
 import { orgLiveChannel } from "@/lib/live-topics";
 import { resolveTenant } from "@/lib/tenant";
 import {
+  checkUploadSize,
+  formatUploadSize,
+  IMAGE_UPLOAD_MAX_BYTES,
+  UPLOAD_MAX_BYTES,
+} from "@/lib/uploads";
+import {
   ANSWERABLE,
   isVisible,
   type AuditEvent,
@@ -29,6 +35,7 @@ import {
 export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
   const t = useTranslations("org.checklists");
   const tCommon = useTranslations("common");
+  const tUploads = useTranslations("uploads");
   const dash = tCommon("emDash");
   const tenant = resolveTenant();
 
@@ -331,11 +338,27 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
           <div className="space-y-2">
             <Input
               type="file"
+              aria-describedby={`checklist-file-hints-${item.key}`}
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void uploadFile(item.key, file);
+                if (!file) return;
+                const check = checkUploadSize(file);
+                if (!check.ok) {
+                  e.target.value = "";
+                  toastError(tUploads("tooLarge", { size: formatUploadSize(check.maxBytes) }));
+                  return;
+                }
+                void uploadFile(item.key, file);
               }}
             />
+            <div id={`checklist-file-hints-${item.key}`} className="space-y-0.5">
+              <p className="text-xs text-[var(--muted-foreground)]">
+                {tUploads("maxSizeHint", { size: formatUploadSize(UPLOAD_MAX_BYTES) })}
+              </p>
+              <p className="text-xs text-[var(--muted-foreground)]">
+                {tUploads("imageMaxSizeHint", { size: formatUploadSize(IMAGE_UPLOAD_MAX_BYTES) })}
+              </p>
+            </div>
             {files[item.key] ? (
               <p className="text-xs text-[var(--muted-foreground)]">
                 {t("storedFile", { path: files[item.key] ?? "" })}
@@ -365,7 +388,7 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
       <PageHeader
         title={instance.title}
         description={t("fillMeta", {
-          target: instance.target?.email ?? t("targetFallback", { id: String(instance.target_id) }),
+          orgUser: instance.org_user?.email ?? t("orgUserFallback", { id: String(instance.org_user_id) }),
           status: instance.status,
           progress: String(instance.progress_pct),
           live: statusLabel || tCommon("live"),

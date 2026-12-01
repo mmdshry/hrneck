@@ -22,7 +22,7 @@ class RecordTrainingAttestation
     public function handle(Enrollment $enrollment, ?string $ipAddress, ?string $userAgent, ?int $assignmentId = null): Enrollment
     {
         $current = $this->sync->recompute(
-            $enrollment->fresh(['course.lessons', 'course.quizzes', 'target']) ?? $enrollment,
+            $enrollment->fresh(['course.lessons', 'course.quizzes', 'orgUser']) ?? $enrollment,
             $assignmentId,
         );
 
@@ -41,7 +41,7 @@ class RecordTrainingAttestation
             TrainingAttestation::query()->create([
                 'enrollment_id' => $locked->id,
                 'course_id' => $locked->course_id,
-                'target_id' => $locked->target_id,
+                'org_user_id' => $locked->org_user_id,
                 'text_version' => TrainingAttestation::TEXT_VERSION,
                 'ip_address' => $ipAddress,
                 'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 512) : null,
@@ -52,7 +52,7 @@ class RecordTrainingAttestation
         });
 
         return $this->sync->recompute(
-            $enrollment->fresh(['course.lessons', 'course.quizzes', 'target']) ?? $enrollment,
+            $enrollment->fresh(['course.lessons', 'course.quizzes', 'orgUser']) ?? $enrollment,
             $assignmentId,
         );
     }

@@ -30,7 +30,7 @@ module.exports = {
       },
     },
     upload: {
-      target: "filesystem",
+      orgUser: "filesystem",
       outputDir: "./.lighthouseci",
     },
   },

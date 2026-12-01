@@ -26,7 +26,7 @@ export type NotificationsResponse = {
 /** Organization console inbox. */
 export const ORG_INBOX_PATH = "/org/notifications";
 
-/** Employee inbox, rendered inside the learner portal shell. */
+/** User inbox, rendered inside the learner portal shell. */
 export const PORTAL_INBOX_PATH = "/portal/notifications";
 
 function isUnder(pathname: string, base: string): boolean {
@@ -34,7 +34,7 @@ function isUnder(pathname: string, base: string): boolean {
 }
 
 /**
- * Inbox the notification bell opens. Viewers in the employee area get the portal copy,
+ * Inbox the notification bell opens. Viewers in the user area get the portal copy,
  * so they never land in the organization console.
  */
 export function inboxPathFor(pathname: string): string {

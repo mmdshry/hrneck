@@ -29,14 +29,15 @@ const nextConfig: NextConfig = {
       "base-uri 'self'",
       "frame-ancestors 'none'",
       "object-src 'none'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+      // YouTube IFrame API loads from www.youtube.com for lesson video completion tracking.
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://www.youtube.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
       // Browser error and trace reports go to Sentry (hrneck-web).
       "connect-src 'self' ws: wss: https://*.ingest.de.sentry.io https://*.ingest.sentry.io",
-      // Turnstile renders its challenge inside this iframe.
-      "frame-src https://challenges.cloudflare.com",
+      // Turnstile renders its challenge inside this iframe; lesson videos embed YouTube and Vimeo players.
+      "frame-src https://challenges.cloudflare.com https://www.youtube.com https://player.vimeo.com",
       "form-action 'self'",
     ].join("; ");
 
@@ -53,13 +54,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Login accounts and employees are one list now (Employees), with roles shown per row.
-      { source: "/org/users", destination: "/org/targets", permanent: false },
-      // The learner portal is the employee dashboard now; query strings (course, enrollment, target) carry over.
+      // The learner portal is the user dashboard; query strings (course, enrollment) carry over.
       { source: "/learn", destination: "/portal", permanent: false },
       { source: "/learn/:path*", destination: "/portal", permanent: false },
       // Knowledge base is its own workspace section with its own permissions.
       { source: "/org/ticketing/kb", destination: "/org/kb", permanent: false },
+      // PDF archives moved into the Reporting screen as its PDF tab.
+      { source: "/org/reports/export", destination: "/org/reports", permanent: true },
     ];
   },
   async rewrites() {

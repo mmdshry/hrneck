@@ -105,10 +105,10 @@ test('a csv schedule does not attach a pdf', function () {
 
 test('a schedule for a detailed section attaches that section as a csv file', function () {
     scheduleAddressedTo(orgAdmin(), [
-        'name' => 'Targets CSV',
+        'name' => 'Users CSV',
         'cadence' => 'monthly',
         'format' => 'csv',
-        'section' => 'targets',
+        'section' => 'org_users',
         'next_run_at' => now()->subMinute(),
     ]);
 
@@ -117,7 +117,7 @@ test('a schedule for a detailed section attaches that section as a csv file', fu
     Mail::assertSent(CampaignReportMail::class, function (CampaignReportMail $mail): bool {
         return $mail->csvBody === ''
             && $mail->pdfBinary === null
-            && str_starts_with((string) $mail->csvAttachmentName, 'org-report-targets-')
+            && str_starts_with((string) $mail->csvAttachmentName, 'org-report-org_users-')
             && str_contains((string) $mail->csvAttachment, 'email');
     });
 });

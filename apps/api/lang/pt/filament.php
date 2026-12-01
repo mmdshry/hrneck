@@ -6,6 +6,6 @@ return [
     'sending_domain_saved' => 'Domínio de envio guardado',
     'pdf_generated' => 'PDF gerado',
     'imported_rows' => 'Importadas :count linhas',
-    'employees' => 'Colaboradores',
-    'employees_select_organization' => 'Colaboradores — selecione uma organização',
+    'users' => 'Utilizadores',
+    'org_users_select_organization' => 'Utilizadores — selecione uma organização',
 ];

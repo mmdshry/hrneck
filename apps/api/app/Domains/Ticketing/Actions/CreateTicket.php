@@ -50,7 +50,7 @@ class CreateTicket
                 'severity_id' => $data['severity_id'] ?? null,
                 'category_id' => $data['category_id'] ?? null,
                 'requester_user_id' => $data['requester_user_id'] ?? $actorUserId,
-                'requester_target_id' => $data['requester_target_id'] ?? null,
+                'requester_org_user_id' => $data['requester_org_user_id'] ?? null,
                 'assignee_user_id' => $data['assignee_user_id'] ?? null,
                 'assignee_pool' => $data['assignee_pool'] ?? null,
                 'custom_fields' => $data['custom_fields'] ?? null,

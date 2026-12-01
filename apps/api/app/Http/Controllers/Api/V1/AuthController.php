@@ -6,7 +6,7 @@ use App\Domains\IdentityAccess\Actions\ListSignInOrganizations;
 use App\Domains\IdentityAccess\Actions\MfaService;
 use App\Domains\IdentityAccess\Actions\PasskeyService;
 use App\Domains\IdentityAccess\Actions\SyncActiveOrgAfterSignIn;
-use App\Domains\IdentityAccess\Notifications\EmployeeInviteNotification;
+use App\Domains\IdentityAccess\Notifications\UserInviteNotification;
 use App\Domains\IdentityAccess\Support\OrgChoiceChallenge;
 use App\Domains\IdentityAccess\Support\SignInBlockReason;
 use App\Domains\IdentityAccess\Support\SignInEligibility;
@@ -71,6 +71,13 @@ class AuthController extends Controller
         if ($logins->isEmpty()) {
             throw ValidationException::withMessages([
                 'email' => [__('auth.failed')],
+            ]);
+        }
+
+        // Platform super admin emails sign in on the staff host only. Their organization logins are never used.
+        if ($logins->first()->isPlatformSuperAdminIdentity()) {
+            throw ValidationException::withMessages([
+                'email' => [__('auth.platform_super_admin_staff_host')],
             ]);
         }
 
@@ -252,17 +259,10 @@ class AuthController extends Controller
             abort(403, 'You do not belong to this organization.');
         }
 
+        // The active organization lives in the session only. users.tenant_id stays the organization this login
+        // was created for, because password sign-in finds the login by that column.
         $model = Tenant::query()->findOrFail($tenant);
         ActiveOrgTenant::set($model->id);
-
-        if ($user->tenant_id !== $model->id) {
-            $membership = $user->membershipFor($model->id);
-            $user->forceFill([
-                'tenant_id' => $model->id,
-                'department_id' => $membership?->department_id,
-                'department' => $membership?->department,
-            ])->save();
-        }
 
         return response()->json([
             'data' => (new UserResource($user->fresh(['memberships.tenant', 'roles'])))->resolve(),
@@ -439,15 +439,15 @@ class AuthController extends Controller
     }
 
     /**
-     * Employee invites and regular reset links keep their tokens in separate tables;
+     * User invites and regular reset links keep their tokens in separate tables;
      * use the broker whose table holds this token.
      */
     private function resetPasswordBrokerName(string $email, string $token, ?string $tenantId): string
     {
         $user = User::query()->withEmail($email)->where('tenant_id', $tenantId)->first();
 
-        if ($user !== null && Password::broker(EmployeeInviteNotification::PASSWORD_BROKER)->tokenExists($user, $token)) {
-            return EmployeeInviteNotification::PASSWORD_BROKER;
+        if ($user !== null && Password::broker(UserInviteNotification::PASSWORD_BROKER)->tokenExists($user, $token)) {
+            return UserInviteNotification::PASSWORD_BROKER;
         }
 
         return config('auth.defaults.passwords');
@@ -487,16 +487,17 @@ class AuthController extends Controller
     }
 
     /**
-     * Platform staff have no organization. Their login is found among accounts without a tenant, and only accounts
-     * that hold a platform role qualify.
+     * Platform staff have no organization, so their login is normally an account without a tenant. A platform super admin
+     * email may also sit on an organization login, which then signs in here too. Only accounts that hold a platform role qualify.
      */
     private function platformStaffLogin(string $email, string $password): ?User
     {
         return User::query()
             ->withEmail($email)
-            ->whereNull('tenant_id')
             ->get()
-            ->first(fn (User $user): bool => $user->isPlatformStaff() && Hash::check($password, $user->getAuthPassword()));
+            ->filter(fn (User $user): bool => $user->isPlatformStaff() && Hash::check($password, $user->getAuthPassword()))
+            ->sortBy(fn (User $user): int => $user->tenant_id === null ? 0 : 1)
+            ->first();
     }
 
     /**

@@ -75,7 +75,7 @@ export default defineConfig({
         /tenant-hosts\.spec\.ts/,
         /learner\.spec\.ts/,
         /password-reset\.spec\.ts/,
-        /targets-import\.spec\.ts/,
+        /users-import\.spec\.ts/,
         /ticketing-advanced\.spec\.ts/,
         // Covered on desktop; mobile drawer auth footer is easy to flake in CI.
         /auth-lifecycle\.spec\.ts/,

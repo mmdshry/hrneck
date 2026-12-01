@@ -15,7 +15,7 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * @property string $id
  * @property string|null $name
  * @property string|null $industry
- * @property string|null $employee_band
+ * @property string|null $headcount_band
  * @property string $status
  * @property bool $training_enabled
  * @property array<string, mixed>|null $data
@@ -42,7 +42,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'id',
             'name',
             'industry',
-            'employee_band',
+            'headcount_band',
             'status',
             'training_enabled',
         ];

@@ -1,6 +1,6 @@
 <?php
 
-use App\Domains\TargetsGroups\Models\Group;
+use App\Domains\UsersGroups\Models\Group;
 use App\Models\Tenant;
 use Stancl\Tenancy\Facades\Tenancy;
 

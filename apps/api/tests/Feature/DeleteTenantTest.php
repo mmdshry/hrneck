@@ -75,7 +75,7 @@ test('deleting a tenant removes its database users files and central rows', func
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        DB::connection($central)->table('employee_invite_tokens')->insert([
+        DB::connection($central)->table('user_invite_tokens')->insert([
             ['email' => $slug.'|'.$exclusive->email, 'token' => 'gone', 'created_at' => now()],
             ['email' => 'company|kept-'.$slug.'@example.test', 'token' => 'kept', 'created_at' => now()],
         ]);
@@ -112,8 +112,8 @@ test('deleting a tenant removes its database users files and central rows', func
             ->and(DB::connection($central)->table('tenant_subscriptions')->where('tenant_id', $slug)->exists())->toBeFalse()
             ->and(DB::connection($central)->table('sessions')->where('user_id', $exclusive->id)->exists())->toBeFalse()
             ->and(DB::connection($central)->table('personal_access_tokens')->where('tokenable_id', $exclusive->id)->exists())->toBeFalse()
-            ->and(DB::connection($central)->table('employee_invite_tokens')->where('email', $slug.'|'.$exclusive->email)->exists())->toBeFalse()
-            ->and(DB::connection($central)->table('employee_invite_tokens')->where('email', 'company|kept-'.$slug.'@example.test')->exists())->toBeTrue()
+            ->and(DB::connection($central)->table('user_invite_tokens')->where('email', $slug.'|'.$exclusive->email)->exists())->toBeFalse()
+            ->and(DB::connection($central)->table('user_invite_tokens')->where('email', 'company|kept-'.$slug.'@example.test')->exists())->toBeTrue()
             ->and(Storage::disk('local')->exists('tenants/'.$slug.'/branding/logo.webp'))->toBeFalse()
             ->and(Storage::disk('public')->exists('tenants/'.$slug.'/branding/logo.webp'))->toBeFalse()
             ->and(is_dir($suffixRoot))->toBeFalse()

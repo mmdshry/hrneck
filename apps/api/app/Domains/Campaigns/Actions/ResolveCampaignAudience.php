@@ -2,30 +2,30 @@
 
 namespace App\Domains\Campaigns\Actions;
 
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Validation\ValidationException;
 
 class ResolveCampaignAudience
 {
     /**
-     * Merge explicit target IDs with members of the given groups.
-     * Inactive employees are excluded.
+     * Merge explicit user IDs with members of the given groups.
+     * Inactive users are excluded.
      *
-     * @param  list<int|string>  $targetIds
+     * @param  list<int|string>  $orgUserIds
      * @param  list<int|string>  $groupIds
      * @return list<int>
      */
-    public function handle(array $targetIds = [], array $groupIds = []): array
+    public function handle(array $orgUserIds = [], array $groupIds = []): array
     {
-        $resolved = array_map('intval', $targetIds);
+        $resolved = array_map('intval', $orgUserIds);
 
         if ($groupIds !== []) {
             $fromGroups = Group::query()
                 ->whereIn('id', array_map('intval', $groupIds))
-                ->with('targets:id')
+                ->with('orgUsers:id')
                 ->get()
-                ->flatMap(fn (Group $group) => $group->targets->pluck('id'))
+                ->flatMap(fn (Group $group) => $group->orgUsers->pluck('id'))
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
@@ -36,11 +36,11 @@ class ResolveCampaignAudience
 
         if ($resolved === []) {
             throw ValidationException::withMessages([
-                'target_ids' => ['Select at least one target or a group that has members.'],
+                'org_user_ids' => ['Select at least one org_user or a group that has members.'],
             ]);
         }
 
-        $activeIds = Target::query()
+        $activeIds = OrgUser::query()
             ->whereIn('id', $resolved)
             ->where('status', 'active')
             ->pluck('id')
@@ -50,7 +50,7 @@ class ResolveCampaignAudience
 
         if ($activeIds === []) {
             throw ValidationException::withMessages([
-                'target_ids' => ['Select at least one active employee or a group with active members.'],
+                'org_user_ids' => ['Select at least one active org_user or a group with active members.'],
             ]);
         }
 

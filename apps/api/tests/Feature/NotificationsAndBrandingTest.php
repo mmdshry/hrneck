@@ -3,16 +3,17 @@
 use App\Domains\Campaigns\Jobs\SendTrainingReminderJob;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
+use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Actions\SeedRbacCatalog;
 use App\Domains\Notifications\Events\UserNotificationBroadcast;
 use App\Domains\Notifications\Jobs\SendNotificationEmailJob;
 use App\Domains\Notifications\Models\OrgAnnouncement;
 use App\Domains\Notifications\Models\UserNotification;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\Tenancy\Support\TenantAddress;
 use App\Domains\Ticketing\Models\SdDesk;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -76,12 +77,12 @@ test('announcement fans out notifications and appears in inbox', function () {
         ->assertJsonPath('data.unread_count', 0);
 });
 
-test('announcement skips email when target opted out but keeps in-app', function () {
+test('announcement skips email when user opted out but keeps in-app', function () {
     Queue::fake();
     Event::fake([UserNotificationBroadcast::class]);
 
     Tenancy::initialize($this->tenant);
-    Target::query()->updateOrCreate(
+    OrgUser::query()->updateOrCreate(
         ['email' => $this->admin->email],
         [
             'first_name' => 'Admin',
@@ -96,7 +97,7 @@ test('announcement skips email when target opted out but keeps in-app', function
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/announcements', [
             'title' => 'Opted out news',
-            'body' => 'No email for opted-out employees.',
+            'body' => 'No email for opted-out users.',
         ])
         ->assertCreated();
 
@@ -115,16 +116,16 @@ test('announcement skips email when target opted out but keeps in-app', function
     });
 });
 
-test('training assign notifies matching target user', function () {
+test('training assign notifies matching user', function () {
     Mail::fake();
     Event::fake([UserNotificationBroadcast::class]);
 
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrCreate(
+    $orgUser = OrgUser::query()->firstOrCreate(
         ['email' => $this->admin->email],
         ['first_name' => 'Admin', 'last_name' => 'User', 'status' => 'active'],
     );
-    $targetId = $target->id;
+    $orgUserId = $orgUser->id;
     Tenancy::end();
 
     $this->actingAs($this->admin)
@@ -136,7 +137,7 @@ test('training assign notifies matching target user', function () {
                 'content_type' => 'text',
                 'body' => 'Body',
             ],
-            'target_ids' => [$targetId],
+            'org_user_ids' => [$orgUserId],
             'launch' => true,
         ])
         ->assertCreated();
@@ -151,7 +152,7 @@ test('training assign notifies matching target user', function () {
     Tenancy::end();
 });
 
-test('checklist assign notifies the assigning staff member and sends no employee email', function () {
+test('checklist assign notifies the assigning staff member and sends no user email', function () {
     Queue::fake();
     Event::fake([UserNotificationBroadcast::class]);
 
@@ -178,7 +179,7 @@ test('checklist assign notifies the assigning staff member and sends no employee
         ->json('data');
 
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->updateOrCreate(
+    $orgUser = OrgUser::query()->updateOrCreate(
         ['email' => $this->admin->email],
         [
             'first_name' => 'Admin',
@@ -187,14 +188,14 @@ test('checklist assign notifies the assigning staff member and sends no employee
             'notification_opt_out' => false,
         ],
     );
-    $targetId = $target->id;
+    $orgUserId = $orgUser->id;
     Tenancy::end();
 
     $this->actingAs($this->admin)
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $created['id'],
-            'target_ids' => [$targetId],
+            'org_user_ids' => [$orgUserId],
         ])
         ->assertCreated();
 
@@ -212,7 +213,7 @@ test('checklist assign notifies the assigning staff member and sends no employee
     });
 });
 
-test('checklist assign notifies staff with checklist access and skips the employee learner', function () {
+test('checklist assign notifies staff with checklist access and skips the user learner', function () {
     Queue::fake();
     Event::fake([UserNotificationBroadcast::class]);
     app(SeedRbacCatalog::class)->ensureTemplateRoles('itneck');
@@ -242,7 +243,7 @@ test('checklist assign notifies staff with checklist access and skips the employ
     $hrEmail = 'checklist.hr.'.uniqid('', true).'@itneck.test';
     $this->actingAs($this->admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => $hrEmail,
             'first_name' => 'Hr',
             'last_name' => 'Manager',
@@ -253,23 +254,23 @@ test('checklist assign notifies staff with checklist access and skips the employ
     $hrUser->assignRole('hr_manager');
     setPermissionsTeamId(null);
 
-    $employeeEmail = 'checklist.employee.'.uniqid('', true).'@itneck.test';
-    $employeeTargetId = $this->actingAs($this->admin)
+    $orgUserEmail = 'checklist.user.'.uniqid('', true).'@itneck.test';
+    $orgUserOrgUserId = $this->actingAs($this->admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
-            'email' => $employeeEmail,
+        ->postJson('/api/v1/org/users', [
+            'email' => $orgUserEmail,
             'first_name' => 'Learner',
-            'last_name' => 'Employee',
+            'last_name' => 'org_user',
         ])
         ->assertCreated()
         ->json('data.id');
-    $employeeUser = User::query()->withEmail($employeeEmail)->where('tenant_id', 'itneck')->firstOrFail();
+    $orgUser = User::query()->withEmail($orgUserEmail)->where('tenant_id', 'itneck')->firstOrFail();
 
     $this->actingAs($this->admin)
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $template['id'],
-            'target_ids' => [$employeeTargetId],
+            'org_user_ids' => [$orgUserOrgUserId],
         ])
         ->assertCreated();
 
@@ -281,7 +282,7 @@ test('checklist assign notifies staff with checklist access and skips the employ
 
     expect($hasChecklistNotification($this->admin->id))->toBeTrue();
     expect($hasChecklistNotification($hrUser->id))->toBeTrue();
-    expect($hasChecklistNotification($employeeUser->id))->toBeFalse();
+    expect($hasChecklistNotification($orgUser->id))->toBeFalse();
     Tenancy::end();
 });
 
@@ -291,7 +292,7 @@ test('ticket assignment creates notification for assignee', function () {
 
     Tenancy::initialize($this->tenant);
     $deskId = SdDesk::query()->where('slug', 'incident')->value('id');
-    Target::query()->whereRaw('lower(email) = ?', [strtolower((string) $this->admin->email)])
+    OrgUser::query()->whereRaw('lower(email) = ?', [strtolower((string) $this->admin->email)])
         ->update(['notification_opt_out' => false]);
     Tenancy::end();
 
@@ -320,14 +321,14 @@ test('ticket assignment creates notification for assignee', function () {
     });
 });
 
-test('training reminder skips email when target opted out', function () {
+test('training reminder skips email when user opted out', function () {
     Mail::fake();
 
     Tenancy::initialize($this->tenant);
 
     $courseId = Course::query()->value('id');
-    $target = Target::query()->firstOrFail();
-    $target->forceFill(['notification_opt_out' => true])->save();
+    $orgUser = OrgUser::query()->firstOrFail();
+    $orgUser->forceFill(['notification_opt_out' => true])->save();
 
     $campaign = Campaign::query()->create([
         'name' => 'Opt-out wave',
@@ -338,13 +339,13 @@ test('training reminder skips email when target opted out', function () {
     $campaign->courses()->attach($courseId, ['sort_order' => 0]);
 
     $enrollment = Enrollment::query()->firstOrCreate(
-        ['course_id' => $courseId, 'target_id' => $target->id],
+        ['course_id' => $courseId, 'org_user_id' => $orgUser->id],
         ['status' => 'assigned', 'progress' => 0],
     );
 
     $recipient = CampaignRecipient::query()->create([
         'campaign_id' => $campaign->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'status' => 'pending',
     ]);
 
@@ -385,6 +386,36 @@ test('branding is readable by org members and logo can be uploaded', function ()
 
     // Browser <img> requests cannot send X-Tenant; query tenant must work.
     $this->actingAs($this->admin)
+        ->get('/api/v1/org/branding/logo?tenant=itneck')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/webp');
+});
+
+test('an org member without settings access can read the branding and its logo', function () {
+    Storage::fake('local');
+
+    $this->actingAs($this->admin)
+        ->withHeader('X-Tenant', 'itneck')
+        ->post('/api/v1/org/settings/logo', [
+            'file' => UploadedFile::fake()->image('logo.png', 64, 64),
+        ])
+        ->assertOk();
+
+    $member = app(CreateOrgUser::class)->handle(
+        'itneck',
+        'Branding Reader',
+        'branding.reader.'.uniqid('', true).'@itneck.test',
+        'DemoPass!234',
+        [],
+    );
+
+    $this->actingAs($member)
+        ->withHeader('X-Tenant', 'itneck')
+        ->getJson('/api/v1/org/branding')
+        ->assertOk()
+        ->assertJsonPath('data.logo_url', '/api/v1/org/branding/logo');
+
+    $this->actingAs($member)
         ->get('/api/v1/org/branding/logo?tenant=itneck')
         ->assertOk()
         ->assertHeader('Content-Type', 'image/webp');

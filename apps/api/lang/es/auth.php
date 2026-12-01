@@ -25,4 +25,5 @@ return [
     'tenant_required' => 'Inicie sesión en la dirección de su organización.',
     'tenant_not_found' => 'Esta organización no existe.',
     'organization_not_found' => 'Esta organización no existe.',
+    'platform_super_admin_staff_host' => 'Esta cuenta inicia sesión en la página de acceso del personal, no en la dirección de una organización.',
 ];

@@ -17,6 +17,7 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property int $id
  * @property string $tenant_id
  * @property int $subscription_plan_id
+ * @property int|null $storage_limit_mb
  * @property SubscriptionStatus $status
  * @property CarbonInterface|null $starts_at
  * @property CarbonInterface|null $trial_ends_at
@@ -25,6 +26,7 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
 #[Fillable([
     'tenant_id',
     'subscription_plan_id',
+    'storage_limit_mb',
     'status',
     'starts_at',
     'trial_ends_at',
@@ -80,6 +82,7 @@ class TenantSubscription extends Model
     protected function casts(): array
     {
         return [
+            'storage_limit_mb' => 'integer',
             'status' => SubscriptionStatus::class,
             'starts_at' => 'datetime',
             'trial_ends_at' => 'datetime',

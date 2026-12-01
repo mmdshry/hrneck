@@ -37,7 +37,7 @@ class LaunchDueScheduledCampaigns
                         return false;
                     }
 
-                    $this->launch->handle($campaign, $audience['target_ids'], $audience['group_ids']);
+                    $this->launch->handle($campaign, $audience['org_user_ids'], $audience['group_ids']);
 
                     return true;
                 });

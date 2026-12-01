@@ -7,7 +7,10 @@ use App\Domains\Checklists\Models\ChecklistInstance;
 use App\Domains\Checklists\Support\ChecklistItemTypes;
 use App\Domains\Checklists\Support\ChecklistVisibility;
 use App\Support\Storage\AssertTenantStoragePath;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class UpdateChecklistInstance
@@ -15,6 +18,7 @@ class UpdateChecklistInstance
     public function __construct(
         private ChecklistVisibility $visibility,
         private LogChecklistActivity $audit,
+        private StorageLedger $ledger,
     ) {}
 
     /**
@@ -40,7 +44,11 @@ class UpdateChecklistInstance
             ]);
         }
 
-        return DB::transaction(function () use ($instance, $data, $actorId) {
+        $releasedPaths = [];
+        $tenant = (string) tenant('id');
+        $disk = (string) config('filesystems.training_disk', 'local');
+
+        $updated = DB::transaction(function () use ($instance, $data, $actorId, &$releasedPaths, $tenant, $disk) {
             $schema = $instance->schema_snapshot ?? ['items' => []];
             $itemsByKey = [];
             foreach ($schema['items'] ?? [] as $item) {
@@ -74,6 +82,8 @@ class UpdateChecklistInstance
                         'value' => $answer->decodedValue(),
                         'file_disk_path' => $answer->file_disk_path,
                     ] : null;
+                    $previousFilePath = $answer->exists ? $answer->file_disk_path : null;
+                    $fileChanged = array_key_exists('file_disk_path', $row);
 
                     if (array_key_exists('value', $row)) {
                         $answer->value_json = ['value' => $row['value']];
@@ -93,13 +103,33 @@ class UpdateChecklistInstance
                         }
                         $answer->file_disk_path = $filePath;
                         $answer->file_mime = $row['file_mime'] ?? null;
-                        $answer->file_size = $row['file_size'] ?? null;
+                        // Size is measured on the disk after save; any client-sent file_size is ignored.
+                        $answer->file_size = null;
                         if ($answer->file_disk_path && ! array_key_exists('value', $row)) {
                             $answer->value_json = ['value' => basename((string) $answer->file_disk_path)];
                         }
                     }
                     $answer->updated_by = $actorId;
                     $answer->save();
+
+                    if ($fileChanged) {
+                        if ($previousFilePath !== null && $previousFilePath !== $answer->file_disk_path) {
+                            $releasedPaths[] = $previousFilePath;
+                        }
+
+                        if ($answer->file_disk_path) {
+                            $storedFile = $this->ledger->record(
+                                $tenant,
+                                $disk,
+                                (string) $answer->file_disk_path,
+                                StorageSource::ChecklistFile,
+                                $answer,
+                                null,
+                                $answer->file_mime,
+                            );
+                            $answer->forceFill(['file_size' => $storedFile->size_bytes])->save();
+                        }
+                    }
 
                     $this->audit->handle(
                         'answer_updated',
@@ -182,8 +212,16 @@ class UpdateChecklistInstance
 
             $instance->save();
 
-            return $instance->fresh(['answers', 'target', 'template']);
+            return $instance->fresh(['answers', 'orgUser', 'template']);
         });
+
+        // Files are released only after the transaction commits, so a rollback keeps every file.
+        foreach ($releasedPaths as $releasedPath) {
+            Storage::disk($disk)->delete($releasedPath);
+            $this->ledger->forget($tenant, $disk, $releasedPath);
+        }
+
+        return $updated;
     }
 
     /**

@@ -7,11 +7,11 @@ use App\Domains\Campaigns\Actions\RecordTrainingAssignmentEvent;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\Campaigns\Models\TrainingAssignmentEvent;
-use App\Domains\TargetsGroups\Actions\RecalculateTargetRisk;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Enrollment;
 use App\Domains\TrainingLms\Models\LessonProgress;
 use App\Domains\TrainingLms\Models\QuizAttempt;
+use App\Domains\UsersGroups\Actions\RecalculateOrgUserRisk;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Builder;
 
 class SyncEnrollmentProgress
@@ -62,7 +62,7 @@ class SyncEnrollmentProgress
         foreach ($requiredQuizzes as $quiz) {
             $attempts = QuizAttempt::query()
                 ->where('quiz_id', $quiz->id)
-                ->where('target_id', $enrollment->target_id)
+                ->where('org_user_id', $enrollment->org_user_id)
                 ->get(['passed']);
 
             if ($attempts->isEmpty()) {
@@ -100,17 +100,17 @@ class SyncEnrollmentProgress
         $this->recordAssignmentOutcome($enrollment, $assignmentId, $completed, $failedCourse, $completedLessons);
 
         if ($completed) {
-            $target = Target::query()->find($enrollment->target_id);
-            if ($target !== null) {
-                $target->forceFill([
+            $orgUser = OrgUser::query()->find($enrollment->org_user_id);
+            if ($orgUser !== null) {
+                $orgUser->forceFill([
                     'last_training_completed_at' => $enrollment->completed_at ?? now(),
                 ])->save();
 
-                app(RecalculateTargetRisk::class)->handle($target);
+                app(RecalculateOrgUserRisk::class)->handle($orgUser);
             }
         }
 
-        return $enrollment->fresh(['course', 'target', 'lessonProgress']) ?? $enrollment;
+        return $enrollment->fresh(['course', 'orgUser', 'lessonProgress']) ?? $enrollment;
     }
 
     private function recordAssignmentOutcome(
@@ -152,7 +152,7 @@ class SyncEnrollmentProgress
 
         $recipients = CampaignRecipient::query()
             ->whereIn('campaign_id', $campaigns->keys())
-            ->where('target_id', $enrollment->target_id)
+            ->where('org_user_id', $enrollment->org_user_id)
             ->get();
 
         $touchedCampaignIds = [];
@@ -162,7 +162,7 @@ class SyncEnrollmentProgress
             // A learner finishes a multi-course campaign only after every course in it is complete.
             $recipientCompleted = $completed
                 && $campaign !== null
-                && $this->allCampaignCoursesCompleted($campaign, $enrollment->target_id);
+                && $this->allCampaignCoursesCompleted($campaign, $enrollment->org_user_id);
 
             $updates = [];
             if ($opened && $recipient->opened_at === null) {
@@ -189,7 +189,7 @@ class SyncEnrollmentProgress
         }
     }
 
-    private function allCampaignCoursesCompleted(Campaign $campaign, int $targetId): bool
+    private function allCampaignCoursesCompleted(Campaign $campaign, int $orgUserId): bool
     {
         $courseIds = $campaign->courses->pluck('id')->map(fn ($id): int => (int) $id)->all();
         if ($courseIds === []) {
@@ -197,7 +197,7 @@ class SyncEnrollmentProgress
         }
 
         $completedCount = Enrollment::query()
-            ->where('target_id', $targetId)
+            ->where('org_user_id', $orgUserId)
             ->whereIn('course_id', $courseIds)
             ->where('status', 'completed')
             ->count();

@@ -2,6 +2,7 @@ import type {
   SessionSubscription,
   SessionUser,
   SubscriptionStatus,
+  SubscriptionStorageUsage,
   SubscriptionUsageItem,
 } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
@@ -250,6 +251,19 @@ function normalizeSubscriptionUsage(raw: unknown): SubscriptionUsageItem {
   };
 }
 
+function normalizeStorageUsage(raw: unknown): SubscriptionStorageUsage | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const item = raw as Record<string, unknown>;
+  const used = Number(item.used_bytes);
+  const limit =
+    item.limit_bytes === null || item.limit_bytes === undefined ? null : Number(item.limit_bytes);
+  return {
+    used_bytes: Number.isFinite(used) ? used : 0,
+    limit_bytes: limit !== null && Number.isFinite(limit) ? limit : null,
+    over_limit: item.over_limit === true,
+  };
+}
+
 /** Spread into the session user only when /auth/me sent a subscription block. */
 function optionalSubscription(raw: unknown): { subscription?: SessionSubscription } {
   if (!raw || typeof raw !== "object") return {};
@@ -257,8 +271,10 @@ function optionalSubscription(raw: unknown): { subscription?: SessionSubscriptio
   const usage = (
     item.usage && typeof item.usage === "object" ? item.usage : {}
   ) as Record<string, unknown>;
+  const storage = normalizeStorageUsage(item.storage);
   return {
     subscription: {
+      ...(storage ? { storage } : {}),
       plan_name: typeof item.plan_name === "string" ? item.plan_name : null,
       status: subscriptionStatus(item.status),
       effective_status: subscriptionStatus(item.effective_status),
@@ -266,7 +282,6 @@ function optionalSubscription(raw: unknown): { subscription?: SessionSubscriptio
       ends_at: typeof item.ends_at === "string" ? item.ends_at : null,
       over_limit: item.over_limit === true,
       usage: {
-        employees: normalizeSubscriptionUsage(usage.employees),
         users: normalizeSubscriptionUsage(usage.users),
       },
     },
@@ -300,9 +315,9 @@ function normalizeSessionUser(raw: Partial<SessionUser> | null | undefined): Ses
       typeof raw.job_title === "string" && raw.job_title.trim() !== ""
         ? raw.job_title.trim()
         : null,
-    target_department:
-      typeof raw.target_department === "string" && raw.target_department.trim() !== ""
-        ? raw.target_department.trim()
+    org_user_department:
+      typeof raw.org_user_department === "string" && raw.org_user_department.trim() !== ""
+        ? raw.org_user_department.trim()
         : null,
     avatar_url:
       typeof raw.avatar_url === "string" && raw.avatar_url.trim() !== ""

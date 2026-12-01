@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
-import { EmployeeDashboard } from "./employee-dashboard";
+import { OrgUserDashboard } from "./user-dashboard";
 
 export async function generateMetadata() {
   const t = await getTranslations("portal");
@@ -13,7 +13,7 @@ export async function generateMetadata() {
 export default function PortalPage() {
   return (
     <Suspense fallback={<PageSkeleton className="px-0 py-0" variant="detail" />}>
-      <EmployeeDashboard />
+      <OrgUserDashboard />
     </Suspense>
   );
 }

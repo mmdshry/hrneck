@@ -9,7 +9,7 @@ use App\Domains\AnalyticsReporting\Models\ReportArchive;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Checklists\Models\ChecklistInstance;
 use App\Domains\Checklists\Models\ChecklistTemplate;
-use App\Domains\IdentityAccess\Actions\AttachAccountRolesToTargets;
+use App\Domains\IdentityAccess\Actions\AttachAccountRolesToOrgUsers;
 use App\Domains\IdentityAccess\Actions\ManageOrgRole;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\MailDelivery\Models\SendingProfile;
@@ -18,10 +18,6 @@ use App\Domains\Notifications\Models\UserNotification;
 use App\Domains\Notifications\Support\NotificationPayload;
 use App\Domains\Notifications\Support\OrgBrandingCache;
 use App\Domains\Realtime\Support\LiveTopics;
-use App\Domains\TargetsGroups\Models\Department;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
-use App\Domains\TargetsGroups\Support\ResolveActiveTarget;
 use App\Domains\Ticketing\Actions\TicketingReports;
 use App\Domains\Ticketing\Models\SdDesk;
 use App\Domains\Ticketing\Models\SdEmailReader;
@@ -30,6 +26,10 @@ use App\Domains\Ticketing\Models\SdTicket;
 use App\Domains\Ticketing\Support\TicketingPayload;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\Department;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
+use App\Domains\UsersGroups\Support\ResolveActiveOrgUser;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\Role;
 use App\Models\Tenant;
@@ -59,7 +59,7 @@ class LiveSnapshotBuilder
                 'id' => $tenant->id,
                 'name' => $tenant->name ?? data_get($tenant->data, 'name'),
                 'industry' => $tenant->industry,
-                'employee_band' => $tenant->employee_band,
+                'headcount_band' => $tenant->headcount_band,
                 'status' => $tenant->status ?? 'active',
                 'training_enabled' => (bool) ($tenant->training_enabled ?? true),
                 'domains' => $tenant->domains->pluck('domain')->values()->all(),
@@ -111,14 +111,14 @@ class LiveSnapshotBuilder
             ],
             LiveTopics::USERS => $this->users(),
             LiveTopics::ROLES => $this->roles(),
-            LiveTopics::TARGETS => [
-                'data' => $this->targets(),
+            LiveTopics::ORG_USERS => [
+                'data' => $this->orgUsers(),
             ],
             LiveTopics::DEPARTMENTS => [
-                'data' => Department::query()->withCount('targets')->orderBy('name')->limit(self::LIST_CAP)->get()->toArray(),
+                'data' => Department::query()->withCount('orgUsers')->orderBy('name')->limit(self::LIST_CAP)->get()->toArray(),
             ],
             LiveTopics::GROUPS => [
-                'data' => Group::query()->withCount('targets')->latest()->limit(self::LIST_CAP)->get()->toArray(),
+                'data' => Group::query()->withCount('orgUsers')->latest()->limit(self::LIST_CAP)->get()->toArray(),
             ],
             LiveTopics::CHECKLISTS => [
                 'data' => ChecklistTemplate::query()
@@ -133,7 +133,7 @@ class LiveSnapshotBuilder
             ],
             LiveTopics::CHECKLIST_INSTANCES => [
                 'data' => ChecklistInstance::query()
-                    ->with(['target', 'template'])
+                    ->with(['orgUser', 'template'])
                     ->latest()
                     ->limit(self::LIST_CAP)
                     ->get()
@@ -200,14 +200,14 @@ class LiveSnapshotBuilder
             return ['data' => []];
         }
 
-        $targetId = Target::query()->where('email', $user->email)->value('id');
-        if ($targetId === null) {
+        $orgUserId = OrgUser::query()->where('email', $user->email)->value('id');
+        if ($orgUserId === null) {
             return ['data' => []];
         }
 
         $rows = Enrollment::query()
-            ->with(['course.lessons', 'course.quizzes.questions', 'lessonProgress', 'target'])
-            ->where('target_id', (int) $targetId)
+            ->with(['course.lessons', 'course.quizzes.questions', 'lessonProgress', 'orgUser'])
+            ->where('org_user_id', (int) $orgUserId)
             ->latest()
             ->get();
 
@@ -220,17 +220,17 @@ class LiveSnapshotBuilder
     public function forPortalUser(int $userId): array
     {
         $user = User::query()->find($userId);
-        $targetId = $user instanceof User && $user->email !== ''
-            ? Target::query()->where('email', $user->email)->value('id')
+        $orgUserId = $user instanceof User && $user->email !== ''
+            ? OrgUser::query()->where('email', $user->email)->value('id')
             : null;
 
         $query = SdTicket::query()
             ->with(['desk', 'stage', 'status', 'priority'])
             ->active()
-            ->where(function ($q) use ($userId, $targetId): void {
+            ->where(function ($q) use ($userId, $orgUserId): void {
                 $q->where('requester_user_id', $userId);
-                if ($targetId) {
-                    $q->orWhere('requester_target_id', $targetId);
+                if ($orgUserId) {
+                    $q->orWhere('requester_org_user_id', $orgUserId);
                 }
             })
             ->latest()
@@ -292,14 +292,14 @@ class LiveSnapshotBuilder
             ->limit(self::LIST_CAP)
             ->get();
         $courses = Course::query()->latest()->limit(self::LIST_CAP)->get(['id', 'title']);
-        $targets = Target::query()->latest()->limit(self::LIST_CAP)->get(['id', 'email', 'first_name', 'last_name']);
-        $groups = Group::query()->withCount('targets')->latest()->limit(self::LIST_CAP)->get();
+        $orgUsers = OrgUser::query()->latest()->limit(self::LIST_CAP)->get(['id', 'email', 'first_name', 'last_name']);
+        $groups = Group::query()->withCount('orgUsers')->latest()->limit(self::LIST_CAP)->get();
 
         return [
             'dash' => $this->campaignDashboardFromCampaigns($campaigns),
             'campaigns' => $campaigns->toArray(),
             'courses' => $courses->toArray(),
-            'targets' => $targets->toArray(),
+            'org_users' => $orgUsers->toArray(),
             'groups' => $groups->toArray(),
         ];
     }
@@ -311,17 +311,17 @@ class LiveSnapshotBuilder
     {
         $courses = Course::query()->with(['lessons', 'quizzes'])->latest()->limit(self::LIST_CAP)->get();
         $enrollments = Enrollment::query()
-            ->with(['course.lessons', 'course.quizzes', 'target', 'lessonProgress'])
+            ->with(['course.lessons', 'course.quizzes', 'orgUser', 'lessonProgress'])
             ->latest()
             ->limit(self::LIST_CAP)
             ->get();
-        $targets = Target::query()->latest()->limit(self::LIST_CAP)->get(['id', 'email', 'first_name', 'last_name']);
-        $groups = Group::query()->withCount('targets')->latest()->get();
+        $orgUsers = OrgUser::query()->latest()->limit(self::LIST_CAP)->get(['id', 'email', 'first_name', 'last_name']);
+        $groups = Group::query()->withCount('orgUsers')->latest()->get();
 
         return [
             'courses' => $courses->toArray(),
             'enrollments' => $enrollments->toArray(),
-            'targets' => $targets->toArray(),
+            'org_users' => $orgUsers->toArray(),
             'groups' => $groups->toArray(),
         ];
     }
@@ -338,7 +338,7 @@ class LiveSnapshotBuilder
             ->orderBy('name')
             ->limit(self::LIST_CAP)
             ->get();
-        app(ResolveActiveTarget::class)->attachLinkedTargets($users);
+        app(ResolveActiveOrgUser::class)->attachLinkedOrgUsers($users);
 
         $roles = $this->manageOrgRole->list($tenantId)
             ->map(fn (Role $role): array => [
@@ -356,21 +356,21 @@ class LiveSnapshotBuilder
     }
 
     /**
-     * Employees, each with `account_roles` from its linked login, so live updates keep the role column.
+     * Users, each with `account_roles` from its linked login, so live updates keep the role column.
      *
      * @return list<array<string, mixed>>
      */
-    private function targets(): array
+    private function orgUsers(): array
     {
-        $targets = Target::query()
+        $orgUsers = OrgUser::query()
             ->with(['groups', 'manager:id,email,first_name,last_name'])
             ->latest()
             ->limit(self::LIST_CAP)
             ->get();
 
-        app(AttachAccountRolesToTargets::class)->handle($targets, (string) tenant('id'));
+        app(AttachAccountRolesToOrgUsers::class)->handle($orgUsers, (string) tenant('id'));
 
-        return $targets->toArray();
+        return $orgUsers->toArray();
     }
 
     /**
@@ -435,18 +435,18 @@ class LiveSnapshotBuilder
         return [
             'id' => $i->id,
             'template_id' => $i->template_id,
-            'target_id' => $i->target_id,
+            'org_user_id' => $i->org_user_id,
             'status' => $i->status,
             'completed_at' => optional($i->completed_at)?->toIso8601String(),
             'template' => $i->relationLoaded('template') && $i->template
                 ? ['id' => $i->template->id, 'name' => $i->template->name]
                 : null,
-            'target' => $i->relationLoaded('target') && $i->target
+            'org_user' => $i->relationLoaded('orgUser') && $i->orgUser
                 ? [
-                    'id' => $i->target->id,
-                    'email' => $i->target->email,
-                    'first_name' => $i->target->first_name,
-                    'last_name' => $i->target->last_name,
+                    'id' => $i->orgUser->id,
+                    'email' => $i->orgUser->email,
+                    'first_name' => $i->orgUser->first_name,
+                    'last_name' => $i->orgUser->last_name,
                 ]
                 : null,
         ];

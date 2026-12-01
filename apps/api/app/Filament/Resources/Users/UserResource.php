@@ -8,6 +8,9 @@ use App\Domains\Subscriptions\Exceptions\PlanLimitReached;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Storage\StorageSource;
+use App\Support\Storage\StoreQuotedUpload;
+use App\Support\Uploads\UploadedFileStore;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
@@ -25,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class UserResource extends Resource
 {
@@ -76,7 +80,16 @@ class UserResource extends Resource
                 ->directory(fn (callable $get): string => 'tenants/'.(string) ($get('tenant_id') ?: 'central').'/avatars')
                 ->visibility('private')
                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                ->maxSize(2048),
+                ->maxSize(2048)
+                ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, callable $get): string => app(StoreQuotedUpload::class)->handle(
+                    $get('tenant_id') ?: null,
+                    $file,
+                    (string) config('filesystems.training_disk', 'local'),
+                    'tenants/'.(string) ($get('tenant_id') ?: 'central').'/avatars',
+                    StorageSource::Avatar,
+                    'data.avatar_path',
+                ))
+                ->helperText(UploadedFileStore::maxSizeHint(2048)),
             Toggle::make('mfa_enabled')->label('MFA enabled')->disabled()->dehydrated(false),
         ]);
     }

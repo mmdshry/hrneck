@@ -3,7 +3,7 @@
 namespace App\Domains\TrainingLms\Models;
 
 use App\Domains\Campaigns\Models\TrainingAssignment;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $course_id
- * @property int $target_id
+ * @property int $org_user_id
  * @property string $status
  * @property int $progress
  * @property Carbon|null $opened_at
@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
 class Enrollment extends Model
 {
     protected $fillable = [
-        'course_id', 'target_id', 'status', 'progress', 'opened_at', 'completed_at', 'source',
+        'course_id', 'org_user_id', 'status', 'progress', 'opened_at', 'completed_at', 'source',
         'attested_at', 'attestation_pending',
     ];
 
@@ -43,10 +43,10 @@ class Enrollment extends Model
         return $this->belongsTo(Course::class);
     }
 
-    /** @return BelongsTo<Target, $this> */
-    public function target(): BelongsTo
+    /** @return BelongsTo<OrgUser, $this> */
+    public function orgUser(): BelongsTo
     {
-        return $this->belongsTo(Target::class);
+        return $this->belongsTo(OrgUser::class);
     }
 
     /** @return HasMany<LessonProgress, $this> */

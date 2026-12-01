@@ -16,12 +16,12 @@ Track implementation status for HRneck.
 - [x] Spatie teams (`tenant_id`) + `users.tenant_id` membership (no multi-company users)
 - [x] Org permission catalog + middleware on `/api/v1/org/*`; MSP gated to platform staff
 - [x] Org Users / Roles API + Next UI (`/org/users`, `/org/roles`)
-- [x] Employees (`Target`) paired with login `User`/`learner`; categorized by department/groups (not operator RBAC)
+- [x] Users (`OrgUser`) paired with login `User`/`learner`; categorized by department/groups (not operator RBAC)
 - [x] Demo users: `admin@hrneck.test` (platform), `admin@{tenant}.test` (org_admin)
 - [x] White-label settings API (display name, color, timezone)
-- [x] MSP Organizations live API (industry, employee band, status, module flags / `training_enabled` — informational, not enforced)
+- [x] MSP Organizations live API (industry, headcount band, status, module flags / `training_enabled` — informational, not enforced)
 - [x] Realtime WebSocket (Laravel Reverb + Echo): MSP + org Refresh-live pages use private channel snapshot/updated (no manual refresh)
-- [x] Org shell sidebar (Dashboard, Organizations/MSP, Training, Courses, Checklists, Ticketing, Employees, Departments, Groups, Users, Roles, Reporting, Export, Announcements, Settings, Guides)
+- [x] Org shell sidebar (Dashboard, Organizations/MSP, Training, Courses, Checklists, Ticketing, Departments, Groups, Users, Roles, Reporting (incl. PDF tab), Announcements, Settings, Guides)
 - [x] SSO sign-in with Google and Microsoft (Entra and personal accounts), global OAuth credentials, link-only to pre-provisioned users; see [auth.md](auth.md#single-sign-on-google-and-microsoft)
 - [ ] SSO admin per organization: own Entra/OIDC settings in Settings → Integrations (deferred)
 - [ ] Active/Purchased license cards (deferred to Billing)
@@ -33,18 +33,18 @@ Track implementation status for HRneck.
 | Next `/msp` | Platform staff |
 | Next `/org` | Organization users (`tenant_id` match) **or** platform staff after MSP enter |
 
-## Targets & groups
+## Users & groups
 
-- [x] Targets / groups CRUD API + Groups UI (PATCH/DELETE + soft archive via `status=inactive`)
+- [x] Users CRUD API + Groups UI (PATCH/DELETE + soft archive via `status=inactive`)
 - [x] CSV import UI
-- [x] Risk score on targets
+- [x] Risk score on users
 
 ## Training
 
 - [x] Course library (sample)
 - [x] Quizzes + learner portal
 - [x] Training Campaign entity + metrics UI + email reminder job (PATCH cancel/archive + DELETE)
-- [x] Assign course or single article/video to targets and/or groups (`POST /training/assign`, campaign `group_ids`)
+- [x] Assign course or single article/video to users and/or groups (`POST /training/assign`, campaign `group_ids`)
 - [x] Admin viewing report (per-lesson progress, watch time, timestamps) + CSV export
 - [x] SMTP delivery (mail.hrneck.com)
 - [x] Sending profiles CRUD (PATCH/DELETE)
@@ -53,7 +53,7 @@ Track implementation status for HRneck.
 ## Checklists (internal HR)
 
 - [x] Admin-only flexible form builder (`org.checklists.manage`); no learner/`/learn` access
-- [x] Template versions + per-target instances bound to `Target`
+- [x] Template versions + per-user instances bound to `OrgUser`
 - [x] Item types: section, checkbox, short_text, long_text, single_select, multi_select, date, number, file, link, rich_note
 - [x] Conditional visibility (`visible_when`) + item dependencies (`requires`)
 - [x] Save template with admin choice: apply schema to open instances or new-only
@@ -67,7 +67,7 @@ Track implementation status for HRneck.
 - [x] Scheduled report cadences (monthly/weekly/quarterly)
 - [x] Quarterly PDF export (DomPDF) + monthly/quarterly calendar UI
 - [x] Report archives + 6-month prune command
-- [x] Risk indicators on targets
+- [x] Risk indicators on users
 - [x] Webhook delivery stub
 
 ## Integrations
@@ -109,19 +109,19 @@ Track implementation status for HRneck.
 
 ## Subscription plans
 
-- [x] Plan catalog in the central DB (`subscription_plans`): employee and user limits (empty = unlimited), feature toggles, informational monthly price, active and default flags — managed by platform staff only (audited)
+- [x] Plan catalog in the central DB (`subscription_plans`): user limit (`max_users`; empty = unlimited), feature toggles, informational monthly price, active and default flags — managed by platform staff only (audited)
 - [x] One subscription per organization (`tenant_subscriptions`): plan, status (`trial` / `active` / `suspended` / `expired`), `trial_ends_at`, `ends_at` — managed by platform staff (audited, realtime refresh)
 - [x] New organizations get the default plan; existing organizations were backfilled to it as `active`
 - [x] Organizations without a subscription row use the default plan; with no default plan nothing is restricted
-- [x] Employee seats (`max_employees`) enforced for new targets (`POST /org/targets`, CSV import, staff employee create and import) and for learner logins that create a new employee
-- [x] User seats (`max_users`) enforced for non-learner org users (`POST /org/users`, staff user management); a user is counted as active memberships not linked to an employee
+- [x] Seats (`max_users`) enforced for new org users (`POST /org/users`, CSV import, staff user create and import) and for learner logins that create a new org user
+- [x] User seats (`max_users`) enforced for non-learner org users (`POST /org/users`, staff user management); the seat count is active org user records plus active memberships not linked to an org user record
 - [x] Feature gates return HTTP 403 `plan_feature_disabled`: `learner_portal` (learner training routes), `training` (course management), `checklists`, `ticketing` (all ticketing groups including portal), `advanced_reporting` (detailed reports and exports), `white_label` (logo upload), `custom_domains` (domain settings; `enabled` flag reflects the plan)
 - [x] Limit breaches return HTTP 403 `plan_limit_reached` (message includes limit and usage)
 - [x] Read-only subscriptions (`suspended`, `expired`, a trial past `trial_ends_at`, or an active subscription past `ends_at`) keep every read working. Any other org API write (every method except GET/HEAD/OPTIONS under `/api/v1/org/*`) returns HTTP 403 `subscription_read_only` with the effective status; tenant data is unchanged. platform staff are not affected
 - [x] Trials expire automatically: `hrneck:expire-trial-subscriptions` runs hourly and moves trials past `trial_ends_at` to `expired` (audited as `tenant_subscription_expired`, source `schedule`). Platform staff can still change any status manually; the job does not expire active subscriptions
 - [x] Pennant feature flags resolve per organization from its plan; enforcement itself goes through `TenantEntitlements`
 - [x] `automation_rules` removed from the plan catalog because nothing implements it; add it back with a gate when an automation feature ships
-- [x] Plan usage in `/auth/me` (`subscription`: plan, status, effective status, read-only flag, `ends_at`, `over_limit`, and used/limit for employees and users) and in the org app: a read-only banner, an over-limit warning, and a usage card in Settings. `/msp` does not show plan usage yet
+- [x] Plan usage in `/auth/me` (`subscription`: plan, status, effective status, read-only flag, `ends_at`, `over_limit`, and used/limit for users) and in the org app: a read-only banner, an over-limit warning, and a usage card in Settings. `/msp` does not show plan usage yet
 - [ ] Disabled features are not shown in the org app yet (gated routes return 403 `plan_feature_disabled` only)
 - [ ] Confirm the read-only write scope with product: it currently blocks every org write, including learner progress, notification mark-read, exports, and chat messages
 - [x] Downgrade policy: lowering a limit below current usage keeps all rows, blocks new seats, and shows an over-limit warning in the org app

@@ -5,10 +5,10 @@ namespace App\Domains\Campaigns\Actions;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\Campaigns\Models\TrainingAssignment;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,17 +27,17 @@ class CreateTrainingAssignments
     public function handle(
         Campaign $campaign,
         Collection $courses,
-        Target $target,
+        OrgUser $orgUser,
         array $groupIds,
         ?CampaignRecipient $recipient = null,
     ): void {
-        $group = $this->attributeGroup($target, $groupIds);
+        $group = $this->attributeGroup($orgUser, $groupIds);
 
         foreach ($courses as $course) {
             $enrollment = Enrollment::query()->firstOrCreate(
                 [
                     'course_id' => $course->id,
-                    'target_id' => $target->id,
+                    'org_user_id' => $orgUser->id,
                 ],
                 [
                     'status' => 'assigned',
@@ -50,14 +50,14 @@ class CreateTrainingAssignments
                 [
                     'campaign_id' => $campaign->id,
                     'course_id' => $course->id,
-                    'target_id' => $target->id,
+                    'org_user_id' => $orgUser->id,
                     'group_id' => $group['id'],
                 ],
                 [
                     'campaign_name' => (string) $campaign->name,
                     'course_title' => (string) $course->title,
-                    'target_name' => $this->targetName($target),
-                    'target_email' => (string) $target->email,
+                    'org_user_name' => $this->orgUserName($orgUser),
+                    'org_user_email' => (string) $orgUser->email,
                     'group_name' => $group['name'],
                     'enrollment_id' => $enrollment->id,
                     'recipient_id' => $recipient?->id,
@@ -79,9 +79,9 @@ class CreateTrainingAssignments
      * @param  list<int>  $groupIds
      * @return array{id: int|null, name: string}
      */
-    private function attributeGroup(Target $target, array $groupIds): array
+    private function attributeGroup(OrgUser $orgUser, array $groupIds): array
     {
-        $memberships = $target->groups->keyBy(fn (Group $group): int => (int) $group->id);
+        $memberships = $orgUser->groups->keyBy(fn (Group $group): int => (int) $group->id);
 
         foreach ($groupIds as $groupId) {
             $group = $memberships->get($groupId);
@@ -90,7 +90,7 @@ class CreateTrainingAssignments
             }
         }
 
-        $fallback = $target->groups->sortBy('name')->first();
+        $fallback = $orgUser->groups->sortBy('name')->first();
         if ($fallback instanceof Group) {
             return ['id' => (int) $fallback->id, 'name' => (string) $fallback->name];
         }
@@ -98,10 +98,10 @@ class CreateTrainingAssignments
         return ['id' => null, 'name' => 'Direct'];
     }
 
-    private function targetName(Target $target): string
+    private function orgUserName(OrgUser $orgUser): string
     {
-        $name = trim(((string) $target->first_name).' '.((string) $target->last_name));
+        $name = trim(((string) $orgUser->first_name).' '.((string) $orgUser->last_name));
 
-        return $name !== '' ? $name : (string) $target->email;
+        return $name !== '' ? $name : (string) $orgUser->email;
     }
 }

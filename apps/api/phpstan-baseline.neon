@@ -7,12 +7,6 @@ parameters:
 			path: app/Console/Commands/SmtpSmokeCommand.php
 
 		-
-			message: '#^Access to an undefined property App\\Domains\\TargetsGroups\\Models\\Target\:\:\$targets\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Domains/AnalyticsReporting/Actions/BuildOrgDetailedReport.php
-
-		-
 			message: '#^Match arm comparison between ''ticketing'' and ''ticketing'' is always true\.$#'
 			identifier: match.alwaysTrue
 			count: 1
@@ -85,7 +79,7 @@ parameters:
 			path: app/Domains/IdentityAccess/Actions/SeedRbacCatalog.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: array\{id\: string, name\: mixed, industry\: string\|null, employee_band\: string\|null, status\: string, training_enabled\: bool, domains\: array\<int, mixed\>\}, Closure\(App\\Models\\Tenant\)\: array\{id\: string, name\: mixed, industry\: string\|null, employee_band\: string\|null, status\: string, training_enabled\: bool, domains\: array\<int, mixed\>\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: array\{id\: string, name\: mixed, industry\: string\|null, headcount_band\: string\|null, status\: string, training_enabled\: bool, domains\: array\<int, mixed\>\}, Closure\(App\\Models\\Tenant\)\: array\{id\: string, name\: mixed, industry\: string\|null, headcount_band\: string\|null, status\: string, training_enabled\: bool, domains\: array\<int, mixed\>\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Domains/Realtime/Snapshots/LiveSnapshotBuilder.php

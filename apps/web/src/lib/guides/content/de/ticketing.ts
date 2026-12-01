@@ -22,7 +22,7 @@ export const ticketingGuide: GuideModule = {
   ],
   openInAppHref: "/org/ticketing",
   overview:
-    "Das Ticketing-Modul deckt ITIL-Service-Desk-Grundlagen für Operatoren unter /org/ticketing ab: Desks, Tickets mit Notizen/Aufgaben/Anhängen, Bulk-Aktionen, Verfahren und Eskalation, SLA-Richtlinien, IMAP-E-Mail-Reader, KB-Artikel (einschließlich Ticket→KB-Konvertierung), Search All, Präferenzen und CSV/PDF/JSON-Berichte. Mitarbeitende reichen Arbeit im separaten Serviceportal (/portal) ein und verfolgen sie—siehe diesen Guide für Endnutzer-Schritte. Berechtigungen teilen sich in org.ticketing.tickets, .admin, .reports und .portal, mit Seed-Rollen sd_* / kb_admin. KB-Artikel haben einen eigenen Bereich (/org/kb) mit den Berechtigungen org.kb.view und org.kb.manage.",
+    "Das Ticketing-Modul deckt ITIL-Service-Desk-Grundlagen für Operatoren unter /org/ticketing ab: Desks, Tickets mit Notizen/Aufgaben/Anhängen, Bulk-Aktionen, Verfahren und Eskalation, SLA-Richtlinien, IMAP-E-Mail-Reader, KB-Artikel (einschließlich Ticket→KB-Konvertierung), Search All, Präferenzen und CSV/PDF/JSON-Berichte. Benutzende reichen Arbeit im separaten Serviceportal (/portal) ein und verfolgen sie—siehe diesen Guide für Endnutzer-Schritte. Berechtigungen teilen sich in org.ticketing.tickets, .admin, .reports und .portal, mit Seed-Rollen sd_* / kb_admin. KB-Artikel haben einen eigenen Bereich (/org/kb) mit den Berechtigungen org.kb.view und org.kb.manage.",
   example: {
     title: "Phishing-Meldung wird KB-Artikel",
     narrative:
@@ -124,7 +124,7 @@ export const ticketingGuide: GuideModule = {
       steps: [
         {
           title: "Artikel erstellen und veröffentlichen",
-          body: "Erstellen, bearbeiten, veröffentlichen/zurückziehen oder löschen Sie KB-Artikel. Unveröffentlichte Entwürfe bleiben vom Mitarbeiterportal fern.",
+          body: "Erstellen, bearbeiten, veröffentlichen/zurückziehen oder löschen Sie KB-Artikel. Unveröffentlichte Entwürfe bleiben vom Benutzerportal fern.",
           href: "/org/kb",
         },
         {
@@ -191,7 +191,7 @@ export const ticketingGuide: GuideModule = {
     ],
     annotations: [
       { label: "Desks", note: "ITIL-Desks teilen Stufenmuster, behalten aber getrennte Warteschlangen." },
-      { label: "Portal", note: "Mitarbeitende reichen über /portal/tickets ein, nicht über die Org-Warteschlange." },
+      { label: "Portal", note: "Benutzende reichen über /portal/tickets ein, nicht über die Org-Warteschlange." },
     ],
   },
   related: [

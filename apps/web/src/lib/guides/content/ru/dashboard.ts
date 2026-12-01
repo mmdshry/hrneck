@@ -69,5 +69,5 @@ export const dashboardGuide: GuideModule = {
       { label: "Глубокие ссылки", note: "Один клик в Обучение, Чек-листы, Тикетинг или Пользователи." },
     ],
   },
-  related: ["training", "reporting", "targets-groups"],
+  related: ["training", "reporting", "users-groups"],
 };

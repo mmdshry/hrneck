@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1\Org;
 use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Models\Group;
+use App\Domains\UsersGroups\Models\Group;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
 use App\Support\ListQuery;
@@ -18,7 +18,7 @@ class GroupController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Group::query()->withCount('targets');
+        $query = Group::query()->withCount('orgUsers');
 
         if (! $request->boolean('include_inactive') && ! $request->filled('status')) {
             $query->where('status', 'active');
@@ -34,28 +34,28 @@ class GroupController extends Controller
         ]);
         ListQuery::applySort($query, $request, [
             'name' => 'name',
-            'targets_count' => 'targets_count',
+            'org_users_count' => 'org_users_count',
             'status' => 'status',
         ], 'id', 'desc');
 
         $rows = $query->paginate(ApiPagination::perPage($request, max: 500));
         $groupIds = collect($rows->items())->pluck('id')->map(static fn ($id) => (int) $id)->all();
-        $targetIdsByGroup = $groupIds === []
+        $orgUserIdsByGroup = $groupIds === []
             ? collect()
-            : DB::table('group_target')
+            : DB::table('group_org_user')
                 ->whereIn('group_id', $groupIds)
-                ->get(['group_id', 'target_id'])
+                ->get(['group_id', 'org_user_id'])
                 ->groupBy('group_id')
                 ->map(static fn ($rows) => $rows
-                    ->pluck('target_id')
+                    ->pluck('org_user_id')
                     ->map(static fn ($id) => (int) $id)
                     ->values()
                     ->all());
 
         return response()->json([
-            'data' => collect($rows->items())->map(static function (Group $group) use ($targetIdsByGroup): array {
+            'data' => collect($rows->items())->map(static function (Group $group) use ($orgUserIdsByGroup): array {
                 $payload = $group->toArray();
-                $payload['target_ids'] = $targetIdsByGroup->get((int) $group->id, []);
+                $payload['org_user_ids'] = $orgUserIdsByGroup->get((int) $group->id, []);
 
                 return $payload;
             })->values(),
@@ -67,8 +67,8 @@ class GroupController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'target_ids' => ['array'],
-            'target_ids.*' => ['integer'],
+            'org_user_ids' => ['array'],
+            'org_user_ids.*' => ['integer'],
         ]);
 
         $group = Group::query()->create([
@@ -76,11 +76,11 @@ class GroupController extends Controller
             'status' => 'active',
             'source' => 'manual',
         ]);
-        $group->targets()->sync($data['target_ids'] ?? []);
+        $group->orgUsers()->sync($data['org_user_ids'] ?? []);
 
         $audit->handle('groups', 'created', 'Group created', $group, [
             'name' => $group->name,
-            'target_ids' => $data['target_ids'] ?? [],
+            'org_user_ids' => $data['org_user_ids'] ?? [],
         ]);
 
         PublishLive::org([
@@ -90,7 +90,7 @@ class GroupController extends Controller
             LiveTopics::REPORTS_DETAILED,
         ]);
 
-        return response()->json(['data' => $group->load('targets')], 201);
+        return response()->json(['data' => $group->load('orgUsers')], 201);
     }
 
     public function update(Request $request, Group $group, LogOrgActivity $audit): JsonResponse
@@ -98,14 +98,14 @@ class GroupController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'status' => ['sometimes', 'string', Rule::in(['active', 'inactive'])],
-            'target_ids' => ['sometimes', 'array'],
-            'target_ids.*' => ['integer'],
+            'org_user_ids' => ['sometimes', 'array'],
+            'org_user_ids.*' => ['integer'],
         ]);
 
         $before = [
             'name' => $group->name,
             'status' => $group->status,
-            'target_ids' => $group->targets()->pluck('id')->all(),
+            'org_user_ids' => $group->orgUsers()->pluck('id')->all(),
         ];
 
         if (array_key_exists('name', $data)) {
@@ -120,8 +120,8 @@ class GroupController extends Controller
             $group->save();
         }
 
-        if (array_key_exists('target_ids', $data)) {
-            $group->targets()->sync($data['target_ids']);
+        if (array_key_exists('org_user_ids', $data)) {
+            $group->orgUsers()->sync($data['org_user_ids']);
         }
 
         $event = ($data['status'] ?? null) === 'inactive' && $before['status'] !== 'inactive'
@@ -133,7 +133,7 @@ class GroupController extends Controller
             'after' => [
                 'name' => $group->name,
                 'status' => $group->status,
-                'target_ids' => $group->targets()->pluck('id')->all(),
+                'org_user_ids' => $group->orgUsers()->pluck('id')->all(),
             ],
         ]);
 
@@ -144,14 +144,14 @@ class GroupController extends Controller
             LiveTopics::REPORTS_DETAILED,
         ]);
 
-        return response()->json(['data' => $group->load('targets')->loadCount('targets')]);
+        return response()->json(['data' => $group->load('orgUsers')->loadCount('orgUsers')]);
     }
 
     public function destroy(Request $request, Group $group, LogOrgActivity $audit): JsonResponse
     {
         if ($request->boolean('force')) {
             $snapshot = ['id' => $group->id, 'name' => $group->name, 'status' => $group->status];
-            $group->targets()->detach();
+            $group->orgUsers()->detach();
             $group->delete();
 
             $audit->handle('groups', 'deleted', 'Group deleted', null, [
@@ -184,6 +184,6 @@ class GroupController extends Controller
             LiveTopics::REPORTS_DETAILED,
         ]);
 
-        return response()->json(['data' => $group->load('targets')->loadCount('targets')]);
+        return response()->json(['data' => $group->load('orgUsers')->loadCount('orgUsers')]);
     }
 }

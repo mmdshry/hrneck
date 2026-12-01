@@ -13,7 +13,9 @@ import {
 } from "react";
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { canShowAssistant } from "@/components/assistant/assistant-visibility";
+import { useBranding } from "@/components/branding-provider";
 import { BrandMark } from "@/components/brand-mark";
+import { HrneckWordmark } from "@/components/hrneck-wordmark";
 import { OrgMembershipGate } from "@/components/org-membership-gate";
 import { OrgNoAccess } from "@/components/org-no-access";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -111,7 +113,7 @@ function SidebarUserProfile({
   const operatorRole = (user?.roles ?? []).find((role) => role !== "learner");
   const profileLine = operatorRole
     ? [formatRoleLabel(operatorRole, tRoles), user?.department].filter(Boolean).join(" . ")
-    : [user?.job_title, user?.target_department].filter(Boolean).join(" . ");
+    : [user?.job_title, user?.org_user_department].filter(Boolean).join(" . ");
 
   return (
     <div className="mb-6 flex items-center gap-3 px-2">
@@ -167,8 +169,16 @@ function AuthFooter({
   onNavigate?: () => void;
   footerExtras?: ReactNode;
 }) {
+  // Show the HRneck mark in the footer only when the tenant has its own logo;
+  // otherwise the top brand block already shows HRneck and it would repeat.
+  const { logoUrl } = useBranding();
   return (
     <div className="mt-4 space-y-2 border-t border-[var(--border)] px-2 pt-4">
+      {logoUrl ? (
+        <div className="flex justify-center">
+          <HrneckWordmark className="h-auto w-40" />
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted-foreground)]">
           Theme

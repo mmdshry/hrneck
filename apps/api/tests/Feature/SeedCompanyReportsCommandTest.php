@@ -7,18 +7,18 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Stancl\Tenancy\Facades\Tenancy;
 
-test('company report seed creates employees quizzes and dated outcomes', function () {
+test('company report seed creates users quizzes and dated outcomes', function () {
     expect(Tenant::query()->whereKey('company')->exists())->toBeTrue();
 
     Artisan::call('hrneck:seed-company-reports', [
         '--fresh' => true,
-        '--targets' => 40,
+        '--users' => 40,
         '--chunk' => 20,
     ]);
 
     Tenancy::initialize(Tenant::query()->findOrFail('company'));
 
-    expect(DB::table('targets')->where('email', 'like', '%@'.SeedCompanyReportsCommand::EMAIL_DOMAIN)->count())->toBe(40)
+    expect(DB::table('org_users')->where('email', 'like', '%@'.SeedCompanyReportsCommand::EMAIL_DOMAIN)->count())->toBe(40)
         ->and(DB::table('quizzes')->where('title', 'like', SeedCompanyReportsCommand::TITLE_PREFIX.'%')->count())->toBeGreaterThanOrEqual(100)
         ->and(DB::table('training_assignments')->where('campaign_name', 'like', SeedCompanyReportsCommand::TITLE_PREFIX.'%')->count())->toBeGreaterThan(0)
         ->and(DB::table('training_assignment_events')->count())->toBeGreaterThan(0);

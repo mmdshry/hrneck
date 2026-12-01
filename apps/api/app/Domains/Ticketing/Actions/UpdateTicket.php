@@ -31,7 +31,7 @@ class UpdateTicket
 
         $fillable = [
             'summary', 'description', 'stage_id', 'status_id', 'priority_id', 'severity_id',
-            'category_id', 'requester_user_id', 'requester_target_id', 'assignee_user_id',
+            'category_id', 'requester_user_id', 'requester_org_user_id', 'assignee_user_id',
             'assignee_pool', 'custom_fields', 'is_unread',
         ];
 

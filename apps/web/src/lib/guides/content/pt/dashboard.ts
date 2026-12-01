@@ -69,5 +69,5 @@ export const dashboardGuide: GuideModule = {
       { label: "Deep links", note: "Um clique para Formação, Checklists, Ticketing ou Utilizadores." },
     ],
   },
-  related: ["training", "reporting", "targets-groups"],
+  related: ["training", "reporting", "users-groups"],
 };

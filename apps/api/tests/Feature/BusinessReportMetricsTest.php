@@ -6,8 +6,6 @@ use App\Domains\Campaigns\Actions\LaunchTrainingCampaign;
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\TrainingAssignment;
 use App\Domains\Campaigns\Models\TrainingAssignmentEvent;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Actions\RecordTrainingAttestation;
 use App\Domains\TrainingLms\Actions\SyncEnrollmentProgress;
 use App\Domains\TrainingLms\Models\Course;
@@ -16,6 +14,8 @@ use App\Domains\TrainingLms\Models\Lesson;
 use App\Domains\TrainingLms\Models\LessonProgress;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizAttempt;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -52,8 +52,8 @@ function insertTrainingAssignmentFact(array $overrides, array $events): void
     $assignment = TrainingAssignment::query()->create(array_merge([
         'campaign_name' => 'Campaign',
         'course_title' => 'Course',
-        'target_name' => 'Learner',
-        'target_email' => 'learner-'.uniqid('', true).'@example.test',
+        'org_user_name' => 'Learner',
+        'org_user_email' => 'learner-'.uniqid('', true).'@example.test',
         'group_name' => 'Component Surfaces',
         'is_remedial' => false,
         'status' => 'no_action',
@@ -80,7 +80,7 @@ test('monthly business report matches the sample training totals', function () {
         insertTrainingAssignmentFact([
             'campaign_name' => 'December wave',
             'course_title' => 'Prior course',
-            'target_name' => 'December '.$i,
+            'org_user_name' => 'December '.$i,
             'group_name' => 'Component Surfaces',
         ], $events);
     }
@@ -88,12 +88,12 @@ test('monthly business report matches the sample training totals', function () {
     insertTrainingAssignmentFact([
         'campaign_name' => 'Component Surfaces - December Training',
         'course_title' => 'Business Email Compromise',
-        'target_name' => 'Idle A',
+        'org_user_name' => 'Idle A',
     ], [['type' => 'sent', 'at' => '2026-01-04 12:00:00']]);
     insertTrainingAssignmentFact([
         'campaign_name' => 'Component Surfaces - December Training',
         'course_title' => 'Business Email Compromise',
-        'target_name' => 'Passed Person',
+        'org_user_name' => 'Passed Person',
     ], [
         ['type' => 'sent', 'at' => '2026-01-04 12:00:00'],
         ['type' => 'passed', 'at' => '2026-01-06 12:00:00'],
@@ -103,14 +103,14 @@ test('monthly business report matches the sample training totals', function () {
         insertTrainingAssignmentFact([
             'campaign_name' => 'Component Surfaces - January',
             'course_title' => 'Physical Office Security',
-            'target_name' => $i === 1 ? 'Idle Person' : 'Office '.$i,
+            'org_user_name' => $i === 1 ? 'Idle Person' : 'Office '.$i,
         ], [['type' => 'sent', 'at' => '2026-01-05 12:00:00']]);
     }
     for ($i = 1; $i <= 3; $i++) {
         insertTrainingAssignmentFact([
             'campaign_name' => 'Component Surfaces - January',
             'course_title' => 'Physical Office Security',
-            'target_name' => 'Office passed '.$i,
+            'org_user_name' => 'Office passed '.$i,
         ], [
             ['type' => 'sent', 'at' => '2026-01-05 12:00:00'],
             ['type' => 'passed', 'at' => '2026-01-08 12:00:00'],
@@ -120,8 +120,8 @@ test('monthly business report matches the sample training totals', function () {
     insertTrainingAssignmentFact([
         'campaign_name' => 'Remedial Wave',
         'course_title' => 'Remedial Course',
-        'target_name' => 'High Risk',
-        'target_email' => 'high.risk@componentsurfaces.com',
+        'org_user_name' => 'High Risk',
+        'org_user_email' => 'high.risk@componentsurfaces.com',
         'is_remedial' => true,
     ], [['type' => 'sent', 'at' => '2026-01-09 12:00:00']]);
 
@@ -220,7 +220,7 @@ test('quarterly business report ranks courses by the sample completion rates', f
             'campaign_name' => 'Security Awareness Training',
             'course_title' => 'AI Deception: Recognizing Deepfake Scams',
             'group_name' => $i <= 60 ? 'PB Strat' : 'cellaxys',
-            'target_name' => 'AI '.$i,
+            'org_user_name' => 'AI '.$i,
         ], $passed
             ? [
                 ['type' => 'sent', 'at' => '2026-07-02 12:00:00'],
@@ -233,7 +233,7 @@ test('quarterly business report ranks courses by the sample completion rates', f
         'campaign_name' => 'Security Awareness Training',
         'course_title' => 'Mobile Security: Mobile Wi-Fi Security',
         'group_name' => 'PB Strat',
-        'target_name' => 'Mobile passed',
+        'org_user_name' => 'Mobile passed',
     ], [
         ['type' => 'sent', 'at' => '2026-07-03 12:00:00'],
         ['type' => 'passed', 'at' => '2026-07-21 12:00:00'],
@@ -242,7 +242,7 @@ test('quarterly business report ranks courses by the sample completion rates', f
         'campaign_name' => 'Security Awareness Training',
         'course_title' => 'Mobile Security: Mobile Wi-Fi Security',
         'group_name' => 'primmed',
-        'target_name' => 'Mobile idle',
+        'org_user_name' => 'Mobile idle',
     ], [['type' => 'sent', 'at' => '2026-07-03 12:00:00']]);
 
     for ($i = 1; $i <= 3; $i++) {
@@ -250,7 +250,7 @@ test('quarterly business report ranks courses by the sample completion rates', f
             'campaign_name' => 'Security Awareness Training',
             'course_title' => 'The Dangers of AI-Generated Phishing',
             'group_name' => 'PB Strat',
-            'target_name' => 'Danger passed '.$i,
+            'org_user_name' => 'Danger passed '.$i,
         ], [
             ['type' => 'sent', 'at' => '2026-07-04 12:00:00'],
             ['type' => 'passed', 'at' => '2026-07-22 12:00:00'],
@@ -261,7 +261,7 @@ test('quarterly business report ranks courses by the sample completion rates', f
             'campaign_name' => 'Security Awareness Training',
             'course_title' => 'The Dangers of AI-Generated Phishing',
             'group_name' => 'thesanctuarynv',
-            'target_name' => 'Danger idle '.$i,
+            'org_user_name' => 'Danger idle '.$i,
         ], [['type' => 'sent', 'at' => '2026-07-04 12:00:00']]);
     }
 
@@ -279,24 +279,24 @@ test('quarterly business report ranks courses by the sample completion rates', f
         ->and($report['training']['risk']['truncated'])->toBeFalse()
         ->and($courses[0])->toMatchArray([
             'course' => 'AI Deception: Recognizing Deepfake Scams',
-            'groups_targeted' => 2,
-            'users_targeted' => 123,
+            'groups_assigned' => 2,
+            'users_assigned' => 123,
             'incomplete_or_no_action' => 107,
             'failed' => 0,
             'completion_rate' => 13,
         ])
         ->and($courses[1])->toMatchArray([
             'course' => 'Mobile Security: Mobile Wi-Fi Security',
-            'groups_targeted' => 2,
-            'users_targeted' => 2,
+            'groups_assigned' => 2,
+            'users_assigned' => 2,
             'incomplete_or_no_action' => 1,
             'failed' => 0,
             'completion_rate' => 50,
         ])
         ->and($courses[2])->toMatchArray([
             'course' => 'The Dangers of AI-Generated Phishing',
-            'groups_targeted' => 2,
-            'users_targeted' => 5,
+            'groups_assigned' => 2,
+            'users_assigned' => 5,
             'incomplete_or_no_action' => 2,
             'failed' => 0,
             'completion_rate' => 60,
@@ -325,7 +325,7 @@ test('course risk rollup stops at 150 courses', function () {
         insertTrainingAssignmentFact([
             'campaign_name' => 'Bulk',
             'course_title' => sprintf('Course %03d', $i),
-            'target_name' => 'Learner '.$i,
+            'org_user_name' => 'Learner '.$i,
         ], [['type' => 'sent', 'at' => '2026-07-01 12:00:00']]);
     }
 
@@ -356,7 +356,7 @@ test('launch freezes the group and name from the moment of send', function () {
         'body' => 'Lock the door.',
         'sort_order' => 1,
     ]);
-    $target = Target::query()->create([
+    $orgUser = OrgUser::query()->create([
         'email' => 'mpadilla@componentsurfaces.com',
         'first_name' => 'Marisela',
         'last_name' => 'Padilla',
@@ -366,7 +366,7 @@ test('launch freezes the group and name from the moment of send', function () {
         'name' => 'Component Surfaces',
         'source' => 'manual',
     ]);
-    $group->targets()->sync([$target->id]);
+    $group->orgUsers()->sync([$orgUser->id]);
 
     $campaign = Campaign::query()->create([
         'name' => 'Component Surfaces - January',
@@ -374,11 +374,11 @@ test('launch freezes the group and name from the moment of send', function () {
         'status' => 'draft',
     ]);
     $campaign->courses()->attach($course->id, ['sort_order' => 0]);
-    app(LaunchTrainingCampaign::class)->handle($campaign, [$target->id], [$group->id]);
+    app(LaunchTrainingCampaign::class)->handle($campaign, [$orgUser->id], [$group->id]);
 
     $course->update(['title' => 'Renamed course']);
     $group->update(['name' => 'Renamed group']);
-    $target->delete();
+    $orgUser->delete();
 
     $report = app(BuildBusinessReportMetrics::class)->handle('2026-01', 'UTC');
     $row = $report['training']['details']['rows'][0];
@@ -410,7 +410,7 @@ test('a second campaign for the same course keeps its own outcome', function () 
         'body' => 'Body',
         'sort_order' => 1,
     ]);
-    $target = Target::query()->create([
+    $orgUser = OrgUser::query()->create([
         'email' => 'shared.course@componentsurfaces.com',
         'first_name' => 'Shared',
         'last_name' => 'Learner',
@@ -424,10 +424,10 @@ test('a second campaign for the same course keeps its own outcome', function () 
             'status' => 'draft',
         ]);
         $campaign->courses()->attach($course->id, ['sort_order' => 0]);
-        app(LaunchTrainingCampaign::class)->handle($campaign, [$target->id]);
+        app(LaunchTrainingCampaign::class)->handle($campaign, [$orgUser->id]);
     }
 
-    $enrollment = Enrollment::query()->where('course_id', $course->id)->where('target_id', $target->id)->firstOrFail();
+    $enrollment = Enrollment::query()->where('course_id', $course->id)->where('org_user_id', $orgUser->id)->firstOrFail();
     LessonProgress::query()->create([
         'enrollment_id' => $enrollment->id,
         'lesson_id' => $lesson->id,
@@ -468,7 +468,7 @@ test('a january failure stays failed after a february pass', function () {
         'pass_score' => 70,
         'is_required' => true,
     ]);
-    $target = Target::query()->create([
+    $orgUser = OrgUser::query()->create([
         'email' => 'quiz.learner@componentsurfaces.com',
         'first_name' => 'Quiz',
         'last_name' => 'Learner',
@@ -480,9 +480,9 @@ test('a january failure stays failed after a february pass', function () {
         'status' => 'draft',
     ]);
     $campaign->courses()->attach($course->id, ['sort_order' => 0]);
-    app(LaunchTrainingCampaign::class)->handle($campaign, [$target->id]);
+    app(LaunchTrainingCampaign::class)->handle($campaign, [$orgUser->id]);
 
-    $enrollment = Enrollment::query()->where('target_id', $target->id)->where('course_id', $course->id)->firstOrFail();
+    $enrollment = Enrollment::query()->where('org_user_id', $orgUser->id)->where('course_id', $course->id)->firstOrFail();
     LessonProgress::query()->create([
         'enrollment_id' => $enrollment->id,
         'lesson_id' => $lesson->id,
@@ -494,7 +494,7 @@ test('a january failure stays failed after a february pass', function () {
     Carbon::setTestNow('2026-01-20 12:00:00');
     QuizAttempt::query()->create([
         'quiz_id' => $quiz->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'score' => 10,
         'passed' => false,
         'answers' => [1],
@@ -504,7 +504,7 @@ test('a january failure stays failed after a february pass', function () {
     Carbon::setTestNow('2026-02-10 12:00:00');
     QuizAttempt::query()->create([
         'quiz_id' => $quiz->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'score' => 100,
         'passed' => true,
         'answers' => [0],

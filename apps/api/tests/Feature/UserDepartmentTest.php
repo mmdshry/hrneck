@@ -1,6 +1,7 @@
 <?php
 
-use App\Domains\TargetsGroups\Models\Department;
+use App\Domains\UsersGroups\Models\Department;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Stancl\Tenancy\Facades\Tenancy;
@@ -67,7 +68,8 @@ test('renaming a department syncs denormalized name on users', function () {
         ])
         ->assertCreated();
 
-    $userId = (int) $created->json('data.id');
+    $orgUserId = (int) $created->json('data.id');
+    $loginUserId = (int) $created->json('data.user_id');
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
@@ -76,6 +78,11 @@ test('renaming a department syncs denormalized name on users', function () {
         ])
         ->assertOk();
 
-    $user = User::query()->findOrFail($userId);
-    expect($user->department)->toBe('Operations');
+    Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
+    $orgUser = OrgUser::query()->findOrFail($orgUserId);
+    expect($orgUser->department)->toBe('Operations');
+    Tenancy::end();
+
+    $loginUser = User::query()->findOrFail($loginUserId);
+    expect($loginUser->department)->toBe('Operations');
 });

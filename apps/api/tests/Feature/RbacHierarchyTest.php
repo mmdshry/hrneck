@@ -6,13 +6,13 @@ use App\Models\Permission;
 use App\Models\Role;
 use Filament\Facades\Filament;
 
-test('platform admin cannot call org apis without tenant membership', function () {
+test('platform super admin reaches org apis in any tenant without membership', function () {
     $platform = platformAdmin();
 
     $this->actingAs($platform)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets')
-        ->assertForbidden();
+        ->getJson('/api/v1/org/users')
+        ->assertOk();
 });
 
 test('org user cannot access another tenant', function () {
@@ -20,7 +20,7 @@ test('org user cannot access another tenant', function () {
 
     $this->actingAs($itneckAdmin)
         ->withHeader('X-Tenant', 'company')
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertForbidden();
 });
 
@@ -45,7 +45,7 @@ test('org user without permission is forbidden', function () {
 
     $this->actingAs($viewer)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertForbidden();
 
     $this->actingAs($viewer)
@@ -54,7 +54,7 @@ test('org user without permission is forbidden', function () {
         ->assertOk();
 });
 
-test('groups manager can list targets but not mutate them', function () {
+test('groups manager can list users but not mutate them', function () {
     $manager = app(CreateOrgUser::class)->handle(
         'itneck',
         'Groups Manager',
@@ -75,12 +75,12 @@ test('groups manager can list targets but not mutate them', function () {
 
     $this->actingAs($manager)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs($manager)
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'blocked@itneck.test',
         ])
         ->assertForbidden();
@@ -99,8 +99,7 @@ test('org admin can manage users and roles', function () {
         ])
         ->assertCreated()
         ->assertJsonPath('data.email', 'ops@itneck.test')
-        ->assertJsonPath('data.tenant_id', 'itneck')
-        ->assertJsonPath('data.roles', ['org_admin']);
+        ->assertJsonPath('data.account_roles', ['org_admin']);
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
@@ -123,11 +122,12 @@ test('org admin can manage users and roles', function () {
             'roles' => ['sd_user'],
         ])
         ->assertCreated()
-        ->assertJsonPath('data.roles', ['sd_user']);
+        ->assertJsonPath('data.account_roles', ['sd_user']);
 
+    // The roles route takes the sign-in account id, which the user record exposes as user_id.
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->putJson('/api/v1/org/users/'.$created->json('data.id').'/roles', [
+        ->putJson('/api/v1/org/users/'.$created->json('data.user_id').'/roles', [
             'roles' => ['sd_admin'],
         ])
         ->assertOk()

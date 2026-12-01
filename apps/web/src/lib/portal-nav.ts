@@ -13,9 +13,9 @@ export type PortalNavLabels = {
 const ORG_ACCOUNT_HREF = "/org/settings/mfa";
 
 /**
- * Sidebar menu for /portal: the employee's own pages first, then every organization
+ * Sidebar menu for /portal: the user's own pages first, then every organization
  * console item the user may open. The org Dashboard is only added for org users, since
- * employees without console access would land on an empty page.
+ * users without console access would land on an empty page.
  */
 export function buildPortalNav(
   user: SessionUser | null,

@@ -21,8 +21,7 @@ const subscription: SessionSubscription = {
   ends_at: null,
   over_limit: true,
   usage: {
-    employees: { used: 9, limit: 5, over_limit: true },
-    users: { used: 2, limit: null, over_limit: false },
+    users: { used: 9, limit: 5, over_limit: true },
   },
 };
 
@@ -33,16 +32,52 @@ describe("SubscriptionUsageCard", () => {
     expect(screen.getByText("Growth")).toBeTruthy();
     expect(screen.getByText("statuses.active")).toBeTruthy();
     expect(screen.getByText("usedOfLimit used=9 limit=5")).toBeTruthy();
-    expect(screen.getByText("usedUnlimited used=2")).toBeTruthy();
     expect(screen.getByText("overLimit")).toBeTruthy();
   });
 
-  it("marks the employee bar with its current usage", () => {
+  it("marks the user bar with its current usage", () => {
     render(<SubscriptionUsageCard subscription={subscription} />);
 
-    const bar = screen.getByRole("progressbar", { name: "employees" });
+    const bar = screen.getByRole("progressbar", { name: "users" });
     expect(bar.getAttribute("aria-valuenow")).toBe("9");
     expect(bar.getAttribute("aria-valuemax")).toBe("5");
+  });
+
+  it("shows storage used against its quota in megabytes", () => {
+    render(
+      <SubscriptionUsageCard
+        subscription={{
+          ...subscription,
+          storage: { used_bytes: 1024 * 1024, limit_bytes: 5 * 1024 * 1024, over_limit: false },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("usedOfLimit used=1 MB limit=5 MB")).toBeTruthy();
+    const bar = screen.getByRole("progressbar", { name: "storage" });
+    expect(bar.getAttribute("aria-valuenow")).toBe(String(1024 * 1024));
+    expect(bar.getAttribute("aria-valuemax")).toBe(String(5 * 1024 * 1024));
+  });
+
+  it("shows storage as unlimited when the plan has no storage quota", () => {
+    render(
+      <SubscriptionUsageCard
+        subscription={{
+          ...subscription,
+          storage: { used_bytes: 1024 * 1024, limit_bytes: null, over_limit: false },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("usedUnlimited used=1 MB")).toBeTruthy();
+    expect(screen.queryByRole("progressbar", { name: "storage" })).toBeNull();
+  });
+
+  it("hides the storage row when the session carries no storage usage", () => {
+    render(<SubscriptionUsageCard subscription={subscription} />);
+
+    expect(screen.queryByText("storage")).toBeNull();
+    expect(screen.queryByRole("progressbar", { name: "storage" })).toBeNull();
   });
 
   it("renders nothing without a subscription", () => {

@@ -137,7 +137,7 @@ class SeedRbacCatalog
             return;
         }
 
-        $target = Role::findOrCreate($to, OrgPermissionCatalog::GUARD);
+        $orgUser = Role::findOrCreate($to, OrgPermissionCatalog::GUARD);
 
         foreach ($legacy->users as $user) {
             if (! $user instanceof User) {
@@ -145,7 +145,7 @@ class SeedRbacCatalog
             }
             $teamId = $user->resolvedActiveTenantId() ?? $user->tenant_id;
             setPermissionsTeamId($teamId);
-            $user->assignRole($target);
+            $user->assignRole($orgUser);
             $user->removeRole($legacy);
         }
 

@@ -26,4 +26,4 @@
 
 ### Component Overrides
 
-- Header CTAs use default (min 44px) tap targets, not compact `sm`.
+- Header CTAs use default (min 44px) tap areas, not compact `sm`.

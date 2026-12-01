@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 
-export type AudienceTarget = {
+export type AudienceOrgUser = {
   id: number;
   email: string;
   first_name?: string | null;
@@ -14,15 +14,15 @@ export type AudienceTarget = {
 export type AudienceGroup = {
   id: number;
   name: string;
-  targets_count?: number;
+  org_users_count?: number;
 };
 
 type AudiencePickerProps = {
-  targets: AudienceTarget[];
+  orgUsers: AudienceOrgUser[];
   groups: AudienceGroup[];
-  selectedTargetIds: number[];
+  selectedOrgUserIds: number[];
   selectedGroupIds: number[];
-  onChangeTargets: (ids: number[]) => void;
+  onChangeOrgUsers: (ids: number[]) => void;
   onChangeGroups: (ids: number[]) => void;
 };
 
@@ -39,16 +39,16 @@ function preventFormSubmitOnEnter(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function AudiencePicker({
-  targets,
+  orgUsers,
   groups,
-  selectedTargetIds,
+  selectedOrgUserIds,
   selectedGroupIds,
-  onChangeTargets,
+  onChangeOrgUsers,
   onChangeGroups,
 }: AudiencePickerProps) {
   const t = useTranslations("org.training");
   const tCommon = useTranslations("common");
-  const targetColumns: Array<DataTableColumn<AudienceTarget>> = [
+  const orgUserColumns: Array<DataTableColumn<AudienceOrgUser>> = [
     {
       id: "selected",
       header: tCommon("select"),
@@ -56,12 +56,12 @@ export function AudiencePicker({
       enableSorting: false,
       enableGlobalFilter: false,
       className: "w-12",
-      cell: (target) => (
+      cell: (orgUser) => (
         <input
           type="checkbox"
-          aria-label={t("pickerSelectItem", { name: target.email })}
-          checked={selectedTargetIds.includes(target.id)}
-          onChange={() => onChangeTargets(toggleId(selectedTargetIds, target.id))}
+          aria-label={t("pickerSelectItem", { name: orgUser.email })}
+          checked={selectedOrgUserIds.includes(orgUser.id)}
+          onChange={() => onChangeOrgUsers(toggleId(selectedOrgUserIds, orgUser.id))}
         />
       ),
     },
@@ -70,13 +70,13 @@ export function AudiencePicker({
       header: tCommon("email"),
       accessorKey: "email",
       sticky: true,
-      cell: (target) => target.email,
+      cell: (orgUser) => orgUser.email,
     },
     {
       id: "first_name",
       header: tCommon("firstName"),
       accessorKey: "first_name",
-      cell: (target) => target.first_name || "—",
+      cell: (orgUser) => orgUser.first_name || "—",
     },
   ];
 
@@ -105,36 +105,36 @@ export function AudiencePicker({
       cell: (group) => group.name,
     },
     {
-      id: "targets_count",
-      header: t("pickerTargets"),
-      accessorKey: "targets_count",
+      id: "org_users_count",
+      header: t("pickerOrgUsers"),
+      accessorKey: "org_users_count",
       cell: (group) =>
-        typeof group.targets_count === "number" ? group.targets_count : "—",
+        typeof group.org_users_count === "number" ? group.org_users_count : "—",
     },
   ];
 
   return (
     <div className="grid gap-4 sm:grid-cols-2" onKeyDown={preventFormSubmitOnEnter}>
       <div className="space-y-2">
-        <Label className="text-[var(--muted-foreground)]">{t("pickerTargets")}</Label>
+        <Label className="text-[var(--muted-foreground)]">{t("pickerOrgUsers")}</Label>
         <DataTable
           mode="client"
-          caption={t("pickerTargets")}
-          columns={targetColumns}
-          rows={targets}
+          caption={t("pickerOrgUsers")}
+          columns={orgUserColumns}
+          rows={orgUsers}
           getRowId={(row) => row.id}
-          emptyTitle={t("pickerNoTargets")}
+          emptyTitle={t("pickerNoOrgUsers")}
           toolbarExtra={
             <button
               type="button"
               className="text-xs text-[var(--muted-foreground)] underline-offset-2 hover:underline"
               onClick={() =>
-                onChangeTargets(
-                  selectedTargetIds.length === targets.length ? [] : targets.map((row) => row.id),
+                onChangeOrgUsers(
+                  selectedOrgUserIds.length === orgUsers.length ? [] : orgUsers.map((row) => row.id),
                 )
               }
             >
-              {selectedTargetIds.length === targets.length ? tCommon("clear") : tCommon("selectAll")}
+              {selectedOrgUserIds.length === orgUsers.length ? tCommon("clear") : tCommon("selectAll")}
             </button>
           }
         />

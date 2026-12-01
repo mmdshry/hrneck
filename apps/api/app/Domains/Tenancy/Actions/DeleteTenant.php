@@ -2,7 +2,7 @@
 
 namespace App\Domains\Tenancy\Actions;
 
-use App\Domains\IdentityAccess\Actions\ProvisionEmployeePair;
+use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -51,7 +51,7 @@ class DeleteTenant
 
         $this->writeAudit($tenant, $exclusive->count(), $shared->count());
 
-        $memberships = app(ProvisionEmployeePair::class);
+        $memberships = app(ProvisionOrgUserPair::class);
         foreach ($shared as $user) {
             $memberships->removeMembershipKeepingOthers($user, $tenantId);
         }
@@ -178,7 +178,7 @@ class DeleteTenant
         $emails = $users->map(fn (User $user): string => $user->getEmailForPasswordReset())->all();
 
         $central->table('password_reset_tokens')->whereIn('email', $emails)->delete();
-        $central->table('employee_invite_tokens')->whereIn('email', $emails)->delete();
+        $central->table('user_invite_tokens')->whereIn('email', $emails)->delete();
 
         User::query()->whereIn('id', $ids)->delete();
     }
@@ -211,7 +211,7 @@ class DeleteTenant
         $central = DB::connection($this->centralConnection());
 
         $central->table('password_reset_tokens')->where('email', 'like', $like)->delete();
-        $central->table('employee_invite_tokens')->where('email', 'like', $like)->delete();
+        $central->table('user_invite_tokens')->where('email', 'like', $like)->delete();
     }
 
     private function deleteFiles(string $tenantId): void

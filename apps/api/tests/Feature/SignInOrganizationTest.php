@@ -88,6 +88,14 @@ test('a membership in another organization is entered without another password',
         ->postJson('/api/v1/auth/orgs/company/enter')
         ->assertOk()
         ->assertJsonPath('data.active_tenant_id', 'company');
+
+    // Entering a membership must not move the login to that organization: its own address still signs it in.
+    expect($user->fresh()->tenant_id)->toBe('itneck');
+
+    $this->withHeaders($origin)
+        ->postJson('/api/v1/auth/login', tenantLoginBody('itneck', $email, 'DemoPass!234'))
+        ->assertOk()
+        ->assertJsonPath('data.active_tenant_id', 'itneck');
 });
 
 test('an organization login whose membership is disabled cannot be switched to', function () {

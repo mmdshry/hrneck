@@ -27,12 +27,12 @@ final class LoadTestMarkers
         return config('tenancy.database.prefix').$tenantId;
     }
 
-    public static function targetExternalId(string $tenantKey, int $n): string
+    public static function orgUserExternalId(string $tenantKey, int $n): string
     {
         return self::EXTERNAL_ID_PREFIX.$tenantKey.':'.$n;
     }
 
-    public static function targetEmail(string $localPart): string
+    public static function orgUserEmail(string $localPart): string
     {
         return $localPart.'@'.self::EMAIL_DOMAIN;
     }

@@ -53,7 +53,7 @@ describe("ResetPasswordPage", () => {
     vi.clearAllMocks();
   });
 
-  it("uses set-password copy for employee invite links", async () => {
+  it("uses set-password copy for user invite links", async () => {
     search = "token=abc&email=ana%40itneck.test&invite=1";
     render(<ResetPasswordPage />);
 

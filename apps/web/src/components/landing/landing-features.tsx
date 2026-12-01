@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Building2,
+  ContactRound,
   ClipboardList,
   Download,
   GraduationCap,
@@ -10,7 +11,6 @@ import {
   Presentation,
   Settings2,
   ShieldAlert,
-  Target,
   Ticket,
   Users,
   type LucideIcon,
@@ -37,9 +37,9 @@ const FEATURE_KEYS = [
     bodyKey: "featurePortalBody",
   },
   {
-    icon: Target,
-    titleKey: "featureEmployeesTitle",
-    bodyKey: "featureEmployeesBody",
+    icon: ContactRound,
+    titleKey: "featureOrgUsersTitle",
+    bodyKey: "featureOrgUsersBody",
   },
   {
     icon: Users,

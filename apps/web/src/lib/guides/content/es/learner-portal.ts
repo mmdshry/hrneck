@@ -4,7 +4,7 @@ export const learnerPortalGuide: GuideModule = {
   slug: "learner-portal",
   title: "Portal del alumno",
   summary:
-    "Completa los cursos asignados, mira lecciones con tiempo de reproducción registrado, realiza cuestionarios y sigue las notificaciones de formación desde tu panel de empleado en /portal.",
+    "Completa los cursos asignados, mira lecciones con tiempo de reproducción registrado, realiza cuestionarios y sigue las notificaciones de formación desde tu panel de usuario en /portal.",
   keywords: [
     "alumno",
     "learn",
@@ -18,7 +18,7 @@ export const learnerPortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal",
   overview:
-    "Los empleados llegan a su panel en /portal tras iniciar sesión. Mis cursos enumera la formación de concienciación en seguridad asignada: los operadores asignan cursos desde /org/training y los alumnos abren cada curso para ver lecciones, leer artículos, ver vídeo subido o incrustado (el tiempo de visualización se reporta), abrir PDF, marcar lecciones como completadas y hacer cuestionarios con puntuaciones de aprobado, indicadores opcionales, cuentas atrás y respuestas de ensayo. El mismo panel enlaza con Mis tickets y la Base de conocimiento. Las listas de RR. HH. nunca aparecen aquí. La campana de notificaciones muestra eventos training_assigned con enlaces directos de vuelta a /portal. El plan puede desactivar Mis cursos; el resto del panel sigue funcionando.",
+    "Los usuarios llegan a su panel en /portal tras iniciar sesión. Mis cursos enumera la formación de concienciación en seguridad asignada: los operadores asignan cursos desde /org/training y los alumnos abren cada curso para ver lecciones, leer artículos, ver vídeo subido o incrustado (el tiempo de visualización se reporta), abrir PDF, marcar lecciones como completadas y hacer cuestionarios con puntuaciones de aprobado, indicadores opcionales, cuentas atrás y respuestas de ensayo. El mismo panel enlaza con Mis tickets y la Base de conocimiento. Las listas de RR. HH. nunca aparecen aquí. La campana de notificaciones muestra eventos training_assigned con enlaces directos de vuelta a /portal. El plan puede desactivar Mis cursos; el resto del panel sigue funcionando.",
   example: {
     title: "Analista de finanzas completa Phishing Essentials",
     narrative:
@@ -54,7 +54,7 @@ export const learnerPortalGuide: GuideModule = {
       steps: [
         {
           title: "Sin listas de RR. HH.",
-          body: "Los formularios de incorporación/baja son solo para administradores en /org/checklists. Los empleados son registros de audiencia; las instancias de checklist las rellenan los operadores de RR. HH.",
+          body: "Los formularios de incorporación/baja son solo para administradores en /org/checklists. Los usuarios son registros de audiencia; las instancias de checklist las rellenan los operadores de RR. HH.",
         },
         {
           title: "Sin barra lateral de administración de la org",

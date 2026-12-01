@@ -109,7 +109,7 @@ test('campaign report to an organization member carries the sign-in footer', fun
     $loginUrl = app(TenantAddress::class)->loginUrl('itneck');
 
     Mail::mailer('array')->to('reports@example.test')->send(
-        new CampaignReportMail("metric,value\nemployees,42", loginUrl: $loginUrl),
+        new CampaignReportMail("metric,value\norg_users,42", loginUrl: $loginUrl),
     );
 
     /** @var ArrayTransport $transport */
@@ -120,8 +120,8 @@ test('campaign report to an organization member carries the sign-in footer', fun
         ->and($sent->getTextBody())->toContain('Sign in to your organization: '.$loginUrl);
 });
 
-test('employee invite mail asks for a password and states the seven day expiry', function () {
-    $mail = BrandedNotificationMail::employeeInvite('https://app.hrneck.test/login/reset?token=abc', 7);
+test('user invite mail asks for a password and states the seven day expiry', function () {
+    $mail = BrandedNotificationMail::userInvite('https://app.hrneck.test/login/reset?token=abc', 7);
 
     expect($mail->subjectLine)->toBe("You're invited to ".config('brand.short'))
         ->and($mail->render())
@@ -155,7 +155,7 @@ test('branded mail is sent with an html body, a plain text alternative and an in
 
 test('campaign report sends the csv in the html and text parts', function () {
     Mail::mailer('array')->to('reports@example.test')->send(
-        new CampaignReportMail("metric,value\nemployees,42"),
+        new CampaignReportMail("metric,value\norg_users,42"),
     );
 
     /** @var ArrayTransport $transport */
@@ -163,7 +163,7 @@ test('campaign report sends the csv in the html and text parts', function () {
     $sent = $transport->messages()->last()->getOriginalMessage();
 
     expect($sent->getHtmlBody())->toContain('<pre')
-        ->and($sent->getHtmlBody())->toContain('employees,42')
+        ->and($sent->getHtmlBody())->toContain('org_users,42')
         ->and($sent->getTextBody())->toContain('metric,value')
         ->and(collect($sent->getAttachments())->every(
             fn (DataPart $part): bool => $part->getDisposition() === 'inline',

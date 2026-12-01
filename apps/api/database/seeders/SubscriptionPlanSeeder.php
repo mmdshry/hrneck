@@ -15,7 +15,6 @@ class SubscriptionPlanSeeder extends Seeder
             [
                 'name' => 'Standard',
                 'sort_order' => 10,
-                'max_employees' => null,
                 'max_users' => null,
                 'features' => PlanFeature::map(true),
                 'currency' => 'USD',
@@ -29,8 +28,7 @@ class SubscriptionPlanSeeder extends Seeder
             [
                 'name' => 'Starter',
                 'sort_order' => 20,
-                'max_employees' => 25,
-                'max_users' => 3,
+                'max_users' => 28,
                 'features' => array_merge(PlanFeature::map(false), [
                     PlanFeature::Training->value => true,
                     PlanFeature::LearnerPortal->value => true,

@@ -88,7 +88,7 @@
 - Layout-shifting hovers
 - Low contrast text
 - Invisible focus states
-- Tap targets under 44px for primary controls
+- Tap areas under 44px for primary controls
 
 ---
 

@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { Panel } from "@/components/ui/panel";
+import { formatUploadSize } from "@/lib/uploads";
 import type {
   SessionSubscription,
   SubscriptionStatus,
@@ -59,14 +60,32 @@ export function SubscriptionUsageCard({ subscription }: SubscriptionUsageCardPro
         </div>
       </dl>
       <ul className="mt-6 space-y-4">
-        <UsageRow label={t("employees")} item={subscription.usage.employees} />
         <UsageRow label={t("users")} item={subscription.usage.users} />
+        {subscription.storage ? (
+          <UsageRow
+            label={t("storage")}
+            item={{
+              used: subscription.storage.used_bytes,
+              limit: subscription.storage.limit_bytes,
+              over_limit: subscription.storage.over_limit,
+            }}
+            format={formatUploadSize}
+          />
+        ) : null}
       </ul>
     </Panel>
   );
 }
 
-function UsageRow({ label, item }: { label: string; item: SubscriptionUsageItem }) {
+function UsageRow({
+  label,
+  item,
+  format = String,
+}: {
+  label: string;
+  item: SubscriptionUsageItem;
+  format?: (value: number) => string;
+}) {
   const t = useTranslations("org.subscription");
   const limit = item.limit;
   const hasBar = limit !== null && limit > 0;
@@ -78,8 +97,8 @@ function UsageRow({ label, item }: { label: string; item: SubscriptionUsageItem 
         <span className="font-medium">{label}</span>
         <span className="text-[var(--muted-foreground)]">
           {item.limit === null
-            ? t("usedUnlimited", { used: item.used })
-            : t("usedOfLimit", { used: item.used, limit: item.limit })}
+            ? t("usedUnlimited", { used: format(item.used) })
+            : t("usedOfLimit", { used: format(item.used), limit: format(item.limit) })}
         </span>
       </div>
       {hasBar ? (

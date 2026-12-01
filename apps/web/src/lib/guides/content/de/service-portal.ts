@@ -16,9 +16,9 @@ export const servicePortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal/tickets",
   overview:
-    "Das Serviceportal ist die mitarbeiterseitige Seite des Ticketings. Tenant-Zugang nutzt org.ticketing.portal—die Seed-Rolle learner enthält nur diese Berechtigung—, sodass gepaarte Mitarbeiter-Benutzer /portal öffnen können, um Tickets zu listen und einzureichen, Notizen zu eigenen Anfragen hinzuzufügen und veröffentlichte KB-Artikel zu durchsuchen. Techniker arbeiten weiterhin die Warteschlange unter /org/ticketing. Der Portal-Header verlinkt immer Meine Tickets, Knowledge Base und Learn; Techniker erscheint nur, wenn der angemeldete Benutzer auch org.ticketing.tickets oder org.ticketing.admin hat (nicht für reine Learner-Konten).",
+    "Das Serviceportal ist die benutzerseitige Seite des Ticketings. Tenant-Zugang nutzt org.ticketing.portal—die Seed-Rolle learner enthält nur diese Berechtigung—, sodass gepaarte Benutzer-Benutzer /portal öffnen können, um Tickets zu listen und einzureichen, Notizen zu eigenen Anfragen hinzuzufügen und veröffentlichte KB-Artikel zu durchsuchen. Techniker arbeiten weiterhin die Warteschlange unter /org/ticketing. Der Portal-Header verlinkt immer Meine Tickets, Knowledge Base und Learn; Techniker erscheint nur, wenn der angemeldete Benutzer auch org.ticketing.tickets oder org.ticketing.admin hat (nicht für reine Learner-Konten).",
   example: {
-    title: "Mitarbeitender meldet eine verdächtige Rechnung",
+    title: "Benutzender meldet eine verdächtige Rechnung",
     narrative:
       "Alex meldet sich mit einem Learner-Konto an, öffnet /portal/tickets, reicht „Verdächtiges Rechnungs-PDF“ mit kurzer Beschreibung ein, fügt später eine Notiz mit Screenshot hinzu und findet danach den veröffentlichten KB-Artikel „So melden Sie Phishing“ unter /portal/kb, nachdem der Service Desk INC-1842 konvertiert hat.",
   },
@@ -52,7 +52,7 @@ export const servicePortalGuide: GuideModule = {
       title: "Portal vs. Org-Warteschlange",
       steps: [
         {
-          title: "Mitarbeitende bleiben in /portal",
+          title: "Benutzende bleiben in /portal",
           body: "Erwarten Sie keine Desk-Admin-, Bulk-Merge-, SLA-Editoren oder E-Mail-Reader im Portal—das sind Operator-Werkzeuge.",
         },
         {

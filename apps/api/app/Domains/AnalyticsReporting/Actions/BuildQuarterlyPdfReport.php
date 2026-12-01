@@ -10,7 +10,7 @@ class BuildQuarterlyPdfReport
 {
     public function __construct(
         private readonly BuildBusinessReportMetrics $businessMetrics,
-        private readonly BuildTargetReportMetrics $targetMetrics,
+        private readonly BuildOrgUserReportMetrics $orgUserMetrics,
     ) {}
 
     /**
@@ -19,9 +19,9 @@ class BuildQuarterlyPdfReport
      *   timezone?: string,
      *   period_type?: string,
      *   mode?: string,
-     *   target_id?: int|null,
+     *   org_user_id?: int|null,
      *   group_id?: int|null,
-     *   target_ids?: list<int>
+     *   org_user_ids?: list<int>
      * }  $options
      * @return array{path: string, absolute: string, metrics: array<string, mixed>}
      */
@@ -39,18 +39,18 @@ class BuildQuarterlyPdfReport
         }
 
         if ($scope === 'user') {
-            $report = $this->targetMetrics->handle($safePeriodKey, $timezone, [
+            $report = $this->orgUserMetrics->handle($safePeriodKey, $timezone, [
                 'mode' => $options['mode'] ?? 'single',
-                'target_id' => $options['target_id'] ?? null,
+                'org_user_id' => $options['org_user_id'] ?? null,
                 'group_id' => $options['group_id'] ?? null,
-                'target_ids' => $options['target_ids'] ?? [],
+                'org_user_ids' => $options['org_user_ids'] ?? [],
                 'include_training' => (bool) $includeTraining,
             ]);
-            $html = view('reports.target', ['report' => $report])->render();
+            $html = view('reports.user', ['report' => $report])->render();
             $suffix = ($options['mode'] ?? 'single') === 'list'
                 ? 'list'
-                : (string) ($options['target_id'] ?? 'employee');
-            $suffix = preg_replace('/[^0-9A-Za-z\-]/', '', $suffix) ?: 'employee';
+                : (string) ($options['org_user_id'] ?? 'org_user');
+            $suffix = preg_replace('/[^0-9A-Za-z\-]/', '', $suffix) ?: 'org_user';
             $relative = 'reports/'.(tenant('id') ?: 'central').'/'.$safePeriodKey.'-user-'.$suffix.'.pdf';
         } else {
             $report = $this->businessMetrics->handle($safePeriodKey, $timezone, (bool) $includeTraining);

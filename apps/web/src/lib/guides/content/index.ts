@@ -8,7 +8,7 @@ import { mspGuide as enMsp } from "@/lib/guides/content/en/msp";
 import { reportingGuide as enReporting } from "@/lib/guides/content/en/reporting";
 import { servicePortalGuide as enServicePortal } from "@/lib/guides/content/en/service-portal";
 import { settingsGuide as enSettings } from "@/lib/guides/content/en/settings";
-import { targetsGroupsGuide as enTargetsGroups } from "@/lib/guides/content/en/targets-groups";
+import { usersGroupsGuide as enUsersGroups } from "@/lib/guides/content/en/users-groups";
 import { ticketingGuide as enTicketing } from "@/lib/guides/content/en/ticketing";
 import { trainingGuide as enTraining } from "@/lib/guides/content/en/training";
 import { usersRolesGuide as enUsersRoles } from "@/lib/guides/content/en/users-roles";
@@ -22,7 +22,7 @@ import { mspGuide as esMsp } from "@/lib/guides/content/es/msp";
 import { reportingGuide as esReporting } from "@/lib/guides/content/es/reporting";
 import { servicePortalGuide as esServicePortal } from "@/lib/guides/content/es/service-portal";
 import { settingsGuide as esSettings } from "@/lib/guides/content/es/settings";
-import { targetsGroupsGuide as esTargetsGroups } from "@/lib/guides/content/es/targets-groups";
+import { usersGroupsGuide as esUsersGroups } from "@/lib/guides/content/es/users-groups";
 import { ticketingGuide as esTicketing } from "@/lib/guides/content/es/ticketing";
 import { trainingGuide as esTraining } from "@/lib/guides/content/es/training";
 import { usersRolesGuide as esUsersRoles } from "@/lib/guides/content/es/users-roles";
@@ -36,7 +36,7 @@ import { mspGuide as frMsp } from "@/lib/guides/content/fr/msp";
 import { reportingGuide as frReporting } from "@/lib/guides/content/fr/reporting";
 import { servicePortalGuide as frServicePortal } from "@/lib/guides/content/fr/service-portal";
 import { settingsGuide as frSettings } from "@/lib/guides/content/fr/settings";
-import { targetsGroupsGuide as frTargetsGroups } from "@/lib/guides/content/fr/targets-groups";
+import { usersGroupsGuide as frUsersGroups } from "@/lib/guides/content/fr/users-groups";
 import { ticketingGuide as frTicketing } from "@/lib/guides/content/fr/ticketing";
 import { trainingGuide as frTraining } from "@/lib/guides/content/fr/training";
 import { usersRolesGuide as frUsersRoles } from "@/lib/guides/content/fr/users-roles";
@@ -50,7 +50,7 @@ import { mspGuide as deMsp } from "@/lib/guides/content/de/msp";
 import { reportingGuide as deReporting } from "@/lib/guides/content/de/reporting";
 import { servicePortalGuide as deServicePortal } from "@/lib/guides/content/de/service-portal";
 import { settingsGuide as deSettings } from "@/lib/guides/content/de/settings";
-import { targetsGroupsGuide as deTargetsGroups } from "@/lib/guides/content/de/targets-groups";
+import { usersGroupsGuide as deUsersGroups } from "@/lib/guides/content/de/users-groups";
 import { ticketingGuide as deTicketing } from "@/lib/guides/content/de/ticketing";
 import { trainingGuide as deTraining } from "@/lib/guides/content/de/training";
 import { usersRolesGuide as deUsersRoles } from "@/lib/guides/content/de/users-roles";
@@ -64,7 +64,7 @@ import { mspGuide as ptMsp } from "@/lib/guides/content/pt/msp";
 import { reportingGuide as ptReporting } from "@/lib/guides/content/pt/reporting";
 import { servicePortalGuide as ptServicePortal } from "@/lib/guides/content/pt/service-portal";
 import { settingsGuide as ptSettings } from "@/lib/guides/content/pt/settings";
-import { targetsGroupsGuide as ptTargetsGroups } from "@/lib/guides/content/pt/targets-groups";
+import { usersGroupsGuide as ptUsersGroups } from "@/lib/guides/content/pt/users-groups";
 import { ticketingGuide as ptTicketing } from "@/lib/guides/content/pt/ticketing";
 import { trainingGuide as ptTraining } from "@/lib/guides/content/pt/training";
 import { usersRolesGuide as ptUsersRoles } from "@/lib/guides/content/pt/users-roles";
@@ -78,7 +78,7 @@ import { mspGuide as ruMsp } from "@/lib/guides/content/ru/msp";
 import { reportingGuide as ruReporting } from "@/lib/guides/content/ru/reporting";
 import { servicePortalGuide as ruServicePortal } from "@/lib/guides/content/ru/service-portal";
 import { settingsGuide as ruSettings } from "@/lib/guides/content/ru/settings";
-import { targetsGroupsGuide as ruTargetsGroups } from "@/lib/guides/content/ru/targets-groups";
+import { usersGroupsGuide as ruUsersGroups } from "@/lib/guides/content/ru/users-groups";
 import { ticketingGuide as ruTicketing } from "@/lib/guides/content/ru/ticketing";
 import { trainingGuide as ruTraining } from "@/lib/guides/content/ru/training";
 import { usersRolesGuide as ruUsersRoles } from "@/lib/guides/content/ru/users-roles";
@@ -91,7 +91,7 @@ import {
 const EN_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": enGettingStarted,
   dashboard: enDashboard,
-  "targets-groups": enTargetsGroups,
+  "users-groups": enUsersGroups,
   training: enTraining,
   checklists: enChecklists,
   ticketing: enTicketing,
@@ -108,7 +108,7 @@ const EN_BY_SLUG: Record<GuideSlug, GuideModule> = {
 const ES_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": esGettingStarted,
   dashboard: esDashboard,
-  "targets-groups": esTargetsGroups,
+  "users-groups": esUsersGroups,
   training: esTraining,
   checklists: esChecklists,
   ticketing: esTicketing,
@@ -125,7 +125,7 @@ const ES_BY_SLUG: Record<GuideSlug, GuideModule> = {
 const FR_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": frGettingStarted,
   dashboard: frDashboard,
-  "targets-groups": frTargetsGroups,
+  "users-groups": frUsersGroups,
   training: frTraining,
   checklists: frChecklists,
   ticketing: frTicketing,
@@ -142,7 +142,7 @@ const FR_BY_SLUG: Record<GuideSlug, GuideModule> = {
 const PT_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": ptGettingStarted,
   dashboard: ptDashboard,
-  "targets-groups": ptTargetsGroups,
+  "users-groups": ptUsersGroups,
   training: ptTraining,
   checklists: ptChecklists,
   ticketing: ptTicketing,
@@ -159,7 +159,7 @@ const PT_BY_SLUG: Record<GuideSlug, GuideModule> = {
 const DE_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": deGettingStarted,
   dashboard: deDashboard,
-  "targets-groups": deTargetsGroups,
+  "users-groups": deUsersGroups,
   training: deTraining,
   checklists: deChecklists,
   ticketing: deTicketing,
@@ -176,7 +176,7 @@ const DE_BY_SLUG: Record<GuideSlug, GuideModule> = {
 const RU_BY_SLUG: Record<GuideSlug, GuideModule> = {
   "getting-started": ruGettingStarted,
   dashboard: ruDashboard,
-  "targets-groups": ruTargetsGroups,
+  "users-groups": ruUsersGroups,
   training: ruTraining,
   checklists: ruChecklists,
   ticketing: ruTicketing,

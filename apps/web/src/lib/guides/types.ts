@@ -1,7 +1,7 @@
 export const GUIDE_SLUGS = [
   "getting-started",
   "dashboard",
-  "targets-groups",
+  "users-groups",
   "training",
   "checklists",
   "ticketing",

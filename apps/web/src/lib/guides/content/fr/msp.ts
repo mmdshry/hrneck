@@ -22,7 +22,7 @@ export const mspGuide: GuideModule = {
   example: {
     title: "Le personnel aide Acme avant le lancement Q4",
     narrative:
-      "L'agent plateforme Jordan ouvre /msp, trouve Acme (actif, 100–249 employés, formation activée), clique sur Ouvrir l'administration du tenant, arrive sur /org avec toutes les permissions, vérifie SMTP sous Paramètres, puis choisit Quitter le tenant et revient au répertoire MSP.",
+      "L'agent plateforme Jordan ouvre /msp, trouve Acme (actif, 100–249 utilisateurs, formation activée), clique sur Ouvrir l'administration du tenant, arrive sur /org avec toutes les permissions, vérifie SMTP sous Paramètres, puis choisit Quitter le tenant et revient au répertoire MSP.",
   },
   steps: [
     {
@@ -41,7 +41,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "Travaillez dans /org",
-      body: "Utilisez la barre latérale org normale (formation, employés, ticketing, paramètres, etc.). Les métriques en direct et les Guides se comportent comme une session org_admin.",
+      body: "Utilisez la barre latérale org normale (formation, utilisateurs, ticketing, paramètres, etc.). Les métriques en direct et les Guides se comportent comme une session org_admin.",
       href: "/org",
     },
     {

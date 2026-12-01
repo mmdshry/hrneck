@@ -22,7 +22,7 @@ export const authGuide: GuideModule = {
   ],
   openInAppHref: "/login",
   overview:
-    "HRneck nutzt Cookie-Sitzungen auf Tenant-Hosts ({slug}.hrneck.test) und dem App-Alias. Die Anmeldung unterstützt Angemeldet bleiben, eine E-Mail-Verifizierungsschranke (von Admins erstellte Benutzer sind typischerweise bereits verifiziert), Mit Google oder Microsoft fortfahren für Konten, die ein Administrator bereits angelegt hat, TOTP-MFA oder Passkeys als zweiten Faktor mit einmaligen Wiederherstellungscodes sowie Vergessen-/Zurücksetzen-/Ändern-Flows für Passwörter. Einrichtung, Passkeys und Deaktivierung von MFA liegen unter Einstellungen → MFA für angemeldete Operatoren. Plattform-Mitarbeiter und Org-Benutzer teilen dieselben Login-Seiten, landen aber je nach Rolle auf /msp oder /org. Eine Passwortänderung löscht jeden Staff-Tenant-Kontext.",
+    "HRneck nutzt Cookie-Sitzungen auf Tenant-Hosts ({slug}.hrneck.test) und dem App-Alias. Die Anmeldung unterstützt Angemeldet bleiben, eine E-Mail-Verifizierungsschranke (von Admins erstellte Benutzer sind typischerweise bereits verifiziert), Mit Google oder Microsoft fortfahren für Konten, die ein Administrator bereits angelegt hat, TOTP-MFA oder Passkeys als zweiten Faktor mit einmaligen Wiederherstellungscodes sowie Vergessen-/Zurücksetzen-/Ändern-Flows für Passwörter. Einrichtung, Passkeys und Deaktivierung von MFA liegen unter Einstellungen → MFA für angemeldete Operatoren. Plattform-Benutzer und Org-Benutzer teilen dieselben Login-Seiten, landen aber je nach Rolle auf /msp oder /org. Eine Passwortänderung löscht jeden Staff-Tenant-Kontext.",
   example: {
     title: "Org-Admin stellt Zugang vor dem Launch wieder her",
     narrative:
@@ -31,7 +31,7 @@ export const authGuide: GuideModule = {
   steps: [
     {
       title: "Den richtigen Host öffnen",
-      body: "Org-Benutzer nutzen {slug}.hrneck.test. Lokale Demo-Tenants umfassen itneck, test und company. Plattform-Mitarbeiter können den zentralen Host und danach MSP nutzen.",
+      body: "Org-Benutzer nutzen {slug}.hrneck.test. Lokale Demo-Tenants umfassen itneck, test und company. Plattform-Benutzer können den zentralen Host und danach MSP nutzen.",
       href: "/login",
     },
     {
@@ -63,12 +63,12 @@ export const authGuide: GuideModule = {
           body: "org_admin und benutzerdefinierte Rollen landen nach MFA auf /org auf ihrem Tenant-Host.",
         },
         {
-          title: "Plattform-Mitarbeiter",
+          title: "Plattform-Benutzer",
           body: "platform_super_admin / platform_agent nutzen /msp und betreten optional einen Tenant.",
         },
         {
           title: "Lernende und Portalnutzer",
-          body: "Dieselben Login-Seiten; nach der Sitzungserstellung öffnen sie /org (Org-Admins) oder /portal (Mitarbeiter-Dashboard) je nach Berechtigungen.",
+          body: "Dieselben Login-Seiten; nach der Sitzungserstellung öffnen sie /org (Org-Admins) oder /portal (Benutzer-Dashboard) je nach Berechtigungen.",
         },
       ],
     },

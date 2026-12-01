@@ -7,6 +7,7 @@ import { OrgShell } from "./org-shell";
 const state = vi.hoisted(() => ({
   pathname: "/org",
   user: null as SessionUser | null,
+  brandLogoUrl: null as string | null,
   uploaderProps: [] as Array<{
     name?: string | null;
     email?: string | null;
@@ -67,6 +68,16 @@ vi.mock("@/components/subscription-notice", () => ({
 
 vi.mock("@/components/theme-toggle", () => ({
   ThemeToggle: () => null,
+}));
+
+vi.mock("@/components/branding-provider", () => ({
+  useBranding: () => ({
+    branding: null,
+    displayName: "HRneck",
+    logoUrl: state.brandLogoUrl,
+    loading: false,
+    refresh: async () => undefined,
+  }),
 }));
 
 vi.mock("@/components/ui/avatar-uploader", () => ({
@@ -150,11 +161,11 @@ describe("OrgShell profile block", () => {
     expect(within(sidebar).getAllByText("ada@itneck.test")).toHaveLength(1);
   });
 
-  it("falls back to job title and target department when the user has no operator role", async () => {
+  it("falls back to job title and user department when the user has no operator role", async () => {
     state.user = sessionUser({
       roles: ["learner"],
       job_title: "Analyst",
-      target_department: "Sales",
+      org_user_department: "Sales",
     });
     renderShell();
 
@@ -264,5 +275,35 @@ describe("OrgShell navigation", () => {
     const drawer = document.getElementById("org-mobile-nav");
     expect(drawer).not.toBeNull();
     expectFooterExtraBelowTheme(drawer!);
+  });
+});
+
+describe("OrgShell footer HRneck logo", () => {
+  beforeEach(() => {
+    state.pathname = "/org";
+    state.user = sessionUser();
+    state.brandLogoUrl = null;
+    state.uploaderProps.length = 0;
+  });
+
+  it("hides the HRneck footer logo when the tenant has no custom logo", async () => {
+    renderShell();
+
+    const sidebar = await findSidebar();
+    await within(sidebar).findByText("Ada Lovelace");
+    expect(within(sidebar).queryByRole("img", { name: "HRneck" })).toBeNull();
+  });
+
+  it("shows the HRneck footer logo above the theme row when the tenant has a custom logo", async () => {
+    state.brandLogoUrl = "/api/v1/org/branding/logo";
+    renderShell();
+
+    const sidebar = await findSidebar();
+    await within(sidebar).findByText("Ada Lovelace");
+    const logo = within(sidebar).getByRole("img", { name: "HRneck" });
+    const theme = within(sidebar).getByText("Theme");
+    expect(logo.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });

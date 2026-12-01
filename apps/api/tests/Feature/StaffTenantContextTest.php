@@ -21,7 +21,7 @@ test('platform staff can enter tenant context and call org apis', function () {
 
     $this->actingAs($staff)
         ->withHeaders($origin + ['X-Tenant' => 'itneck'])
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs($staff)
@@ -32,9 +32,40 @@ test('platform staff can enter tenant context and call org apis', function () {
 
     expect(StaffTenant::id())->toBeNull();
 
+    // A platform super admin email keeps the organization catalog in every tenant, so leaving the context does not revoke it.
     $this->actingAs($staff)
         ->withHeaders($origin + ['X-Tenant' => 'itneck'])
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
+        ->assertOk();
+});
+
+test('platform agent loses org access once it leaves the entered tenant', function () {
+    $agent = User::query()->create([
+        'name' => 'Leaving Platform Agent',
+        'email' => 'leaving-agent-'.uniqid('', true).'@hrneck.test',
+        'password' => Hash::make('DemoPass!234'),
+        'tenant_id' => null,
+    ]);
+    $agent->forceFill(['email_verified_at' => now()])->save();
+    setPermissionsTeamId(null);
+    $agent->syncRoles([OrgPermissionCatalog::PLATFORM_AGENT]);
+    setPermissionsTeamId(null);
+
+    $origin = ['Origin' => 'http://hrneck.test'];
+
+    $this->actingAs($agent)
+        ->withHeaders($origin)
+        ->postJson('/api/v1/msp/tenants/itneck/enter')
+        ->assertOk();
+
+    $this->actingAs($agent)
+        ->withHeaders($origin)
+        ->postJson('/api/v1/msp/tenants/leave')
+        ->assertOk();
+
+    $this->actingAs($agent)
+        ->withHeaders($origin + ['X-Tenant' => 'itneck'])
+        ->getJson('/api/v1/org/users')
         ->assertForbidden();
 });
 
@@ -76,7 +107,7 @@ test('password change succeeds for authenticated user', function () {
         ->assertJsonPath('mfa_required', false);
 });
 
-test('platform super admin gets roles and settings inside an entered tenant and requires matching tenant', function () {
+test('platform super admin gets roles and settings inside an entered tenant and in any other tenant', function () {
     $staff = platformAdmin();
     $origin = ['Origin' => 'http://hrneck.test'];
 
@@ -87,7 +118,7 @@ test('platform super admin gets roles and settings inside an entered tenant and 
 
     $this->actingAs($staff)
         ->withHeaders($origin + ['X-Tenant' => 'itneck'])
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs($staff)
@@ -112,8 +143,8 @@ test('platform super admin gets roles and settings inside an entered tenant and 
 
     $this->actingAs($staff)
         ->withHeaders($origin + ['X-Tenant' => 'company'])
-        ->getJson('/api/v1/org/targets')
-        ->assertForbidden();
+        ->getJson('/api/v1/org/users')
+        ->assertOk();
 });
 
 test('platform agent acting in a tenant cannot manage roles or settings', function () {
@@ -137,7 +168,7 @@ test('platform agent acting in a tenant cannot manage roles or settings', functi
 
     $this->actingAs($agent)
         ->withHeaders($origin + ['X-Tenant' => 'itneck'])
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs($agent)

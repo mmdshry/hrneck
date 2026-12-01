@@ -6,8 +6,11 @@ use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\Notifications\Support\OrgBrandingCache;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
+use App\Domains\Subscriptions\Support\StorageQuota;
 use App\Http\Controllers\Controller;
 use App\Support\Images\ConvertUploadedImageToWebp;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,8 +28,13 @@ class BrandingController extends Controller
         ]);
     }
 
-    public function uploadLogo(Request $request, LogOrgActivity $audit, ConvertUploadedImageToWebp $toWebp): JsonResponse
-    {
+    public function uploadLogo(
+        Request $request,
+        LogOrgActivity $audit,
+        ConvertUploadedImageToWebp $toWebp,
+        StorageQuota $quota,
+        StorageLedger $ledger,
+    ): JsonResponse {
         $data = $request->validate([
             'file' => [
                 'required',
@@ -51,12 +59,18 @@ class BrandingController extends Controller
 
         $disk = $this->brandingDisk();
         $existing = DB::table('organization_settings')->first();
+        $path = sprintf('tenants/%s/branding/logo-%s.%s', $tenant, Str::uuid()->toString(), $ext);
+
+        // The new logo is written under the quota check before the previous one is released.
+        $quota->writeWithinQuota($tenant, strlen($converted['contents']), function () use ($tenant, $disk, $path, $converted, $ledger): void {
+            Storage::disk($disk)->put($path, $converted['contents']);
+            $ledger->record($tenant, $disk, $path, StorageSource::BrandingLogo, null, null, $converted['mime']);
+        });
+
         if ($existing && filled($existing->logo_path ?? null) && Storage::disk($disk)->exists($existing->logo_path)) {
             Storage::disk($disk)->delete($existing->logo_path);
+            $ledger->forget($tenant, $disk, $existing->logo_path);
         }
-
-        $path = sprintf('tenants/%s/branding/logo-%s.%s', $tenant, Str::uuid()->toString(), $ext);
-        Storage::disk($disk)->put($path, $converted['contents']);
 
         DB::table('organization_settings')->updateOrInsert(
             ['id' => 1],

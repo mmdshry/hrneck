@@ -6,11 +6,11 @@ use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\Checklists\Models\ChecklistInstance;
 use App\Domains\Checklists\Models\ChecklistTemplate;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\Ticketing\Actions\TicketingReports;
 use App\Domains\Ticketing\Models\SdTicket;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\OrgTimezone;
@@ -27,7 +27,7 @@ class BuildOrgDetailedReport
     public const SECTIONS = [
         'company',
         'users',
-        'targets',
+        'org_users',
         'campaigns',
         'recipients',
         'training',
@@ -63,9 +63,9 @@ class BuildOrgDetailedReport
         $training = $this->trainingBlock($departmentId, $from, $to);
         $checklists = $this->checklistsBlock($departmentId, $from, $to);
 
-        $targetsQuery = Target::query();
+        $orgUsersQuery = OrgUser::query();
         if ($departmentId) {
-            $targetsQuery->where('department_id', $departmentId);
+            $orgUsersQuery->where('department_id', $departmentId);
         }
 
         return [
@@ -88,7 +88,7 @@ class BuildOrgDetailedReport
                     'opened_pct' => $campaign['opened_pct'],
                     'completed_pct' => $campaign['completed_pct'],
                     'no_action_pct' => $campaign['no_action_pct'],
-                    'active_employees' => $campaign['active_employees'],
+                    'active_org_users' => $campaign['active_org_users'],
                     'segments' => [
                         'completed' => $campaign['completed'],
                         'opened' => max(0, $campaign['opened'] - $campaign['completed']),
@@ -101,7 +101,7 @@ class BuildOrgDetailedReport
                     User::query()->inTenant((string) tenant('id')),
                     $departmentId,
                 )->count(),
-                'targets' => $targetsQuery->count(),
+                'org_users' => $orgUsersQuery->count(),
                 'groups' => Group::query()->count(),
                 'campaigns' => $campaign['campaigns'],
                 'enrollments' => $training['total'],
@@ -132,7 +132,7 @@ class BuildOrgDetailedReport
     {
         $query = Enrollment::query();
         if ($departmentId) {
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if ($from) {
             $query->where('created_at', '>=', $from);
@@ -182,7 +182,7 @@ class BuildOrgDetailedReport
     {
         $query = ChecklistInstance::query();
         if ($departmentId) {
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if ($from) {
             $query->where('created_at', '>=', $from);
@@ -237,7 +237,7 @@ class BuildOrgDetailedReport
                 ),
             ],
             'users' => $this->paginateSection('users', $this->usersQuery($filters), $page, $perPage, fn (User $user) => $this->mapUser($user)),
-            'targets' => $this->paginateSection('targets', $this->targetsQuery($filters), $page, $perPage, fn (Target $target) => $this->mapTarget($target)),
+            'org_users' => $this->paginateSection('org_users', $this->orgUsersQuery($filters), $page, $perPage, fn (OrgUser $orgUser) => $this->mapOrgUser($orgUser)),
             'campaigns' => $this->campaignsSection($filters, $page, $perPage),
             'recipients' => $this->paginateSection('recipients', $this->recipientsQuery($filters), $page, $perPage, fn (CampaignRecipient $row) => $this->mapRecipient($row)),
             'training' => $this->paginateSection('training', $this->trainingQuery($filters), $page, $perPage, fn (Enrollment $row) => $this->mapEnrollment($row)),
@@ -321,7 +321,7 @@ class BuildOrgDetailedReport
     {
         return match ($section) {
             'users' => $this->usersQuery($filters),
-            'targets' => $this->targetsQuery($filters),
+            'org_users' => $this->orgUsersQuery($filters),
             'campaigns' => $this->campaignsQuery($filters),
             'recipients' => $this->recipientsQuery($filters),
             'training' => $this->trainingQuery($filters),
@@ -384,11 +384,11 @@ class BuildOrgDetailedReport
                 ['id', 'name', 'email', 'roles', 'mfa_enabled'],
                 $this->usersQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (User $u) => $this->mapUser($u)),
             ),
-            'targets' => $this->writeMappedCsv(
+            'org_users' => $this->writeMappedCsv(
                 $out,
                 ['id', 'email', 'first_name', 'last_name', 'department', 'status', 'risk_score', 'groups'],
-                $this->targetsQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(function (Target $t) {
-                    $mapped = $this->mapTarget($t);
+                $this->orgUsersQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(function (OrgUser $t) {
+                    $mapped = $this->mapOrgUser($t);
                     $mapped['groups'] = implode('|', $mapped['groups']);
 
                     return $mapped;
@@ -430,15 +430,15 @@ class BuildOrgDetailedReport
             $meta = json_decode((string) ($row->meta ?? '{}'), true) ?: [];
         }
 
-        $targetsBase = Target::query();
+        $orgUsersBase = OrgUser::query();
         if ($departmentId) {
-            $targetsBase->where('department_id', $departmentId);
+            $orgUsersBase->where('department_id', $departmentId);
         }
 
-        $departmentRows = (clone $targetsBase)
-            ->selectRaw("coalesce(nullif(trim(department), ''), 'Unassigned') as department_label, count(*) as targets")
+        $departmentRows = (clone $orgUsersBase)
+            ->selectRaw("coalesce(nullif(trim(department), ''), 'Unassigned') as department_label, count(*) as org_users")
             ->groupBy('department_label')
-            ->orderByDesc('targets')
+            ->orderByDesc('org_users')
             ->get();
         $funnelsByDepartment = $this->recipientFunnelsByDepartment(
             $departmentRows->map(fn ($item) => (string) $item->getAttribute('department_label'))->all(),
@@ -451,7 +451,7 @@ class BuildOrgDetailedReport
 
                 return [
                     'department' => $dept,
-                    'targets' => (int) $item->targets,
+                    'org_users' => (int) $item->getAttribute('org_users'),
                     'sent' => $recipientStats['sent'],
                     'opened' => $recipientStats['opened'],
                     'completed' => $recipientStats['completed'],
@@ -465,9 +465,9 @@ class BuildOrgDetailedReport
             ->all();
 
         $byGroup = Group::query()
-            ->withCount(['targets' => function (Builder $targets) use ($departmentId): void {
+            ->withCount(['orgUsers' => function (Builder $orgUsers) use ($departmentId): void {
                 if ($departmentId) {
-                    $targets->where('department_id', $departmentId);
+                    $orgUsers->where('department_id', $departmentId);
                 }
             }])
             ->orderBy('name')
@@ -475,7 +475,7 @@ class BuildOrgDetailedReport
             ->map(fn (Group $group) => [
                 'id' => $group->id,
                 'name' => $group->name,
-                'targets' => $group->targets_count,
+                'org_users' => $group->org_users_count,
                 'source' => $group->source,
             ])
             ->all();
@@ -560,12 +560,12 @@ class BuildOrgDetailedReport
         }
 
         $rows = CampaignRecipient::query()
-            ->join('targets', 'targets.id', '=', 'campaign_recipients.target_id')
+            ->join('org_users', 'org_users.id', '=', 'campaign_recipients.org_user_id')
             ->select([
                 'campaign_recipients.sent_at',
                 'campaign_recipients.opened_at',
                 'campaign_recipients.status',
-                DB::raw("coalesce(nullif(trim(targets.department), ''), 'Unassigned') as department_label"),
+                DB::raw("coalesce(nullif(trim(org_users.department), ''), 'Unassigned') as department_label"),
             ])
             ->get();
 
@@ -638,11 +638,11 @@ class BuildOrgDetailedReport
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return Builder<Target>
+     * @return Builder<OrgUser>
      */
-    private function targetsQuery(array $filters): Builder
+    private function orgUsersQuery(array $filters): Builder
     {
-        $query = Target::query()->with('groups')->latest('id');
+        $query = OrgUser::query()->with('groups')->latest('id');
 
         if (! empty($filters['q'])) {
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
@@ -709,7 +709,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('recipients.target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('recipients.orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $from = $filters['from'];
@@ -742,7 +742,7 @@ class BuildOrgDetailedReport
     private function recipientsQuery(array $filters): Builder
     {
         $query = CampaignRecipient::query()
-            ->with(['target', 'campaign'])
+            ->with(['orgUser', 'campaign'])
             ->latest('id');
 
         if (! empty($filters['campaign_id'])) {
@@ -750,7 +750,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('sent_at', '>=', $filters['from']);
@@ -760,7 +760,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['q'])) {
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
-            $query->whereHas('target', function (Builder $inner) use ($q): void {
+            $query->whereHas('orgUser', function (Builder $inner) use ($q): void {
                 $inner->where('email', 'like', $q)
                     ->orWhere('first_name', 'like', $q)
                     ->orWhere('last_name', 'like', $q);
@@ -780,7 +780,7 @@ class BuildOrgDetailedReport
     private function trainingQuery(array $filters): Builder
     {
         $query = Enrollment::query()
-            ->with(['course', 'target'])
+            ->with(['course', 'orgUser'])
             ->latest('id');
 
         if (! empty($filters['course_id'])) {
@@ -791,7 +791,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('created_at', '>=', $filters['from']);
@@ -801,7 +801,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['q'])) {
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
-            $query->whereHas('target', function (Builder $inner) use ($q): void {
+            $query->whereHas('orgUser', function (Builder $inner) use ($q): void {
                 $inner->where('email', 'like', $q)
                     ->orWhere('first_name', 'like', $q)
                     ->orWhere('last_name', 'like', $q);
@@ -809,7 +809,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['group_id'])) {
             $groupId = (int) $filters['group_id'];
-            $query->whereHas('target.groups', fn (Builder $q) => $q->where('groups.id', $groupId));
+            $query->whereHas('orgUser.groups', fn (Builder $q) => $q->where('groups.id', $groupId));
         }
 
         return $query;
@@ -822,7 +822,7 @@ class BuildOrgDetailedReport
     private function checklistsQuery(array $filters): Builder
     {
         $query = ChecklistInstance::query()
-            ->with(['template', 'target'])
+            ->with(['template', 'orgUser'])
             ->latest('id');
 
         if (! empty($filters['status'])) {
@@ -834,7 +834,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('created_at', '>=', $filters['from']);
@@ -846,7 +846,7 @@ class BuildOrgDetailedReport
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
             $query->where(function (Builder $inner) use ($q): void {
                 $inner->where('title', 'like', $q)
-                    ->orWhereHas('target', function (Builder $t) use ($q): void {
+                    ->orWhereHas('orgUser', function (Builder $t) use ($q): void {
                         $t->where('email', 'like', $q)
                             ->orWhere('first_name', 'like', $q)
                             ->orWhere('last_name', 'like', $q);
@@ -873,7 +873,7 @@ class BuildOrgDetailedReport
         }
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('requesterTarget', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('requesterOrgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('created_at', '>=', $filters['from']);
@@ -977,17 +977,17 @@ class BuildOrgDetailedReport
     /**
      * @return array<string, mixed>
      */
-    private function mapTarget(Target $target): array
+    private function mapOrgUser(OrgUser $orgUser): array
     {
         return [
-            'id' => $target->id,
-            'email' => $target->email,
-            'first_name' => $target->first_name,
-            'last_name' => $target->last_name,
-            'department' => $target->department,
-            'status' => $target->status,
-            'risk_score' => $target->risk_score,
-            'groups' => $target->groups->pluck('name')->values()->all(),
+            'id' => $orgUser->id,
+            'email' => $orgUser->email,
+            'first_name' => $orgUser->first_name,
+            'last_name' => $orgUser->last_name,
+            'department' => $orgUser->department,
+            'status' => $orgUser->status,
+            'risk_score' => $orgUser->risk_score,
+            'groups' => $orgUser->groups->pluck('name')->values()->all(),
         ];
     }
 
@@ -1066,7 +1066,7 @@ class BuildOrgDetailedReport
         $query = CampaignRecipient::query()->whereIn('campaign_id', $campaignIds);
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
-            $query->whereHas('target', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('sent_at', '>=', $filters['from']);
@@ -1142,15 +1142,15 @@ class BuildOrgDetailedReport
      */
     private function mapRecipient(CampaignRecipient $row): array
     {
-        $target = $row->target;
+        $orgUser = $row->orgUser;
 
         return [
             'id' => $row->id,
             'campaign_id' => $row->campaign_id,
             'campaign_name' => $row->campaign?->name,
-            'email' => $target?->email,
-            'name' => trim(($target?->first_name ?? '').' '.($target?->last_name ?? '')),
-            'department' => $target?->department,
+            'email' => $orgUser?->email,
+            'name' => trim(($orgUser?->first_name ?? '').' '.($orgUser?->last_name ?? '')),
+            'department' => $orgUser?->department,
             'status' => $row->status,
             'sent_at' => optional($row->sent_at)?->toIso8601String(),
             'opened_at' => optional($row->opened_at)?->toIso8601String(),
@@ -1163,13 +1163,13 @@ class BuildOrgDetailedReport
      */
     private function mapEnrollment(Enrollment $row): array
     {
-        $target = $row->target;
+        $orgUser = $row->orgUser;
 
         return [
             'id' => $row->id,
-            'email' => $target?->email,
-            'name' => trim(($target?->first_name ?? '').' '.($target?->last_name ?? '')),
-            'department' => $target?->department,
+            'email' => $orgUser?->email,
+            'name' => trim(($orgUser?->first_name ?? '').' '.($orgUser?->last_name ?? '')),
+            'department' => $orgUser?->department,
             'course' => $row->course?->title,
             'course_id' => $row->course_id,
             'status' => $row->status,
@@ -1185,15 +1185,15 @@ class BuildOrgDetailedReport
      */
     private function mapChecklistInstance(ChecklistInstance $row): array
     {
-        $target = $row->target;
+        $orgUser = $row->orgUser;
 
         return [
             'id' => $row->id,
             'title' => $row->title,
             'template' => $row->template?->name,
             'category' => $row->template?->category,
-            'email' => $target?->email,
-            'name' => trim(($target?->first_name ?? '').' '.($target?->last_name ?? '')),
+            'email' => $orgUser?->email,
+            'name' => trim(($orgUser?->first_name ?? '').' '.($orgUser?->last_name ?? '')),
             'status' => $row->status,
             'progress_pct' => $row->progress_pct,
             'started_at' => optional($row->started_at)?->toIso8601String(),
@@ -1257,11 +1257,11 @@ class BuildOrgDetailedReport
         }
 
         fputcsv($out, []);
-        fputcsv($out, ['department', 'targets', 'sent', 'opened', 'completed', 'no_action', 'opened_pct', 'completed_pct', 'no_action_pct']);
+        fputcsv($out, ['department', 'org_users', 'sent', 'opened', 'completed', 'no_action', 'opened_pct', 'completed_pct', 'no_action_pct']);
         foreach ($company['by_department'] as $row) {
             fputcsv($out, [
                 $row['department'],
-                $row['targets'],
+                $row['org_users'],
                 $row['sent'],
                 $row['opened'],
                 $row['completed'],
@@ -1273,9 +1273,9 @@ class BuildOrgDetailedReport
         }
 
         fputcsv($out, []);
-        fputcsv($out, ['group_id', 'group_name', 'targets', 'source']);
+        fputcsv($out, ['group_id', 'group_name', 'org_users', 'source']);
         foreach ($company['by_group'] as $row) {
-            fputcsv($out, [$row['id'], $row['name'], $row['targets'], $row['source']]);
+            fputcsv($out, [$row['id'], $row['name'], $row['org_users'], $row['source']]);
         }
 
         fputcsv($out, []);

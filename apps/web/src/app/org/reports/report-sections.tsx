@@ -292,7 +292,7 @@ export function CompanySection({
           rows={company.by_department}
           columns={[
             { key: "department", header: tCommon("department"), cell: (r) => r.department },
-            { key: "targets", header: tCommon("employees"), cell: (r) => r.targets },
+            { key: "org_users", header: tCommon("users"), cell: (r) => r.org_users },
             { key: "sent", header: t("sent"), cell: (r) => r.sent },
             { key: "opened", header: t("opened"), cell: (r) => r.opened },
             { key: "completed", header: tCommon("completed"), cell: (r) => r.completed },
@@ -310,7 +310,7 @@ export function CompanySection({
           rows={company.by_group}
           columns={[
             { key: "name", header: tCommon("group"), cell: (r) => r.name },
-            { key: "targets", header: tCommon("employees"), cell: (r) => r.targets },
+            { key: "org_users", header: tCommon("users"), cell: (r) => r.org_users },
             { key: "source", header: tCommon("source"), cell: (r) => r.source ?? tCommon("emDash") },
           ]}
         />
@@ -396,7 +396,7 @@ export function UsersSection({
   );
 }
 
-type TargetRow = {
+type OrgUserRow = {
   id: number;
   email: string;
   first_name: string | null;
@@ -407,15 +407,15 @@ type TargetRow = {
   groups: string[];
 };
 
-export function TargetsSection({
+export function OrgUsersSection({
   sharedFilters,
 }: {
   sharedFilters?: ReportSharedFilters;
 }) {
   const tCommon = useTranslations("common");
   const { tableQuery, filters } = useServerTableFilters();
-  const list = useReportSection<TargetRow>(
-    "targets",
+  const list = useReportSection<OrgUserRow>(
+    "org_users",
     withSharedFilters(filters, sharedFilters),
   );
 

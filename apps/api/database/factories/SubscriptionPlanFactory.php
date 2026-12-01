@@ -22,7 +22,6 @@ class SubscriptionPlanFactory extends Factory
             'name' => fake()->unique()->words(2, true),
             'slug' => fake()->unique()->slug(3),
             'sort_order' => 0,
-            'max_employees' => null,
             'max_users' => null,
             'features' => PlanFeature::map(true),
             'monthly_price' => null,
@@ -42,10 +41,9 @@ class SubscriptionPlanFactory extends Factory
         return $this->state(fn (): array => ['is_active' => false]);
     }
 
-    public function limited(?int $maxEmployees, ?int $maxUsers): static
+    public function limited(?int $maxUsers): static
     {
         return $this->state(fn (): array => [
-            'max_employees' => $maxEmployees,
             'max_users' => $maxUsers,
         ]);
     }

@@ -2,11 +2,11 @@
 
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Actions\EnsureTenantMembership;
-use App\Domains\IdentityAccess\Actions\ProvisionEmployeePair;
+use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
 use App\Domains\IdentityAccess\Actions\SeedRbacCatalog;
-use App\Domains\IdentityAccess\Notifications\EmployeeInviteNotification;
+use App\Domains\IdentityAccess\Notifications\UserInviteNotification;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Tenant;
 use App\Models\User;
@@ -47,12 +47,12 @@ test('one email can have a login in each organization but only one platform acco
         ->toThrow(QueryException::class);
 });
 
-test('an employee with a password can be created where the email already has a login elsewhere', function () {
+test('an org_user with a password can be created where the email already has a login elsewhere', function () {
     orgLogin('company', 'elsewhere@itneck.test', 'CompanyPass!234');
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'elsewhere@itneck.test',
             'first_name' => 'Else',
             'last_name' => 'Where',
@@ -131,26 +131,26 @@ test('forgot password sends a reset link only to the chosen organization login',
     Notification::assertNotSentTo($itneck, ResetPassword::class);
 });
 
-test('employee invite links name the organization login', function () {
+test('user invite links name the organization login', function () {
     $user = User::factory()->create([
         'email' => 'invite.scope@example.test',
         'tenant_id' => 'company',
     ]);
 
-    $url = (new EmployeeInviteNotification('invite-token'))->toMail($user)->actions[0]['url'];
+    $url = (new UserInviteNotification('invite-token'))->toMail($user)->actions[0]['url'];
 
     expect($url)->toContain('tenant=company')
         ->toContain('invite=1')
         ->toContain('email=invite.scope%40example.test');
 });
 
-test('provisioning an employee in another organization creates that organization login only', function () {
+test('provisioning a user in another organization creates that organization login only', function () {
     $email = 'provision.scope@example.test';
     $itneck = orgLogin('itneck', $email, 'DemoPass!234');
 
     Tenancy::initialize(Tenant::query()->findOrFail('company'));
     try {
-        $target = Target::query()->create([
+        $orgUser = OrgUser::query()->create([
             'email' => $email,
             'first_name' => 'Provision',
             'last_name' => 'Scope',
@@ -163,7 +163,7 @@ test('provisioning an employee in another organization creates that organization
 
     Tenancy::initialize(Tenant::query()->findOrFail('company'));
     try {
-        $result = app(ProvisionEmployeePair::class)->ensureUserForTarget($target, 'company', queueInvite: false);
+        $result = app(ProvisionOrgUserPair::class)->ensureUserForOrgUser($orgUser, 'company', queueInvite: false);
     } finally {
         Tenancy::end();
     }
@@ -173,7 +173,7 @@ test('provisioning an employee in another organization creates that organization
     expect($itneck->fresh()->tenant_id)->toBe('itneck');
 });
 
-test('a platform super admin can assign roles to a new employee in an entered organization', function () {
+test('a platform super admin can assign roles to a new user in an entered organization', function () {
     // Regression: the platform staff check used to load roles under the entered organization's team,
     // which made role assignment fail with "You need permission to manage users to assign roles."
     $staff = platformAdmin();
@@ -186,7 +186,7 @@ test('a platform super admin can assign roles to a new employee in an entered or
 
     $this->actingAs($staff)
         ->withHeaders($origin + ['X-Tenant' => 'itneck'])
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => 'staff.roles@itneck.test',
             'first_name' => 'Staff',
             'last_name' => 'Roles',
@@ -202,16 +202,16 @@ test('a platform super admin can assign roles to a new employee in an entered or
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 });
 
-test('an employee with a password can be created for an email that belongs to a platform staff account', function () {
-    $email = 'staff.employee@itneck.test';
+test('a user with a password can be created for an email that belongs to a platform staff account', function () {
+    $email = 'staff.user@itneck.test';
     User::factory()->create(['email' => $email, 'tenant_id' => null]);
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => $email,
             'first_name' => 'Staff',
-            'last_name' => 'Employee',
+            'last_name' => 'org_user',
             'password' => 'ItneckPass!234',
         ])
         ->assertCreated();
@@ -283,15 +283,15 @@ test('split command gives each organization its own login for a shared account',
 
     Tenancy::initialize(Tenant::query()->findOrFail('company'));
     try {
-        $target = Target::query()->create([
+        $orgUser = OrgUser::query()->create([
             'email' => $email,
             'first_name' => 'Legacy',
             'last_name' => 'Shared',
             'status' => 'active',
             'joined_via' => 'manual',
         ]);
-        $target->forceFill(['user_id' => $legacy->id])->save();
-        $targetId = $target->id;
+        $orgUser->forceFill(['user_id' => $legacy->id])->save();
+        $orgUserId = $orgUser->id;
     } finally {
         Tenancy::end();
     }
@@ -315,7 +315,7 @@ test('split command gives each organization its own login for a shared account',
 
     Tenancy::initialize(Tenant::query()->findOrFail('company'));
     try {
-        expect(Target::query()->whereKey($targetId)->value('user_id'))->toBe($companyLogin->id);
+        expect(OrgUser::query()->whereKey($orgUserId)->value('user_id'))->toBe($companyLogin->id);
     } finally {
         Tenancy::end();
     }

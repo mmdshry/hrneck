@@ -3,7 +3,7 @@
 namespace App\Domains\Ticketing\Models;
 
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property Carbon|null $first_responded_at
  * @property Carbon|null $resolved_at
+ * @property int|null $requester_org_user_id
  */
 class SdTicket extends Model
 {
@@ -31,7 +32,7 @@ class SdTicket extends Model
         'severity_id',
         'category_id',
         'requester_user_id',
-        'requester_target_id',
+        'requester_org_user_id',
         'assignee_user_id',
         'assignee_pool',
         'escalation_level',
@@ -63,7 +64,7 @@ class SdTicket extends Model
             'severity_id' => 'integer',
             'category_id' => 'integer',
             'requester_user_id' => 'integer',
-            'requester_target_id' => 'integer',
+            'requester_org_user_id' => 'integer',
             'assignee_user_id' => 'integer',
             'escalation_level' => 'integer',
             'escalation_due_at' => 'datetime',
@@ -121,10 +122,10 @@ class SdTicket extends Model
         return $this->belongsTo(SdCategory::class, 'category_id');
     }
 
-    /** @return BelongsTo<Target, $this> */
-    public function requesterTarget(): BelongsTo
+    /** @return BelongsTo<OrgUser, $this> */
+    public function requesterOrgUser(): BelongsTo
     {
-        return $this->belongsTo(Target::class, 'requester_target_id');
+        return $this->belongsTo(OrgUser::class, 'requester_org_user_id');
     }
 
     /** @return HasMany<SdTicketNote, $this> */

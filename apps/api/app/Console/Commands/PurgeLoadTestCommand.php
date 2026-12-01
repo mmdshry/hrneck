@@ -15,7 +15,7 @@ class PurgeLoadTestCommand extends Command
     protected $signature = 'hrneck:purge-load-test
         {--force : Actually delete load-test tenants and marked rows}';
 
-    protected $description = 'Dry-run or purge load-test tenants/targets (loadtest- markers)';
+    protected $description = 'Dry-run or purge load-test tenants/users (loadtest- markers)';
 
     public function handle(): int
     {
@@ -45,7 +45,7 @@ class PurgeLoadTestCommand extends Command
 
         foreach ($remaining as $tenant) {
             Tenancy::initialize($tenant);
-            $targets = DB::table('targets')
+            $orgUsers = DB::table('org_users')
                 ->where(function ($q): void {
                     $q->where('external_id', 'like', LoadTestMarkers::EXTERNAL_ID_PREFIX.'%')
                         ->orWhere('email', 'like', '%@'.LoadTestMarkers::EMAIL_DOMAIN);
@@ -58,18 +58,18 @@ class PurgeLoadTestCommand extends Command
                         ->orWhere('source', 'loadtest');
                 })
                 ->count();
-            $this->line(($force ? 'clean ' : 'would clean ').$tenant->id.": {$targets} targets, {$groups} groups");
+            $this->line(($force ? 'clean ' : 'would clean ').$tenant->id.": {$orgUsers} users, {$groups} groups");
 
-            if ($force && ($targets > 0 || $groups > 0)) {
-                $targetIds = DB::table('targets')
+            if ($force && ($orgUsers > 0 || $groups > 0)) {
+                $orgUserIds = DB::table('org_users')
                     ->where(function ($q): void {
                         $q->where('external_id', 'like', LoadTestMarkers::EXTERNAL_ID_PREFIX.'%')
                             ->orWhere('email', 'like', '%@'.LoadTestMarkers::EMAIL_DOMAIN);
                     })
                     ->pluck('id');
-                if ($targetIds->isNotEmpty()) {
-                    DB::table('group_target')->whereIn('target_id', $targetIds)->delete();
-                    DB::table('targets')->whereIn('id', $targetIds)->delete();
+                if ($orgUserIds->isNotEmpty()) {
+                    DB::table('group_org_user')->whereIn('org_user_id', $orgUserIds)->delete();
+                    DB::table('org_users')->whereIn('id', $orgUserIds)->delete();
                 }
                 $groupIds = DB::table('groups')
                     ->where(function ($q): void {
@@ -79,7 +79,7 @@ class PurgeLoadTestCommand extends Command
                     })
                     ->pluck('id');
                 if ($groupIds->isNotEmpty()) {
-                    DB::table('group_target')->whereIn('group_id', $groupIds)->delete();
+                    DB::table('group_org_user')->whereIn('group_id', $groupIds)->delete();
                     DB::table('groups')->whereIn('id', $groupIds)->delete();
                 }
             }

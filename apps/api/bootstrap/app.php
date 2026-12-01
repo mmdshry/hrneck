@@ -49,7 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetUserLocale::class,
         ]);
         // Tenant DB must be active before implicit route-model binding resolves
-        // Target/Group/Department/etc., otherwise queries hit hrneck_central.
+        // User/Group/Department/etc., otherwise queries hit hrneck_central.
         $middleware->prependToPriorityList(
             before: SubstituteBindings::class,
             prepend: InitializeTenancyByHeader::class,

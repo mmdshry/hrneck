@@ -4,7 +4,7 @@ export const mspGuide: GuideModule = {
   slug: "msp",
   title: "MSP-Konsole",
   summary:
-    "Durchsuchen Sie Tenant-Organisationen als Plattform-Mitarbeiter, öffnen Sie einen Tenant-Admin-Kontext und kehren Sie zum MSP-Verzeichnis zurück.",
+    "Durchsuchen Sie Tenant-Organisationen als Plattform-Benutzer, öffnen Sie einen Tenant-Admin-Kontext und kehren Sie zum MSP-Verzeichnis zurück.",
   keywords: [
     "msp",
     "plattform",
@@ -18,21 +18,21 @@ export const mspGuide: GuideModule = {
   ],
   openInAppHref: "/msp",
   overview:
-    "Die MSP-Konsole unter /msp ist nur für Plattform-Mitarbeiter (platform_super_admin und platform_agent). Sie listet Tenant-Organisationen mit Branche, Mitarbeiterband, Status und Schulungsflags und lässt Staff Tenant-Admin öffnen—was einen echten staff_tenant_id-Kontext setzt, damit /org für diesen Kunden lädt. Nutzen Sie Tenant verlassen im Org-Shell-Banner, um zu /msp zurückzukehren.",
+    "Die MSP-Konsole unter /msp ist nur für Plattform-Benutzer (platform_super_admin und platform_agent). Sie listet Tenant-Organisationen mit Branche, Benutzerband, Status und Schulungsflags und lässt Staff Tenant-Admin öffnen—was einen echten staff_tenant_id-Kontext setzt, damit /org für diesen Kunden lädt. Nutzen Sie Tenant verlassen im Org-Shell-Banner, um zu /msp zurückzukehren.",
   example: {
     title: "Staff hilft Acme vor dem Q4-Launch",
     narrative:
-      "Plattform-Agent Jordan öffnet /msp, findet Acme (aktiv, 100–249 Mitarbeitende, Schulung an), klickt Tenant-Admin öffnen, landet auf /org mit vollen Berechtigungen, prüft SMTP unter Einstellungen, wählt Tenant verlassen und kehrt zum MSP-Verzeichnis zurück.",
+      "Plattform-Agent Jordan öffnet /msp, findet Acme (aktiv, 100–249 Benutzende, Schulung an), klickt Tenant-Admin öffnen, landet auf /org mit vollen Berechtigungen, prüft SMTP unter Einstellungen, wählt Tenant verlassen und kehrt zum MSP-Verzeichnis zurück.",
   },
   steps: [
     {
-      title: "Als Plattform-Mitarbeiter anmelden",
+      title: "Als Plattform-Benutzer anmelden",
       body: "Nutzen Sie ein Plattform-Konto wie admin@hrneck.test. Reine Org-Benutzer können /msp nicht öffnen.",
       href: "/login",
     },
     {
       title: "MSP-Verzeichnis öffnen",
-      body: "Prüfen Sie Tenants: Name, Branche, Mitarbeiterband (1–10 bis 500+), aktiv/inaktiv und Schulung an/aus. Hosts folgen {slug}.hrneck.test.",
+      body: "Prüfen Sie Tenants: Name, Branche, Benutzerband (1–10 bis 500+), aktiv/inaktiv und Schulung an/aus. Hosts folgen {slug}.hrneck.test.",
       href: "/msp",
     },
     {
@@ -41,7 +41,7 @@ export const mspGuide: GuideModule = {
     },
     {
       title: "In /org arbeiten",
-      body: "Nutzen Sie die normale Org-Seitenleiste (Schulung, Mitarbeitende, Ticketing, Einstellungen usw.). Live-Metriken und Guides verhalten sich wie eine org_admin-Sitzung.",
+      body: "Nutzen Sie die normale Org-Seitenleiste (Schulung, Benutzende, Ticketing, Einstellungen usw.). Live-Metriken und Guides verhalten sich wie eine org_admin-Sitzung.",
       href: "/org",
     },
     {

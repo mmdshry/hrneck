@@ -73,7 +73,7 @@ const PANELS: MockPanel[] = [
       { label: "Completed", value: "64" },
     ],
     highlight: {
-      title: "Template · Employee onboarding",
+      title: "Template · User onboarding",
       caption: "12 open instances across 4 organizations",
       progress: 61,
     },

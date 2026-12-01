@@ -19,7 +19,7 @@ describe("isAssignDraftDirty", () => {
 
   it("is dirty once any course, audience or window field is set", () => {
     expect(isAssignDraftDirty(draftWith({ courseIds: [1] }))).toBe(true);
-    expect(isAssignDraftDirty(draftWith({ targetIds: [2] }))).toBe(true);
+    expect(isAssignDraftDirty(draftWith({ orgUserIds: [2] }))).toBe(true);
     expect(isAssignDraftDirty(draftWith({ groupIds: [3] }))).toBe(true);
     expect(isAssignDraftDirty(draftWith({ startsAt: "2026-12-01T09:00" }))).toBe(true);
     expect(isAssignDraftDirty(draftWith({ expiresAt: "2026-12-31T17:30" }))).toBe(true);
@@ -35,7 +35,7 @@ describe("assignAudiencePayload", () => {
     const payload = assignAudiencePayload(
       draftWith({
         courseIds: [1],
-        targetIds: [4, 5],
+        orgUserIds: [4, 5],
         groupIds: [9],
         startsAt: "2026-12-01T09:00",
         expiresAt: "2026-12-31T17:30",
@@ -43,7 +43,7 @@ describe("assignAudiencePayload", () => {
     );
 
     expect(payload).toEqual({
-      target_ids: [4, 5],
+      org_user_ids: [4, 5],
       group_ids: [9],
       starts_at: new Date("2026-12-01T09:00").toISOString(),
       expires_at: new Date("2026-12-31T17:30").toISOString(),

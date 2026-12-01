@@ -42,7 +42,7 @@ class MailPreviewCommand extends Command
                 loginUrl: $loginUrl,
             ),
             'password-reset' => BrandedNotificationMail::passwordReset("{$appUrl}/login/reset?token=preview", 60, $loginUrl),
-            'campaign-report-csv' => new CampaignReportMail("metric,value\nemployees,42\ncompleted,17", loginUrl: $loginUrl),
+            'campaign-report-csv' => new CampaignReportMail("metric,value\norg_users,42\ncompleted,17", loginUrl: $loginUrl),
             'campaign-report-pdf' => new CampaignReportMail('', '%PDF-1.4 preview', 'report.pdf', loginUrl: $loginUrl),
         ];
 

@@ -9,7 +9,7 @@ export type ScheduleSection =
   | "ticketing"
   | "recipients"
   | "users"
-  | "targets"
+  | "org_users"
   | "company"
   | "summary";
 
@@ -50,7 +50,7 @@ export const SCHEDULE_SECTIONS: ScheduleSection[] = [
   "ticketing",
   "recipients",
   "users",
-  "targets",
+  "org_users",
   "company",
   "summary",
 ];
@@ -169,9 +169,9 @@ export function sectionLabel(section: ScheduleSection, t: Translate, tCommon: Tr
     case "recipients":
       return tCommon("recipients");
     case "users":
+      return t("loginAccounts");
+    case "org_users":
       return tCommon("users");
-    case "targets":
-      return tCommon("employees");
     case "company":
       return t("company");
     case "summary":

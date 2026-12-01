@@ -85,7 +85,7 @@ final class TicketingPayload
             'severity_id' => $ticket->severity_id,
             'category_id' => $ticket->category_id,
             'requester_user_id' => $ticket->requester_user_id,
-            'requester_target_id' => $ticket->requester_target_id,
+            'requester_org_user_id' => $ticket->requester_org_user_id,
             'assignee_user_id' => $ticket->assignee_user_id,
             'assignee_pool' => $ticket->assignee_pool,
             'escalation_level' => $ticket->escalation_level,

@@ -22,11 +22,11 @@ export const checklistsGuide: GuideModule = {
   ],
   openInAppHref: "/org/checklists",
   overview:
-    "Los checklists son flujos internos de RR. HH.—no contenido para alumnos y nunca se muestran en /portal. Los administradores diseñan plantillas flexibles, copian las cinco plantillas de sistema de RR. HH., agrupan packs (por ejemplo un Welcome Pack), conectan instancias a empleados y las rellenan como operadores. Al guardar elige si un nuevo esquema de plantilla se aplica a instancias abiertas o solo a las nuevas. Los packs publicados pueden autoasignarse al crear un empleado nuevo. Cada cambio de respuesta queda en el registro de actividad del tenant.",
+    "Los checklists son flujos internos de RR. HH.—no contenido para alumnos y nunca se muestran en /portal. Los administradores diseñan plantillas flexibles, copian las cinco plantillas de sistema de RR. HH., agrupan packs (por ejemplo un Welcome Pack), conectan instancias a usuarios y las rellenan como operadores. Al guardar elige si un nuevo esquema de plantilla se aplica a instancias abiertas o solo a las nuevas. Los packs publicados pueden autoasignarse al crear un usuario nuevo. Cada cambio de respuesta queda en el registro de actividad del tenant.",
   example: {
     title: "Welcome Pack de nueva incorporación",
     narrative:
-      "RR. HH. copia las plantillas de sistema Onboarding y Acceso TI, añade un select «¿Necesita portátil?» que revela una casilla de portátil vía visible_when, y una firma del responsable que requiere MFA enrolled. Publican un Welcome Pack con autoasignación. Cuando se añade alex.ng@acme.test, ambas instancias aparecen en el perfil del empleado; los operadores rellenan ítems y la pista de auditoría muestra quién marcó la inscripción MFA.",
+      "RR. HH. copia las plantillas de sistema Onboarding y Acceso TI, añade un select «¿Necesita portátil?» que revela una casilla de portátil vía visible_when, y una firma del responsable que requiere MFA enrolled. Publican un Welcome Pack con autoasignación. Cuando se añade alex.ng@acme.test, ambas instancias aparecen en el perfil del usuario; los operadores rellenan ítems y la pista de auditoría muestra quién marcó la inscripción MFA.",
   },
   steps: [
     {
@@ -40,23 +40,23 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Cree un pack",
-      body: "Agrupue plantillas en un Welcome Pack y, opcionalmente, active la autoasignación al crear un empleado.",
+      body: "Agrupue plantillas en un Welcome Pack y, opcionalmente, active la autoasignación al crear un usuario.",
       href: "/org/checklists/packs",
     },
     {
       title: "Conecte y rellene",
-      body: "Asigne desde Instancias o un perfil de empleado, complete ítems como RR. HH. y revise el historial del registro de actividad.",
+      body: "Asigne desde Instancias o un perfil de usuario, complete ítems como RR. HH. y revise el historial del registro de actividad.",
       href: "/org/checklists/instances",
     },
   ],
   sections: [
     {
       title: "Constructor de plantillas",
-      body: "Las plantillas son definiciones de formulario versionadas. Los empleados nunca las rellenan—solo operadores con org.checklists.manage.",
+      body: "Las plantillas son definiciones de formulario versionadas. Los usuarios nunca las rellenan—solo operadores con org.checklists.manage.",
       steps: [
         {
           title: "Parta de una plantilla de sistema cuando pueda",
-          body: "Cinco plantillas semilla cubren Incorporación de empleados, Baja de empleados, Provisionamiento de acceso TI, Traslado interno / cambio de rol y Retorno de permiso. Copie antes de editar para que el original de sistema permanezca intacto.",
+          body: "Cinco plantillas semilla cubren Incorporación de usuarios, Baja de usuarios, Provisionamiento de acceso TI, Traslado interno / cambio de rol y Retorno de permiso. Copie antes de editar para que el original de sistema permanezca intacto.",
           href: "/org/checklists",
         },
         {
@@ -102,7 +102,7 @@ export const checklistsGuide: GuideModule = {
         },
         {
           title: "Active la autoasignación en la contratación",
-          body: "Cuando está activada, crear un empleado nuevo adjunta automáticamente instancias del pack. Confírmelo en el perfil del empleado tras la importación CSV o el alta manual.",
+          body: "Cuando está activada, crear un usuario nuevo adjunta automáticamente instancias del pack. Confírmelo en el perfil del usuario tras la importación CSV o el alta manual.",
         },
         {
           title: "Semilla del Welcome Pack",
@@ -112,11 +112,11 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Instancias y auditoría",
-      body: "Una instancia es una versión de plantilla vinculada a un empleado.",
+      body: "Una instancia es una versión de plantilla vinculada a un usuario.",
       steps: [
         {
-          title: "Asigne desde Instancias o el perfil del empleado",
-          body: "Conecte una plantilla o pack desde /org/checklists/instances o desde /org/targets/[id]. El progreso se muestra en ambas superficies.",
+          title: "Asigne desde Instancias o el perfil del usuario",
+          body: "Conecte una plantilla o pack desde /org/checklists/instances o desde /org/users/[id]. El progreso se muestra en ambas superficies.",
           href: "/org/checklists/instances",
         },
         {
@@ -131,11 +131,11 @@ export const checklistsGuide: GuideModule = {
     },
   ],
   diagram: {
-    title: "Flujo de plantilla, pack y empleado",
+    title: "Flujo de plantilla, pack y usuario",
     nodes: [
       { id: "template", label: "Versión de plantilla" },
       { id: "pack", label: "Pack de checklists" },
-      { id: "target", label: "Empleado" },
+      { id: "user", label: "Usuario" },
       { id: "instance", label: "Instancia" },
       { id: "audit", label: "Pista de auditoría" },
     ],
@@ -143,7 +143,7 @@ export const checklistsGuide: GuideModule = {
       { from: "template", to: "pack" },
       { from: "template", to: "instance" },
       { from: "pack", to: "instance" },
-      { from: "target", to: "instance" },
+      { from: "user", to: "instance" },
       { from: "instance", to: "audit" },
     ],
   },
@@ -175,5 +175,5 @@ export const checklistsGuide: GuideModule = {
       },
     ],
   },
-  related: ["targets-groups", "users-roles", "reporting"],
+  related: ["users-groups", "users-roles", "reporting"],
 };

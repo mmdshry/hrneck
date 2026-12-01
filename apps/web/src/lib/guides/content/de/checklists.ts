@@ -22,11 +22,11 @@ export const checklistsGuide: GuideModule = {
   ],
   openInAppHref: "/org/checklists",
   overview:
-    "Checklisten sind interne HR-Workflows—kein Lerninhalt und nie auf /portal sichtbar. Admins gestalten flexible Vorlagen, kopieren die fünf System-HR-Vorlagen, bündeln Packs (zum Beispiel ein Welcome Pack), verbinden Instanzen mit Mitarbeitenden und füllen sie als Operatoren aus. Beim Speichern wählen Sie, ob ein neues Vorlagenschema auf offene Instanzen oder nur auf neue angewendet wird. Veröffentlichte Packs können bei Erstellung eines neuen Mitarbeitenden auto-zuweisen. Jede Antwortänderung landet im Tenant-Aktivitätsprotokoll.",
+    "Checklisten sind interne HR-Workflows—kein Lerninhalt und nie auf /portal sichtbar. Admins gestalten flexible Vorlagen, kopieren die fünf System-HR-Vorlagen, bündeln Packs (zum Beispiel ein Welcome Pack), verbinden Instanzen mit Benutzenden und füllen sie als Operatoren aus. Beim Speichern wählen Sie, ob ein neues Vorlagenschema auf offene Instanzen oder nur auf neue angewendet wird. Veröffentlichte Packs können bei Erstellung eines neuen Benutzenden auto-zuweisen. Jede Antwortänderung landet im Tenant-Aktivitätsprotokoll.",
   example: {
     title: "Welcome Pack für Neueinstellungen",
     narrative:
-      "HR kopiert Onboarding- und IT-Access-Systemvorlagen, fügt ein Select „Laptop benötigt?“ hinzu, das über visible_when eine Laptop-Checkbox einblendet, und eine Manager-Freigabe, die MFA enrolled erfordert. Sie veröffentlichen ein Welcome Pack mit Auto-Zuweisung. Wenn alex.ng@acme.test hinzugefügt wird, erscheinen beide Instanzen im Mitarbeiterprofil; Operatoren füllen Items aus und der Audit-Trail zeigt, wer die MFA-Einschreibung geprüft hat.",
+      "HR kopiert Onboarding- und IT-Access-Systemvorlagen, fügt ein Select „Laptop benötigt?“ hinzu, das über visible_when eine Laptop-Checkbox einblendet, und eine Manager-Freigabe, die MFA enrolled erfordert. Sie veröffentlichen ein Welcome Pack mit Auto-Zuweisung. Wenn alex.ng@acme.test hinzugefügt wird, erscheinen beide Instanzen im Benutzerprofil; Operatoren füllen Items aus und der Audit-Trail zeigt, wer die MFA-Einschreibung geprüft hat.",
   },
   steps: [
     {
@@ -40,23 +40,23 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Pack erstellen",
-      body: "Bündeln Sie Vorlagen in ein Welcome Pack und aktivieren Sie optional Auto-Zuweisung bei Mitarbeiteranlage.",
+      body: "Bündeln Sie Vorlagen in ein Welcome Pack und aktivieren Sie optional Auto-Zuweisung bei Benutzeranlage.",
       href: "/org/checklists/packs",
     },
     {
       title: "Verbinden und ausfüllen",
-      body: "Weisen Sie von Instanzen oder einem Mitarbeiterprofil zu, schließen Sie Items als HR ab und prüfen Sie die Aktivitätsprotokoll-Historie.",
+      body: "Weisen Sie von Instanzen oder einem Benutzerprofil zu, schließen Sie Items als HR ab und prüfen Sie die Aktivitätsprotokoll-Historie.",
       href: "/org/checklists/instances",
     },
   ],
   sections: [
     {
       title: "Vorlagen-Builder",
-      body: "Vorlagen sind versionierte Formulardefinitionen. Mitarbeitende füllen diese nie aus—nur Operatoren mit org.checklists.manage.",
+      body: "Vorlagen sind versionierte Formulardefinitionen. Benutzende füllen diese nie aus—nur Operatoren mit org.checklists.manage.",
       steps: [
         {
           title: "Wenn möglich von einer Systemvorlage starten",
-          body: "Fünf Seed-Vorlagen decken Employee Onboarding, Employee Offboarding, IT Access Provisioning, Internal Transfer / Role Change und Leave Return ab. Kopieren Sie vor dem Bearbeiten, damit das Systemoriginal erhalten bleibt.",
+          body: "Fünf Seed-Vorlagen decken User Onboarding, User Offboarding, IT Access Provisioning, Internal Transfer / Role Change und Leave Return ab. Kopieren Sie vor dem Bearbeiten, damit das Systemoriginal erhalten bleibt.",
           href: "/org/checklists",
         },
         {
@@ -102,7 +102,7 @@ export const checklistsGuide: GuideModule = {
         },
         {
           title: "Auto-Zuweisung bei Einstellung aktivieren",
-          body: "Wenn aktiviert, hängt das Anlegen eines neuen Mitarbeitenden Pack-Instanzen automatisch an. Bestätigen Sie dies im Mitarbeiterprofil nach CSV-Import oder manuellem Hinzufügen.",
+          body: "Wenn aktiviert, hängt das Anlegen eines neuen Benutzenden Pack-Instanzen automatisch an. Bestätigen Sie dies im Benutzerprofil nach CSV-Import oder manuellem Hinzufügen.",
         },
         {
           title: "Welcome-Pack-Seed",
@@ -112,11 +112,11 @@ export const checklistsGuide: GuideModule = {
     },
     {
       title: "Instanzen und Audit",
-      body: "Eine Instanz ist eine Vorlagenversion, gebunden an einen Mitarbeitenden.",
+      body: "Eine Instanz ist eine Vorlagenversion, gebunden an einen Benutzenden.",
       steps: [
         {
-          title: "Von Instanzen oder dem Mitarbeiterprofil zuweisen",
-          body: "Verbinden Sie eine Vorlage oder ein Pack von /org/checklists/instances oder /org/targets/[id]. Fortschritt erscheint auf beiden Oberflächen.",
+          title: "Von Instanzen oder dem Benutzerprofil zuweisen",
+          body: "Verbinden Sie eine Vorlage oder ein Pack von /org/checklists/instances oder /org/users/[id]. Fortschritt erscheint auf beiden Oberflächen.",
           href: "/org/checklists/instances",
         },
         {
@@ -131,11 +131,11 @@ export const checklistsGuide: GuideModule = {
     },
   ],
   diagram: {
-    title: "Vorlage-, Pack- und Mitarbeiterfluss",
+    title: "Vorlage-, Pack- und Benutzerfluss",
     nodes: [
       { id: "template", label: "Vorlagenversion" },
       { id: "pack", label: "Checklist-Pack" },
-      { id: "target", label: "Mitarbeitender" },
+      { id: "user", label: "Benutzender" },
       { id: "instance", label: "Instanz" },
       { id: "audit", label: "Audit-Trail" },
     ],
@@ -143,7 +143,7 @@ export const checklistsGuide: GuideModule = {
       { from: "template", to: "pack" },
       { from: "template", to: "instance" },
       { from: "pack", to: "instance" },
-      { from: "target", to: "instance" },
+      { from: "user", to: "instance" },
       { from: "instance", to: "audit" },
     ],
   },
@@ -169,5 +169,5 @@ export const checklistsGuide: GuideModule = {
       { label: "Audit", note: "Jede Antwortänderung wird in der Tenant-DB protokolliert." },
     ],
   },
-  related: ["targets-groups", "users-roles", "reporting"],
+  related: ["users-groups", "users-roles", "reporting"],
 };

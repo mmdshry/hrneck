@@ -3,7 +3,7 @@
 namespace App\Domains\Campaigns\Actions;
 
 use App\Domains\Campaigns\Models\Campaign;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Validation\ValidationException;
 
 class ScheduleTrainingLaunch
@@ -15,10 +15,10 @@ class ScheduleTrainingLaunch
      * scheduler can launch it later, and each learner gets their enrollment now so the training shows
      * as locked until it starts.
      *
-     * @param  list<int>  $targetIds
+     * @param  list<int>  $orgUserIds
      * @param  list<int>  $groupIds
      */
-    public function handle(Campaign $campaign, array $targetIds, array $groupIds): Campaign
+    public function handle(Campaign $campaign, array $orgUserIds, array $groupIds): Campaign
     {
         $groupIds = array_map(intval(...), $groupIds);
 
@@ -32,14 +32,14 @@ class ScheduleTrainingLaunch
         $campaign->forceFill([
             'status' => 'scheduled',
             'launch_audience' => [
-                'target_ids' => array_map(intval(...), $targetIds),
+                'org_user_ids' => array_map(intval(...), $orgUserIds),
                 'group_ids' => $groupIds,
             ],
         ])->save();
 
-        $targets = Target::query()->with('groups')->whereIn('id', $targetIds)->get();
-        foreach ($targets as $target) {
-            $this->assignments->handle($campaign, $courses, $target, $groupIds);
+        $orgUsers = OrgUser::query()->with('groups')->whereIn('id', $orgUserIds)->get();
+        foreach ($orgUsers as $orgUser) {
+            $this->assignments->handle($campaign, $courses, $orgUser, $groupIds);
         }
 
         return $campaign;

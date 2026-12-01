@@ -36,7 +36,7 @@ class TicketingReports
             $query->where('created_at', '<=', $to);
         }
         if ($departmentId) {
-            $query->whereHas('requesterTarget', fn (Builder $t) => $t->where('department_id', $departmentId));
+            $query->whereHas('requesterOrgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
 
         $base = clone $query;

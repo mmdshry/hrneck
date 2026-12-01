@@ -68,8 +68,8 @@ export type ChecklistInstance = {
   title: string;
   status: string;
   progress_pct: number;
-  target_id: number;
-  target?: {
+  org_user_id: number;
+  org_user?: {
     id: number;
     email: string;
     first_name?: string | null;

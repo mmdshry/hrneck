@@ -5,6 +5,7 @@ namespace App\Domains\IdentityAccess\Actions;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\StaffTenant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -14,12 +15,14 @@ use Illuminate\Validation\ValidationException;
 /**
  * Guards org role and permission changes made through the API:
  * - an actor can only grant permissions it already holds (no privilege escalation);
- * - a tenant always keeps at least one active member who can manage roles.
+ * - a tenant always keeps at least one active member who can manage roles;
+ * - a platform super admin is exempt from the permission-holding check (a platform super admin email in any
+ *   tenant, or an MSP-entered tenant for other platform super admins), but never from the last-role-manager guards.
  */
 final class OrgRoleChangeGuard
 {
     /**
-     * Baseline role for employees. It only unlocks the employee's own portal, so it is
+     * Baseline role for users. It only unlocks the user's own portal, so it is
      * assignable without holding the portal permission itself.
      */
     private const BASELINE_ROLES = [OrgPermissionCatalog::LEARNER];
@@ -56,7 +59,7 @@ final class OrgRoleChangeGuard
 
         try {
             return $listed
-                ->filter(fn (Role $role): bool => $this->actorCanGrantRole($actor, $role))
+                ->filter(fn (Role $role): bool => $this->actorCanGrantRole($actor, $tenantId, $role))
                 ->values();
         } finally {
             setPermissionsTeamId($previousTeam);
@@ -72,31 +75,58 @@ final class OrgRoleChangeGuard
     public function assertCanGrantRoles(User $actor, string $tenantId, array $requestedRoleNames, array $currentRoleNames = []): void
     {
         $added = array_values(array_diff($requestedRoleNames, $currentRoleNames, self::BASELINE_ROLES));
-        if ($added === []) {
+        $removed = array_values(array_diff($currentRoleNames, $requestedRoleNames, self::BASELINE_ROLES));
+        $changed = array_values(array_unique([...$added, ...$removed]));
+        if ($changed === []) {
             return;
         }
 
+        $permissions = $this->permissionsForRoleNames($tenantId, $changed);
+
+        $this->assertActorHoldsPermissions($actor, $tenantId, $permissions);
+    }
+
+    /**
+     * The actor must hold every permission the user currently has, so a lower-privileged
+     * manager cannot demote, edit, or delete a user with more access than themselves.
+     */
+    public function assertCanManageOrgUser(User $actor, User $orgUser, string $tenantId): void
+    {
+        $currentRoleNames = $this->currentRoleNames($orgUser, $tenantId);
+        if ($currentRoleNames === []) {
+            return;
+        }
+
+        $this->assertActorHoldsPermissions($actor, $tenantId, $this->permissionsForRoleNames($tenantId, $currentRoleNames));
+    }
+
+    /**
+     * @param  list<string>  $roleNames
+     * @return list<string>
+     */
+    private function permissionsForRoleNames(string $tenantId, array $roleNames): array
+    {
         $permissions = $this->tenantRolesQuery($tenantId)
-            ->whereIn('roles.name', $added)
+            ->whereIn('roles.name', $roleNames)
             ->get()
             ->flatMap(fn (Role $role): array => $role->permissions->pluck('name')->all())
             ->unique()
             ->values()
             ->all();
 
-        if (in_array(OrgPermissionCatalog::ORG_ADMIN, $added, true)) {
+        if (in_array(OrgPermissionCatalog::ORG_ADMIN, $roleNames, true)) {
             // ensureOrgAdminRole re-syncs org_admin to the full catalog, even when the row is missing.
             $permissions = [...$permissions, ...OrgPermissionCatalog::all()];
         }
 
-        $this->assertActorHoldsPermissions($actor, $permissions);
+        return array_values(array_unique($permissions));
     }
 
     /**
      * @param  list<string>  $requestedPermissionNames
      * @param  list<string>  $currentPermissionNames
      */
-    public function assertCanGrantPermissions(User $actor, array $requestedPermissionNames, array $currentPermissionNames = []): void
+    public function assertCanGrantPermissions(User $actor, string $tenantId, array $requestedPermissionNames, array $currentPermissionNames = []): void
     {
         $unknown = array_diff($requestedPermissionNames, OrgPermissionCatalog::all());
         if ($unknown !== []) {
@@ -107,7 +137,7 @@ final class OrgRoleChangeGuard
 
         $added = array_values(array_diff($requestedPermissionNames, $currentPermissionNames));
 
-        $this->assertActorHoldsPermissions($actor, $added);
+        $this->assertActorHoldsPermissions($actor, $tenantId, $added);
     }
 
     /**
@@ -153,9 +183,13 @@ final class OrgRoleChangeGuard
         }
     }
 
-    private function actorCanGrantRole(User $actor, Role $role): bool
+    private function actorCanGrantRole(User $actor, string $tenantId, Role $role): bool
     {
         if (in_array($role->name, self::BASELINE_ROLES, true)) {
+            return true;
+        }
+
+        if ($this->actorBypassesPermissionHolding($actor, $tenantId)) {
             return true;
         }
 
@@ -175,10 +209,30 @@ final class OrgRoleChangeGuard
     }
 
     /**
+     * A platform super admin email may grant and remove any tenant role, including org_admin, in any tenant without
+     * holding its permissions. Any other platform super admin needs all three conditions: platform super admin, no tenant
+     * membership, and the request explicitly scoped to this tenant via {@see StaffTenant}.
+     */
+    private function actorBypassesPermissionHolding(User $actor, string $tenantId): bool
+    {
+        if ($actor->isPlatformSuperAdminIdentity()) {
+            return true;
+        }
+
+        return $actor->isPlatformSuperAdmin()
+            && ! $actor->belongsToAnyTenant()
+            && StaffTenant::matches($tenantId);
+    }
+
+    /**
      * @param  list<string>  $permissions
      */
-    private function assertActorHoldsPermissions(User $actor, array $permissions): void
+    private function assertActorHoldsPermissions(User $actor, string $tenantId, array $permissions): void
     {
+        if ($this->actorBypassesPermissionHolding($actor, $tenantId)) {
+            return;
+        }
+
         $missing = array_values(array_filter(
             $permissions,
             fn (string $permission): bool => ! $actor->can($permission),

@@ -13,6 +13,9 @@ class EditCourse extends EditRecord
 {
     protected static string $resource = CourseResource::class;
 
+    /** @var list<array<string, mixed>> */
+    private array $quizzesToSync = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -25,6 +28,7 @@ class EditCourse extends EditRecord
         $course = $this->courseRecord();
         $quizzes = $course->quizzes()->with('questions')->get();
         $data['course_quizzes'] = $quizzes->map(fn ($quiz) => [
+            'id' => $quiz->id,
             'title' => $quiz->title,
             'pass_score' => $quiz->pass_score,
             'is_required' => $quiz->is_required,
@@ -40,10 +44,21 @@ class EditCourse extends EditRecord
         return $data;
     }
 
+    /**
+     * Quizzes are not columns on the course, so they are taken out of the saved data and synced after the save.
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        // Filament repeater state is keyed by item id; the sync expects a positional list.
+        $this->quizzesToSync = array_values($data['course_quizzes'] ?? []);
+        unset($data['course_quizzes']);
+
+        return $data;
+    }
+
     protected function afterSave(): void
     {
-        $quizzes = $this->form->getState()['course_quizzes'] ?? [];
-        ListCourses::syncQuizzes($this->courseRecord(), $quizzes);
+        ListCourses::syncQuizzes($this->courseRecord(), $this->quizzesToSync);
     }
 
     private function courseRecord(): Course

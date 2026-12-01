@@ -302,8 +302,7 @@ describe("session subscription", () => {
               ends_at: "2026-12-31T00:00:00+00:00",
               over_limit: true,
               usage: {
-                employees: { used: "4", limit: 3, over_limit: true },
-                users: { used: 1, limit: null, over_limit: false },
+                users: { used: "4", limit: 3, over_limit: true },
               },
             },
           },
@@ -322,8 +321,7 @@ describe("session subscription", () => {
       ends_at: "2026-12-31T00:00:00+00:00",
       over_limit: true,
       usage: {
-        employees: { used: 4, limit: 3, over_limit: true },
-        users: { used: 1, limit: null, over_limit: false },
+        users: { used: 4, limit: 3, over_limit: true },
       },
     });
   });

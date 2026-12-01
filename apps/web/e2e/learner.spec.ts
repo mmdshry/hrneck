@@ -31,7 +31,7 @@ test.describe("Learner portal", () => {
         return { ok: false as const, step: "courses", status: coursesRes.status };
       }
 
-      const targetRes = await fetch("/api/v1/org/targets", {
+      const orgUserRes = await fetch("/api/v1/org/users", {
         method: "POST",
         credentials: "include",
         headers: headers({ "Content-Type": "application/json" }),
@@ -43,18 +43,18 @@ test.describe("Learner portal", () => {
           timezone: "UTC",
         }),
       });
-      let targetId: number | undefined;
-      if (targetRes.status === 201) {
-        targetId = (await targetRes.json()).data?.id;
+      let orgUserId: number | undefined;
+      if (orgUserRes.status === 201) {
+        orgUserId = (await orgUserRes.json()).data?.id;
       } else {
-        const existing = await fetch("/api/v1/org/targets?q=admin%40itneck.test", {
+        const existing = await fetch("/api/v1/org/users?q=admin%40itneck.test", {
           credentials: "include",
           headers: headers(),
         });
-        targetId = (await existing.json()).data?.[0]?.id;
+        orgUserId = (await existing.json()).data?.[0]?.id;
       }
-      if (!targetId) {
-        return { ok: false as const, step: "target", status: targetRes.status };
+      if (!orgUserId) {
+        return { ok: false as const, step: "user", status: orgUserRes.status };
       }
 
       const assignRes = await fetch("/api/v1/org/training/assign", {
@@ -63,7 +63,7 @@ test.describe("Learner portal", () => {
         headers: headers({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           course_id: courseId,
-          target_ids: [targetId],
+          org_user_ids: [orgUserId],
         }),
       });
       if (!assignRes.ok) {

@@ -7,7 +7,7 @@ import { SidebarLanguageRow } from "@/components/sidebar-language-row";
 import { buildPortalNav, type PortalNavLabels } from "@/lib/portal-nav";
 import type { SessionUser } from "@/lib/session";
 
-/** Employee area: same sidebar shell as /org, with the portal pages and permitted org menus. */
+/** User area: same sidebar shell as /org, with the portal pages and permitted org menus. */
 export function PortalChrome({ children }: { children: ReactNode }) {
   const t = useTranslations("nav");
 

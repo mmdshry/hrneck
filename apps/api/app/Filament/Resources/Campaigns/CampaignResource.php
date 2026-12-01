@@ -5,9 +5,9 @@ namespace App\Filament\Resources\Campaigns;
 use App\Domains\Campaigns\Actions\LaunchTrainingCampaign;
 use App\Domains\Campaigns\Actions\ResolveCampaignAudience;
 use App\Domains\Campaigns\Models\Campaign;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Concerns\RequiresFilamentTenant;
 use App\Filament\Resources\Campaigns\Pages\ManageCampaigns;
 use App\Filament\Support\AuditsFilamentMutation;
@@ -46,10 +46,10 @@ class CampaignResource extends Resource
                 ->multiple()
                 ->options(fn () => Course::query()->orderBy('title')->pluck('title', 'id'))
                 ->required(),
-            Select::make('target_ids')
-                ->label('Targets')
+            Select::make('org_user_ids')
+                ->label('Users')
                 ->multiple()
-                ->options(fn () => Target::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
+                ->options(fn () => OrgUser::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
             Select::make('group_ids')
                 ->label('Groups')
                 ->multiple()
@@ -79,10 +79,10 @@ class CampaignResource extends Resource
                     ->icon('heroicon-o-play')
                     ->visible(fn (Campaign $record): bool => in_array($record->status, ['draft', 'scheduled'], true))
                     ->form([
-                        Select::make('target_ids')
-                            ->label('Targets')
+                        Select::make('org_user_ids')
+                            ->label('Users')
                             ->multiple()
-                            ->options(fn () => Target::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
+                            ->options(fn () => OrgUser::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
                         Select::make('group_ids')
                             ->label('Groups')
                             ->multiple()
@@ -90,7 +90,7 @@ class CampaignResource extends Resource
                     ])
                     ->action(function (Campaign $record, array $data): void {
                         $ids = app(ResolveCampaignAudience::class)->handle(
-                            $data['target_ids'] ?? [],
+                            $data['org_user_ids'] ?? [],
                             $data['group_ids'] ?? [],
                         );
                         app(LaunchTrainingCampaign::class)->handle(

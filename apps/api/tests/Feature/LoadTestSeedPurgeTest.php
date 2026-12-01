@@ -12,7 +12,7 @@ test('load test seed and purge round-trip with small scale', function () {
     Artisan::call('hrneck:seed-load-test', [
         '--orgs' => 1,
         '--per-org' => 5,
-        '--itneck-targets' => 10,
+        '--itneck-org-users' => 10,
         '--chunk' => 5,
     ]);
 
@@ -20,12 +20,12 @@ test('load test seed and purge round-trip with small scale', function () {
     expect(Tenant::query()->whereKey($slug)->exists())->toBeTrue();
 
     Tenancy::initialize(Tenant::query()->findOrFail($slug));
-    expect(DB::table('targets')->where('external_id', 'like', 'loadtest:%')->count())->toBe(5);
+    expect(DB::table('org_users')->where('external_id', 'like', 'loadtest:%')->count())->toBe(5);
     expect(DB::table('groups')->where('source', 'loadtest')->count())->toBeGreaterThan(0);
     Tenancy::end();
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    expect(DB::table('targets')->where('email', 'like', '%@loadtest.example')->count())->toBe(10);
+    expect(DB::table('org_users')->where('email', 'like', '%@loadtest.example')->count())->toBe(10);
     Tenancy::end();
 
     Artisan::call('hrneck:purge-load-test', ['--force' => true]);
@@ -33,7 +33,7 @@ test('load test seed and purge round-trip with small scale', function () {
     expect(Tenant::query()->whereKey($slug)->exists())->toBeFalse();
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
-    expect(DB::table('targets')->where('email', 'like', '%@loadtest.example')->count())->toBe(0);
+    expect(DB::table('org_users')->where('email', 'like', '%@loadtest.example')->count())->toBe(0);
     expect(DB::table('groups')->where('source', 'loadtest')->count())->toBe(0);
     Tenancy::end();
 

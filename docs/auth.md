@@ -20,12 +20,13 @@ Sign-in is tied to an address. The same email can have a separate login in each 
 
 | Who | Address | Request body |
 |-----|---------|--------------|
-| Organization members (employees, org admins) | `https://{slug}.{base}/login`, for example `https://itneck.hrneck.com/login` | `tenant`: the slug |
+| Organization members (users, org admins) | `https://{slug}.{base}/login`, for example `https://itneck.hrneck.com/login` | `tenant`: the slug |
 | Platform staff | `https://app.{base}/login` (the staff host, `STAFF_HOST`) | `scope`: `"platform"` |
 | Main site (`{base}`, `www`, `localhost`, `127.0.0.1`) | Organization finder only, no password form | none |
 
 - `POST /api/v1/auth/login` without `tenant` (and without `scope: "platform"`) is rejected with 422 on `tenant` (`auth.tenant_required`). An unknown slug is rejected with 422 `auth.tenant_not_found`.
 - A platform staff login on an organization address is refused, and an organization login on the staff host is refused too.
+- A platform super admin email (see [Platform super admin identity](#platform-super-admin-identity)) signs in on the staff host only. A password sent to an organization address for that email is refused with 422 on `email` (`auth.platform_super_admin_staff_host`), and SSO refuses it too. Its organization logins with the same email are not used to sign in.
 - The main site `/login` shows the organization finder. It calls `GET /api/v1/auth/organizations/{slug}` (throttled by `org-lookup`). A known organization returns `{ data: { tenant_id, name, login_url } }`, and an unknown one returns 404. The finder then sends the browser to `login_url`. `/login/forgot` on the main site redirects to `/login`.
 - Every email to an organization member links to that organization's own address and ends with a "Sign in to your organization" line. The address comes from `TenantAddress`: the domain registered for the tenant, or `{slug}.{TENANCY_BASE_DOMAIN}`. Platform emails use the staff host. The scheme and port follow `FRONTEND_URL`.
 - `STAFF_HOST` (default `app.{TENANCY_BASE_DOMAIN}`) is the only host platform staff sign in on.
@@ -70,7 +71,7 @@ One person can belong to several organizations. Two shapes are supported, and th
 - A membership of this login: `POST /api/v1/auth/orgs/{tenant}/enter`. No password.
 - Another login with the same email: `POST /api/v1/auth/orgs/{tenant}/switch` with `{ password }`. That login's password is required again, and so is its MFA. The response is either the user, or `mfa_required` and `challenge_token`, which finish with the same second-factor endpoints. Platform staff cannot switch this way. The endpoint is throttled by `auth-login`.
 
-Switching replaces the session with the target login's session. The browser then opens the organization's own subdomain (`tenantWorkspaceUrl`). `SESSION_DOMAIN=.hrneck.test` shares the cookie across tenant subdomains. Local `.env` keeps `SESSION_DOMAIN=null`, so each subdomain has its own session and its own active organization.
+Switching replaces the session with the selected login's session. The browser then opens the organization's own subdomain (`tenantWorkspaceUrl`). `SESSION_DOMAIN=.hrneck.test` shares the cookie across tenant subdomains. Local `.env` keeps `SESSION_DOMAIN=null`, so each subdomain has its own session and its own active organization.
 
 ## MFA
 
@@ -187,11 +188,24 @@ Code: [`SsoController`](../apps/api/app/Http/Controllers/Api/V1/SsoController.ph
 Platform staff keep their own identity. To operate a tenant in Next `/org`:
 
 1. `POST /api/v1/msp/tenants/{id}/enter` stores `staff_tenant_id` in the session
-2. Org API calls with matching `X-Tenant` succeed (`EnsureOrgMembership` + `Gate::before` only when `StaffTenant::matches(tenant('id'))`)
+2. Org API calls with matching `X-Tenant` succeed (`EnsureOrgMembership` + `Gate::before` only when `StaffTenant::matches(tenant('id'))`, or for the platform super admin identity below)
 3. `Gate::before` never elevates `viewHorizon` / `viewTelescope`
 4. `POST /api/v1/msp/tenants/leave` clears context
 
 MSP UI “Open tenant admin” performs enter before navigating. Org shell shows an exit banner while `acting_in_tenant` is true.
+
+Other platform staff (for example `platform_agent`) keep this entered-tenant rule: once they leave, org APIs for that tenant return 403.
+
+### Platform super admin identity
+
+An email that has a platform account with the global `platform_super_admin` role is a platform super admin identity. The identity is the email, so it covers the platform account and every organization login that uses the same email.
+
+- Its organization roles and permissions are ignored in every organization. The identity always holds the platform super admin role.
+- `GET /api/v1/auth/me` returns `roles: ["platform_super_admin"]`, `is_platform_staff: true`, and the full `OrgPermissionCatalog::all()` list, in every organization. This holds even when the login has its own membership or org roles.
+- Org APIs, `Gate::before`, realtime channels, and the assistant allow it in any organization, without `POST /api/v1/msp/tenants/{id}/enter`. It can also assign org roles such as `org_admin` without entering.
+- The rule is applied when a request is checked. It does not change memberships or role rows. The organization logins keep their stored roles on disk.
+- The first access to an organization without entering it is written once per session to the tenant activity log as `platform_super_admin_tenant_access` (log name `msp`), so entering-less access is visible in the audit log.
+- Sign-in follows [Where to sign in](#where-to-sign-in): the password is accepted only on the staff host.
 
 While acting in a tenant, `permissions` on `/api/v1/auth/me` is the Gate-equivalent list from `OrgPermissionCatalog::staffTenantPermissionsFor()`:
 

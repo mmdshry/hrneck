@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, ensureCsrf } from "@/lib/api";
+import { AVATAR_MAX_BYTES, checkUploadSize, formatUploadSize } from "@/lib/uploads";
 import { resolveTenant } from "@/lib/tenant";
 
 type AvatarUploaderProps = {
   name?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
-  /** POST/DELETE endpoint, e.g. /api/v1/auth/avatar or /api/v1/org/targets/3/avatar */
+  /** POST/DELETE endpoint, e.g. /api/v1/auth/avatar or /api/v1/org/users/3/avatar */
   endpoint: string;
   /** Include X-Tenant for org endpoints */
   withTenant?: boolean;
@@ -48,6 +50,7 @@ export function AvatarUploader({
   disabled = false,
 }: AvatarUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const tUploads = useTranslations("uploads");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(avatarUrl ?? null);
@@ -107,7 +110,14 @@ export function AvatarUploader({
       disabled={disabled || busy}
       onChange={(e) => {
         const file = e.target.files?.[0];
-        if (file) void upload(file);
+        if (!file) return;
+        const check = checkUploadSize(file, AVATAR_MAX_BYTES);
+        if (!check.ok) {
+          e.target.value = "";
+          setError(tUploads("tooLarge", { size: formatUploadSize(check.maxBytes) }));
+          return;
+        }
+        void upload(file);
       }}
     />
   );
@@ -134,6 +144,9 @@ export function AvatarUploader({
           Remove
         </Button>
       ) : null}
+      <p className="w-full text-xs text-[var(--muted-foreground)]">
+        {tUploads("maxSizeHint", { size: formatUploadSize(AVATAR_MAX_BYTES) })}
+      </p>
     </div>
   );
 

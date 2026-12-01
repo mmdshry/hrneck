@@ -56,11 +56,11 @@ describe("moveCourseId", () => {
 });
 
 describe("reorderCourseId", () => {
-  it("moves a dragged course down to the position of the target", () => {
+  it("moves a dragged course down to the position of the user", () => {
     expect(reorderCourseId([1, 2, 3, 4], 1, 3)).toEqual([2, 3, 1, 4]);
   });
 
-  it("moves a dragged course up to the position of the target", () => {
+  it("moves a dragged course up to the position of the user", () => {
     expect(reorderCourseId([1, 2, 3, 4], 4, 2)).toEqual([1, 4, 2, 3]);
   });
 

@@ -138,6 +138,7 @@ export const LocationSelect = forwardRef<HTMLInputElement, LocationSelectProps>(
             id={listId}
             role="listbox"
             className="mt-1 max-h-60 w-full overflow-y-auto overscroll-contain rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] py-1 shadow-[var(--shadow-sm)]"
+            onMouseDown={(event) => event.preventDefault()}
           >
             {options.map((city, index) => {
               const active = index === activeIndex;

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   AudiencePicker,
   type AudienceGroup,
-  type AudienceTarget,
+  type AudienceOrgUser,
 } from "@/app/org/training/audience-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -21,7 +21,7 @@ type AssignMode = "template" | "pack";
 type ConnectChecklistWizardProps = {
   templates: ChecklistTemplate[];
   packs: ChecklistPack[];
-  targets: AudienceTarget[];
+  orgUsers: AudienceOrgUser[];
   groups: AudienceGroup[];
   onConnected: () => Promise<void>;
   onClose: () => void;
@@ -30,7 +30,7 @@ type ConnectChecklistWizardProps = {
 export function ConnectChecklistWizard({
   templates,
   packs,
-  targets,
+  orgUsers,
   groups,
   onConnected,
   onClose,
@@ -42,7 +42,7 @@ export function ConnectChecklistWizard({
   const [assignMode, setAssignMode] = useState<AssignMode>("template");
   const [templateId, setTemplateId] = useState<number | "">(templates[0]?.id ?? "");
   const [packId, setPackId] = useState<number | "">(packs[0]?.id ?? "");
-  const [selectedTargetIds, setSelectedTargetIds] = useState<number[]>([]);
+  const [selectedOrgUserIds, setSelectedOrgUserIds] = useState<number[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
 
   const sourceName =
@@ -111,11 +111,11 @@ export function ConnectChecklistWizard({
       title: t("audienceStep"),
       render: () => (
         <AudiencePicker
-          targets={targets}
+          orgUsers={orgUsers}
           groups={groups}
-          selectedTargetIds={selectedTargetIds}
+          selectedOrgUserIds={selectedOrgUserIds}
           selectedGroupIds={selectedGroupIds}
-          onChangeTargets={setSelectedTargetIds}
+          onChangeOrgUsers={setSelectedOrgUserIds}
           onChangeGroups={setSelectedGroupIds}
         />
       ),
@@ -132,7 +132,7 @@ export function ConnectChecklistWizard({
             <dd>{sourceName ?? tCommon("emDash")}</dd>
           </dl>
           <ul className="list-disc space-y-1 ps-5">
-            <li>{t("employeesSelected", { count: selectedTargetIds.length })}</li>
+            <li>{t("orgUsersSelected", { count: selectedOrgUserIds.length })}</li>
             <li>{t("groupsSelected", { count: selectedGroupIds.length })}</li>
           </ul>
         </div>
@@ -149,7 +149,7 @@ export function ConnectChecklistWizard({
           tenant: resolveTenant(),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            target_ids: selectedTargetIds,
+            org_user_ids: selectedOrgUserIds,
             group_ids: selectedGroupIds,
           }),
         });
@@ -161,7 +161,7 @@ export function ConnectChecklistWizard({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             template_id: templateId,
-            target_ids: selectedTargetIds,
+            org_user_ids: selectedOrgUserIds,
             group_ids: selectedGroupIds,
           }),
         });
@@ -185,7 +185,7 @@ export function ConnectChecklistWizard({
       onSubmit={onSubmit}
       labels={wizardLabels}
       size="xl"
-      isDirty={selectedTargetIds.length > 0 || selectedGroupIds.length > 0}
+      isDirty={selectedOrgUserIds.length > 0 || selectedGroupIds.length > 0}
     />
   );
 }

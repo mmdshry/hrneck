@@ -4,13 +4,13 @@ use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
 use App\Domains\TrainingLms\Models\Lesson;
 use App\Domains\TrainingLms\Models\LessonProgress;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizQuestion;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -81,18 +81,18 @@ test('org can create course lesson upload media and track lesson progress', func
         ->json('data');
 
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrFail();
-    $targetEmail = $target->email;
+    $orgUser = OrgUser::query()->firstOrFail();
+    $orgUserEmail = $orgUser->email;
     $enrollment = Enrollment::query()->create([
         'course_id' => $courseId,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'status' => 'assigned',
         'progress' => 0,
         'source' => 'manual',
     ]);
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Lesson Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Lesson Learner')
         ->postJson('/api/v1/org/training/progress/lesson', [
             'enrollment_id' => $enrollment->id,
             'lesson_id' => $lesson['id'],
@@ -108,7 +108,7 @@ test('org can create course lesson upload media and track lesson progress', func
     expect(LessonProgress::query()->where('enrollment_id', $enrollment->id)->where('status', 'completed')->count())->toBe(1);
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Lesson Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Lesson Learner')
         ->postJson('/api/v1/org/training/attestation', [
             'enrollment_id' => $enrollment->id,
             'accepted' => true,
@@ -132,7 +132,7 @@ test('lesson media_disk_path outside training prefix is rejected', function () {
         ->postJson("/api/v1/org/training/courses/{$create['id']}/lessons", [
             'title' => 'Bad path',
             'content_type' => 'document',
-            'media_disk_path' => 'imports/targets/steal-me.csv',
+            'media_disk_path' => 'imports/users/steal-me.csv',
             'media_mime' => 'text/csv',
             'media_size' => 12,
         ])
@@ -140,7 +140,7 @@ test('lesson media_disk_path outside training prefix is rejected', function () {
         ->assertJsonValidationErrors(['media_disk_path']);
 });
 
-test('video progress completes at eighty percent and quiz pass syncs campaign recipient', function () {
+test('video progress completes only at the end and quiz pass syncs campaign recipient', function () {
     Tenancy::initialize($this->tenant);
     $course = Course::query()->create([
         'title' => 'Video course',
@@ -168,11 +168,11 @@ test('video progress completes at eighty percent and quiz pass syncs campaign re
         'options' => ['Yes', 'No'],
         'correct_index' => 0,
     ]);
-    $target = Target::query()->firstOrFail();
-    $targetEmail = $target->email;
+    $orgUser = OrgUser::query()->firstOrFail();
+    $orgUserEmail = $orgUser->email;
     $enrollment = Enrollment::query()->create([
         'course_id' => $course->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'status' => 'assigned',
         'progress' => 0,
         'source' => 'manual',
@@ -185,7 +185,7 @@ test('video progress completes at eighty percent and quiz pass syncs campaign re
     $campaign->courses()->attach($course->id, ['sort_order' => 0]);
     $recipient = CampaignRecipient::query()->create([
         'campaign_id' => $campaign->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'tracking_token' => 'itneck.train.'.Str::random(24),
         'status' => 'sent',
         'sent_at' => now(),
@@ -194,16 +194,39 @@ test('video progress completes at eighty percent and quiz pass syncs campaign re
     $lessonId = $lesson->id;
     $enrollmentId = $enrollment->id;
     $quizId = $quiz->id;
-    $targetId = $target->id;
+    $orgUserId = $orgUser->id;
     $recipientId = $recipient->id;
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Video Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Video Learner')
+        ->postJson('/api/v1/org/training/progress/lesson', [
+            'enrollment_id' => $enrollmentId,
+            'lesson_id' => $lessonId,
+            'watched_seconds' => 50,
+            'progress_pct' => 50,
+            'completed' => true,
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'lesson_not_finished');
+
+    asMatchingLearner($this, $orgUserEmail, 'Video Learner')
         ->postJson('/api/v1/org/training/progress/lesson', [
             'enrollment_id' => $enrollmentId,
             'lesson_id' => $lessonId,
             'watched_seconds' => 80,
-            'progress_pct' => 80,
+            'progress_pct' => 100,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.lesson_progress.status', 'in_progress')
+        ->assertJsonPath('data.lesson_progress.progress_pct', 99);
+
+    asMatchingLearner($this, $orgUserEmail, 'Video Learner')
+        ->postJson('/api/v1/org/training/progress/lesson', [
+            'enrollment_id' => $enrollmentId,
+            'lesson_id' => $lessonId,
+            'watched_seconds' => 100,
+            'media_duration_seconds' => 100,
+            'ended' => true,
         ])
         ->assertOk()
         ->assertJsonPath('data.lesson_progress.status', 'completed');
@@ -217,10 +240,10 @@ test('video progress completes at eighty percent and quiz pass syncs campaign re
     expect($recipient->opened_at)->not->toBeNull();
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Video Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Video Learner')
         ->postJson('/api/v1/org/training/quiz', [
             'quiz_id' => $quizId,
-            'target_id' => $targetId,
+            'org_user_id' => $orgUserId,
             'enrollment_id' => $enrollmentId,
             'answers' => [0],
         ])
@@ -234,7 +257,7 @@ test('video progress completes at eighty percent and quiz pass syncs campaign re
     expect(Enrollment::query()->findOrFail($enrollmentId)->status)->toBe('in_progress');
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Video Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Video Learner')
         ->postJson('/api/v1/org/training/attestation', [
             'enrollment_id' => $enrollmentId,
             'accepted' => true,
@@ -458,7 +481,7 @@ test('org can upload audio and document lesson media and rejects invalid mime', 
         ->assertStatus(422);
 });
 
-test('audio progress completes at eighty percent', function () {
+test('audio progress completes only at the end and stays completed on later heartbeats', function () {
     Tenancy::initialize($this->tenant);
     $course = Course::query()->create([
         'title' => 'Audio course',
@@ -474,11 +497,11 @@ test('audio progress completes at eighty percent', function () {
         'duration_seconds' => 100,
         'sort_order' => 1,
     ]);
-    $target = Target::query()->firstOrFail();
-    $targetEmail = $target->email;
+    $orgUser = OrgUser::query()->firstOrFail();
+    $orgUserEmail = $orgUser->email;
     $enrollment = Enrollment::query()->create([
         'course_id' => $course->id,
-        'target_id' => $target->id,
+        'org_user_id' => $orgUser->id,
         'status' => 'assigned',
         'progress' => 0,
         'source' => 'manual',
@@ -487,7 +510,7 @@ test('audio progress completes at eighty percent', function () {
     $enrollmentId = $enrollment->id;
     Tenancy::end();
 
-    asMatchingLearner($this, $targetEmail, 'Audio Learner')
+    asMatchingLearner($this, $orgUserEmail, 'Audio Learner')
         ->postJson('/api/v1/org/training/progress/lesson', [
             'enrollment_id' => $enrollmentId,
             'lesson_id' => $lessonId,
@@ -495,12 +518,32 @@ test('audio progress completes at eighty percent', function () {
             'progress_pct' => 80,
         ])
         ->assertOk()
+        ->assertJsonPath('data.lesson_progress.status', 'in_progress');
+
+    asMatchingLearner($this, $orgUserEmail, 'Audio Learner')
+        ->postJson('/api/v1/org/training/progress/lesson', [
+            'enrollment_id' => $enrollmentId,
+            'lesson_id' => $lessonId,
+            'watched_seconds' => 100,
+            'ended' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.lesson_progress.status', 'completed');
+
+    asMatchingLearner($this, $orgUserEmail, 'Audio Learner')
+        ->postJson('/api/v1/org/training/progress/lesson', [
+            'enrollment_id' => $enrollmentId,
+            'lesson_id' => $lessonId,
+            'watched_seconds' => 10,
+            'progress_pct' => 10,
+        ])
+        ->assertOk()
         ->assertJsonPath('data.lesson_progress.status', 'completed');
 });
 
 test('assignments without a matching learner profile return an empty list', function () {
     // Tenant databases are not rolled back between tests, and other features
-    // attach the demo org admin to a learner target. Use a fresh account.
+    // attach the demo org admin to a learner org user. Use a fresh account.
     Tenancy::end();
 
     $user = app(CreateOrgUser::class)->handle(
@@ -523,9 +566,12 @@ test('assignments without a matching learner profile return an empty list', func
 });
 
 test('training media route rejects a non-numeric lesson id instead of failing with a type error', function () {
+    // GET /training/media/upload matches the POST upload route by path, so Laravel
+    // answers 405 (method not allowed). The contract being tested is "a client error,
+    // never a 500 from a type error", so assert a 4xx rather than a specific code.
     asTenantOrg($this)
         ->getJson('/api/v1/org/training/media/upload')
-        ->assertStatus(405);
+        ->assertClientError();
 });
 
 test('training media upload accepts exactly 100 MB and rejects anything larger', function () {

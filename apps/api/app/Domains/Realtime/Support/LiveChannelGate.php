@@ -4,7 +4,6 @@ namespace App\Domains\Realtime\Support;
 
 use App\Models\Tenant;
 use App\Models\User;
-use App\Support\StaffTenant;
 
 final class LiveChannelGate
 {
@@ -23,12 +22,16 @@ final class LiveChannelGate
             return false;
         }
 
-        if ($user->isPlatformStaff() && StaffTenant::matches($tenantId)) {
+        if ($user->canActInTenantAsPlatformStaff($tenantId)) {
             return true;
         }
 
         if ($user->tenant_id !== $tenantId) {
             return false;
+        }
+
+        if (in_array($topic, LiveTopics::memberTopics(), true)) {
+            return true;
         }
 
         $permissions = LiveTopics::permissionsFor($topic);

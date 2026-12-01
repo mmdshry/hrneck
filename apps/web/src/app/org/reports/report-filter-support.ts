@@ -13,11 +13,12 @@ const FILTER_SUPPORT: Record<ReportTab, ReportFilterSupport> = {
   overview: { department: true, dateRange: true },
   company: { department: true, dateRange: false },
   users: { department: true, dateRange: false },
-  targets: { department: true, dateRange: false },
   campaigns: { department: true, dateRange: true },
   training: { department: true, dateRange: true },
   checklists: { department: true, dateRange: true },
   ticketing: { department: true, dateRange: true },
+  // PDF archives are period-based (monthly or quarterly keys), so no shared filter applies.
+  archives: { department: false, dateRange: false },
 };
 
 export function filterSupportForTab(tab: ReportTab): ReportFilterSupport {

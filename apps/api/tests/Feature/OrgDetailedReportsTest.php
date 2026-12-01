@@ -1,8 +1,8 @@
 <?php
 
 use App\Domains\AnalyticsReporting\Actions\BuildOrgDetailedReport;
-use App\Domains\TargetsGroups\Models\Department;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Department;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
@@ -28,7 +28,7 @@ test('org admin can load detailed reports overview', function () {
                     'completed_pct',
                     'no_action_pct',
                     'enrollments',
-                    'active_employees',
+                    'active_org_users',
                 ],
                 'blocks' => [
                     'training' => [
@@ -56,12 +56,12 @@ test('org admin can load detailed reports overview', function () {
                         'opened_pct',
                         'completed_pct',
                         'no_action_pct',
-                        'active_employees',
+                        'active_org_users',
                     ],
                 ],
                 'counts' => [
                     'users',
-                    'targets',
+                    'org_users',
                     'groups',
                     'campaigns',
                     'enrollments',
@@ -95,21 +95,21 @@ test('org admin can load campaign summary funnel', function () {
                 'opened_pct',
                 'completed_pct',
                 'no_action_pct',
-                'active_employees',
+                'active_org_users',
             ],
         ])
         ->assertJsonMissingPath('data.click_rate')
         ->assertJsonMissingPath('data.clicked');
 });
 
-test('org admin can paginate targets report section', function () {
+test('org admin can paginate org users report section', function () {
     $user = orgAdmin();
 
     $response = $this->actingAs($user)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/reports/detailed/targets?per_page=10&page=1')
+        ->getJson('/api/v1/org/reports/detailed/org_users?per_page=10&page=1')
         ->assertOk()
-        ->assertJsonPath('data.section', 'targets')
+        ->assertJsonPath('data.section', 'org_users')
         ->assertJsonStructure([
             'data' => [
                 'section',
@@ -128,12 +128,12 @@ test('org admin can paginate targets report section', function () {
         ->and($response->json('data.data'))->toBeArray();
 });
 
-test('org admin can download targets report csv', function () {
+test('org admin can download org users report csv', function () {
     $user = orgAdmin();
 
     $response = $this->actingAs($user)
         ->withHeader('X-Tenant', 'itneck')
-        ->get('/api/v1/org/reports/detailed/targets/csv')
+        ->get('/api/v1/org/reports/detailed/org_users/csv')
         ->assertOk()
         ->assertHeader('X-Report-Truncated', '0');
 
@@ -199,7 +199,7 @@ test('detailed csv sections include the date and name columns shown on screen', 
     }
 });
 
-test('targets csv flags truncation once it exceeds the row cap', function () {
+test('org users csv flags truncation once it exceeds the row cap', function () {
     $rows = [];
     $now = now()->toDateTimeString();
     for ($i = 1; $i <= BuildOrgDetailedReport::CSV_ROW_CAP + 1; $i++) {
@@ -216,13 +216,13 @@ test('targets csv flags truncation once it exceeds the row cap', function () {
 
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
     foreach (array_chunk($rows, 500) as $chunk) {
-        Target::query()->insert($chunk);
+        OrgUser::query()->insert($chunk);
     }
     Tenancy::end();
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
-        ->get('/api/v1/org/reports/detailed/targets/csv')
+        ->get('/api/v1/org/reports/detailed/org_users/csv')
         ->assertOk()
         ->assertHeader('X-Report-Truncated', '1');
 });

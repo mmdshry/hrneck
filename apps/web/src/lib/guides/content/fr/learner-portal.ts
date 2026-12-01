@@ -4,7 +4,7 @@ export const learnerPortalGuide: GuideModule = {
   slug: "learner-portal",
   title: "Portail apprenant",
   summary:
-    "Terminez les cours assignés, regardez les leçons avec temps de visionnage enregistré, passez les quiz et suivez les notifications de formation depuis votre tableau de bord employé sur /portal.",
+    "Terminez les cours assignés, regardez les leçons avec temps de visionnage enregistré, passez les quiz et suivez les notifications de formation depuis votre tableau de bord utilisateur sur /portal.",
   keywords: [
     "apprenant",
     "learn",
@@ -18,7 +18,7 @@ export const learnerPortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal",
   overview:
-    "Les employés arrivent sur leur tableau de bord /portal après la connexion. Mes cours liste la formation de sensibilisation à la sécurité qui leur est assignée : les opérateurs assignent des cours depuis /org/training, et les apprenants ouvrent chaque cours pour voir les leçons, lire les articles, regarder la vidéo téléversée ou intégrée (le temps de visionnage est reporté), ouvrir les PDF, marquer les leçons comme terminées et passer les quiz avec scores de réussite, indicateurs optionnels, compte à rebours et réponses en dissertation. Le même tableau de bord mène à Mes tickets et à la Base de connaissances. Les checklists RH n'apparaissent jamais ici. La cloche de notifications affiche les événements training_assigned avec des liens profonds vers /portal. Le forfait peut désactiver Mes cours ; le reste du tableau de bord continue de fonctionner.",
+    "Les utilisateurs arrivent sur leur tableau de bord /portal après la connexion. Mes cours liste la formation de sensibilisation à la sécurité qui leur est assignée : les opérateurs assignent des cours depuis /org/training, et les apprenants ouvrent chaque cours pour voir les leçons, lire les articles, regarder la vidéo téléversée ou intégrée (le temps de visionnage est reporté), ouvrir les PDF, marquer les leçons comme terminées et passer les quiz avec scores de réussite, indicateurs optionnels, compte à rebours et réponses en dissertation. Le même tableau de bord mène à Mes tickets et à la Base de connaissances. Les checklists RH n'apparaissent jamais ici. La cloche de notifications affiche les événements training_assigned avec des liens profonds vers /portal. Le forfait peut désactiver Mes cours ; le reste du tableau de bord continue de fonctionner.",
   example: {
     title: "Un analyste finance termine Phishing Essentials",
     narrative:
@@ -54,7 +54,7 @@ export const learnerPortalGuide: GuideModule = {
       steps: [
         {
           title: "Pas de checklists RH",
-          body: "Les formulaires d'intégration/de départ sont réservés aux admins sous /org/checklists. Les employés sont des enregistrements de public ; les instances de checklist sont remplies par les opérateurs RH.",
+          body: "Les formulaires d'intégration/de départ sont réservés aux admins sous /org/checklists. Les utilisateurs sont des enregistrements de public ; les instances de checklist sont remplies par les opérateurs RH.",
         },
         {
           title: "Pas de barre latérale admin org",

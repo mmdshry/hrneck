@@ -8,6 +8,17 @@ use RuntimeException;
 final class ConvertUploadedImageToWebp
 {
     /**
+     * True when handle() would decode the file as a raster image (and so read it into memory).
+     */
+    public function isConvertibleImage(UploadedFile $file): bool
+    {
+        $mime = strtolower((string) ($file->getMimeType() ?: $file->getClientMimeType() ?: ''));
+        $extension = strtolower($file->getClientOriginalExtension() ?: pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION) ?: '');
+
+        return $this->isRasterImage($mime, $extension);
+    }
+
+    /**
      * @return array{contents: string, extension: string, mime: string, converted: bool}
      */
     public function handle(UploadedFile $file): array

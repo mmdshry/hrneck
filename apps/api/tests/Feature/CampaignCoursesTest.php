@@ -5,10 +5,10 @@ use App\Domains\Campaigns\Models\CampaignRecipient;
 use App\Domains\Campaigns\Models\TrainingAssignment;
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
 use App\Domains\TrainingLms\Models\Lesson;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Mail\Transport\ArrayTransport;
@@ -45,19 +45,19 @@ function campaignCoursesCreateCourse(string $label): array
 }
 
 /**
- * Two courses (each with one lesson) and the seeded learner target.
+ * Two courses (each with one lesson) and the seeded learner user.
  *
- * @return array{first: array{id: int, title: string, lesson: int}, second: array{id: int, title: string, lesson: int}, target: array{id: int, email: string}}
+ * @return array{first: array{id: int, title: string, lesson: int}, second: array{id: int, title: string, lesson: int}, org_user: array{id: int, email: string}}
  */
 function campaignCoursesFixture(): array
 {
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
 
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     $fixture = [
         'first' => campaignCoursesCreateCourse('Policy'),
         'second' => campaignCoursesCreateCourse('Safety'),
-        'target' => ['id' => (int) $target->id, 'email' => (string) $target->email],
+        'org_user' => ['id' => (int) $orgUser->id, 'email' => (string) $orgUser->email],
     ];
 
     Tenancy::end();
@@ -70,7 +70,7 @@ function campaignCoursesFixture(): array
  *
  * @param  list<int>  $courseIds
  */
-function campaignCoursesCreate($test, array $courseIds, int $targetId, bool $launch): int
+function campaignCoursesCreate($test, array $courseIds, int $orgUserId, bool $launch): int
 {
     return (int) $test->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
@@ -78,20 +78,20 @@ function campaignCoursesCreate($test, array $courseIds, int $targetId, bool $lau
             'name' => 'Course list '.Str::lower(Str::random(8)),
             'type' => 'training',
             'course_ids' => $courseIds,
-            'target_ids' => [$targetId],
+            'org_user_ids' => [$orgUserId],
             'launch' => $launch,
         ])
         ->assertCreated()
         ->json('data.id');
 }
 
-function campaignCoursesEnrollmentId(int $courseId, int $targetId): int
+function campaignCoursesEnrollmentId(int $courseId, int $orgUserId): int
 {
     Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
 
     $id = (int) Enrollment::query()
         ->where('course_id', $courseId)
-        ->where('target_id', $targetId)
+        ->where('org_user_id', $orgUserId)
         ->value('id');
 
     Tenancy::end();
@@ -155,7 +155,7 @@ function campaignCoursesMailTo(string $address): array
 
 test('courses can be attached, reordered and detached while the campaign is a draft', function () {
     $fixture = campaignCoursesFixture();
-    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['target']['id'], launch: false);
+    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['org_user']['id'], launch: false);
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
@@ -190,7 +190,7 @@ test('a new campaign keeps its course_ids in the submitted order and still accep
             'name' => 'Ordered '.Str::lower(Str::random(6)),
             'type' => 'training',
             'course_ids' => [$fixture['second']['id'], $fixture['first']['id']],
-            'target_ids' => [$fixture['target']['id']],
+            'org_user_ids' => [$fixture['org_user']['id']],
             'launch' => false,
         ])
         ->assertCreated()
@@ -203,7 +203,7 @@ test('a new campaign keeps its course_ids in the submitted order and still accep
             'name' => 'Legacy single '.Str::lower(Str::random(6)),
             'type' => 'training',
             'course_id' => $fixture['first']['id'],
-            'target_ids' => [$fixture['target']['id']],
+            'org_user_ids' => [$fixture['org_user']['id']],
             'launch' => false,
         ])
         ->assertCreated()
@@ -213,7 +213,7 @@ test('a new campaign keeps its course_ids in the submitted order and still accep
 
 test('a reorder that drops or adds a course is rejected', function () {
     $fixture = campaignCoursesFixture();
-    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id'], $fixture['second']['id']], $fixture['target']['id'], launch: false);
+    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id'], $fixture['second']['id']], $fixture['org_user']['id'], launch: false);
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
@@ -226,7 +226,7 @@ test('a reorder that drops or adds a course is rejected', function () {
 
 test('a launched campaign refuses course changes', function () {
     $fixture = campaignCoursesFixture();
-    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['target']['id'], launch: true);
+    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['org_user']['id'], launch: true);
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
@@ -260,7 +260,7 @@ test('launching two courses enrolls the learner in both and queues one reminder 
     $campaignId = campaignCoursesCreate(
         $this,
         [$fixture['first']['id'], $fixture['second']['id']],
-        $fixture['target']['id'],
+        $fixture['org_user']['id'],
         launch: true,
     );
 
@@ -270,12 +270,12 @@ test('launching two courses enrolls the learner in both and queues one reminder 
         ->and(CampaignRecipient::query()->where('campaign_id', $campaignId)->value('status'))->toBe('sent')
         ->and(TrainingAssignment::query()->where('campaign_id', $campaignId)->count())->toBe(2)
         ->and(Enrollment::query()
-            ->where('target_id', $fixture['target']['id'])
+            ->where('org_user_id', $fixture['org_user']['id'])
             ->whereIn('course_id', [$fixture['first']['id'], $fixture['second']['id']])
             ->count())->toBe(2);
     Tenancy::end();
 
-    $reminders = campaignCoursesMailTo($fixture['target']['email']);
+    $reminders = campaignCoursesMailTo($fixture['org_user']['email']);
     expect($reminders)->toHaveCount(1);
 
     $body = (string) $reminders[0]->getTextBody();
@@ -288,12 +288,12 @@ test('a learner finishes a multi-course campaign only after every course is atte
     $campaignId = campaignCoursesCreate(
         $this,
         [$fixture['first']['id'], $fixture['second']['id']],
-        $fixture['target']['id'],
+        $fixture['org_user']['id'],
         launch: true,
     );
-    $learner = campaignCoursesLearner($fixture['target']['email']);
-    $firstEnrollment = campaignCoursesEnrollmentId($fixture['first']['id'], $fixture['target']['id']);
-    $secondEnrollment = campaignCoursesEnrollmentId($fixture['second']['id'], $fixture['target']['id']);
+    $learner = campaignCoursesLearner($fixture['org_user']['email']);
+    $firstEnrollment = campaignCoursesEnrollmentId($fixture['first']['id'], $fixture['org_user']['id']);
+    $secondEnrollment = campaignCoursesEnrollmentId($fixture['second']['id'], $fixture['org_user']['id']);
 
     campaignCoursesFinish($this, $learner, $firstEnrollment, $fixture['first']['lesson']);
 
@@ -312,7 +312,7 @@ test('a learner finishes a multi-course campaign only after every course is atte
 
 test('a course held by a campaign as a later course cannot be deleted until it is detached', function () {
     $fixture = campaignCoursesFixture();
-    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id'], $fixture['second']['id']], $fixture['target']['id'], launch: false);
+    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id'], $fixture['second']['id']], $fixture['org_user']['id'], launch: false);
 
     $this->actingAs(orgAdmin())
         ->withHeader('X-Tenant', 'itneck')
@@ -333,7 +333,7 @@ test('a course held by a campaign as a later course cannot be deleted until it i
 
 test('a learner cannot attach, reorder or detach campaign courses', function () {
     $fixture = campaignCoursesFixture();
-    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['target']['id'], launch: false);
+    $campaignId = campaignCoursesCreate($this, [$fixture['first']['id']], $fixture['org_user']['id'], launch: false);
 
     $learner = app(CreateOrgUser::class)->handle(
         'itneck',

@@ -30,7 +30,7 @@ import {
 import { hasAnyPermission, hasPermission } from "@/lib/session";
 import { matchesCells } from "@/lib/table-filter";
 import { resolveTenant } from "@/lib/tenant";
-import { type AudienceGroup, type AudienceTarget } from "../audience-picker";
+import { type AudienceGroup, type AudienceOrgUser } from "../audience-picker";
 import { assignAudiencePayload, type AssignDraft } from "../training-assign-draft";
 import { formatTs } from "../training-shared";
 import {
@@ -92,7 +92,7 @@ type TrainingCampaignsPayload = {
   dash: Dash;
   campaigns: Campaign[];
   courses: Course[];
-  targets: AudienceTarget[];
+  org_users: AudienceOrgUser[];
   groups: AudienceGroup[];
 };
 
@@ -100,8 +100,8 @@ const CANCELABLE_STATUSES = new Set(["draft", "scheduled", "running"]);
 const ARCHIVE_VIA_DELETE = new Set(["running", "completed"]);
 const ARCHIVE_VIA_PATCH = new Set(["draft", "scheduled", "cancelled"]);
 
-/** Pointer position wins when it is over a target; otherwise fall back to the closest one. */
-const preferPointerTargets: CollisionDetection = (args) => {
+/** Pointer position wins when it is over a user; otherwise fall back to the closest one. */
+const preferPointerOrgUsers: CollisionDetection = (args) => {
   const pointerHits = pointerWithin(args);
   return pointerHits.length > 0 ? pointerHits : closestCenter(args);
 };
@@ -135,7 +135,7 @@ export function TrainingCampaignsClient() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [targets, setTargets] = useState<AudienceTarget[]>([]);
+  const [orgUsers, setOrgUsers] = useState<AudienceOrgUser[]>([]);
   const [groups, setGroups] = useState<AudienceGroup[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [activeDragLabel, setActiveDragLabel] = useState<string | null>(null);
@@ -181,12 +181,12 @@ export function TrainingCampaignsClient() {
     (
       nextDash: Dash | null,
       nextCourses: Course[],
-      nextTargets: AudienceTarget[],
+      nextOrgUsers: AudienceOrgUser[],
       nextGroups: AudienceGroup[],
     ) => {
       setDash(nextDash);
       setCourses(nextCourses);
-      setTargets(nextTargets);
+      setOrgUsers(nextOrgUsers);
       setGroups(nextGroups);
     },
     [],
@@ -197,7 +197,7 @@ export function TrainingCampaignsClient() {
       applyAuxiliary(
         payload.dash ?? null,
         Array.isArray(payload.courses) ? payload.courses : [],
-        Array.isArray(payload.targets) ? payload.targets : [],
+        Array.isArray(payload.org_users) ? payload.org_users : [],
         Array.isArray(payload.groups) ? payload.groups : [],
       );
       setLiveCampaigns(Array.isArray(payload.campaigns) ? payload.campaigns : []);
@@ -220,14 +220,14 @@ export function TrainingCampaignsClient() {
           "org.campaigns.manage",
         ])
       : false;
-    const canTargets = me
-      ? hasAnyPermission(me, ["org.targets.view", "org.targets.manage"])
+    const canOrgUsers = me
+      ? hasAnyPermission(me, ["org.users.view", "org.users.manage"])
       : false;
     const canGroups = me
       ? hasAnyPermission(me, ["org.groups.view", "org.groups.manage"])
       : false;
     setCanManageCampaigns(canManage);
-    const [dashRes, coursesRes, targetsRes, groupsRes] = await Promise.all([
+    const [dashRes, coursesRes, orgUsersRes, groupsRes] = await Promise.all([
       canViewCampaigns
         ? apiOptional<{ data: Dash }>("/api/v1/org/campaigns/dashboard?type=training", {
             tenant: tenantSlug,
@@ -238,8 +238,8 @@ export function TrainingCampaignsClient() {
             tenant: tenantSlug,
           })
         : Promise.resolve(null),
-      canTargets
-        ? apiOptional(`/api/v1/org/targets?${paginationQuery(1, 500)}`, {
+      canOrgUsers
+        ? apiOptional(`/api/v1/org/users?${paginationQuery(1, 500)}`, {
             tenant: tenantSlug,
           })
         : Promise.resolve(null),
@@ -252,16 +252,16 @@ export function TrainingCampaignsClient() {
     const coursesParsed = coursesRes
       ? parsePaginatedResponse<Course>(coursesRes, 100)
       : { data: [] as Course[] };
-    const targetsParsed = targetsRes
-      ? parsePaginatedResponse<AudienceTarget>(targetsRes, 500)
-      : { data: [] as AudienceTarget[] };
+    const orgUsersParsed = orgUsersRes
+      ? parsePaginatedResponse<AudienceOrgUser>(orgUsersRes, 500)
+      : { data: [] as AudienceOrgUser[] };
     const groupsParsed = groupsRes
       ? parsePaginatedResponse<AudienceGroup>(groupsRes, 500)
       : { data: [] as AudienceGroup[] };
     applyAuxiliary(
       dashRes?.data ?? null,
       coursesParsed.data,
-      targetsParsed.data,
+      orgUsersParsed.data,
       groupsParsed.data,
     );
   }, [applyAuxiliary]);
@@ -559,13 +559,13 @@ export function TrainingCampaignsClient() {
   function handleDragEnd(event: DragEndEvent) {
     setActiveDragLabel(null);
     const source = parseDndId(String(event.active.id));
-    const target = event.over ? parseDndId(String(event.over.id)) : null;
-    if (!source || !target) return;
+    const orgUser = event.over ? parseDndId(String(event.over.id)) : null;
+    if (!source || !orgUser) return;
 
     if (source.type === "library") {
-      if (target.type === "cell" || target.type === "panel") {
-        void addCourseToCampaign(target.id, source.id);
-      } else if (target.type === "member") {
+      if (orgUser.type === "cell" || orgUser.type === "panel") {
+        void addCourseToCampaign(orgUser.id, source.id);
+      } else if (orgUser.type === "member") {
         void addCourseToCampaign(selectedCampaignId, source.id);
       }
       return;
@@ -573,11 +573,11 @@ export function TrainingCampaignsClient() {
 
     if (
       source.type === "member" &&
-      target.type === "member" &&
+      orgUser.type === "member" &&
       selectedCampaign &&
       selectedCampaignEditable
     ) {
-      const nextIds = reorderCourseId(courseIdsOf(selectedCampaign), source.id, target.id);
+      const nextIds = reorderCourseId(courseIdsOf(selectedCampaign), source.id, orgUser.id);
       void saveCourseOrder(selectedCampaign, nextIds);
     }
   }
@@ -689,7 +689,7 @@ export function TrainingCampaignsClient() {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={preferPointerTargets}
+      collisionDetection={preferPointerOrgUsers}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveDragLabel(null)}
@@ -862,7 +862,7 @@ export function TrainingCampaignsClient() {
           open={launchOpen}
           onOpenChange={setLaunchOpen}
           courses={courses}
-          targets={targets}
+          orgUsers={orgUsers}
           groups={groups}
           onLaunch={launchCampaign}
         />

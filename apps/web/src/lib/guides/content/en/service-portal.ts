@@ -16,9 +16,9 @@ export const servicePortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal/tickets",
   overview:
-    "The service portal is the employee-facing side of ticketing. Tenant access uses org.ticketing.portal—the seeded learner role includes only that permission—so paired employee Users can open /portal to list and submit tickets, add notes on their own requests, and browse published KB articles. Technicians still work the queue in /org/ticketing. The portal header always links My tickets, Knowledge base, and Learn; Technician appears only when the signed-in user also has org.ticketing.tickets or org.ticketing.admin (not for learner-only accounts).",
+    "The service portal is the user-facing side of ticketing. Tenant access uses org.ticketing.portal—the seeded learner role includes only that permission—so paired users can open /portal to list and submit tickets, add notes on their own requests, and browse published KB articles. Technicians still work the queue in /org/ticketing. The portal header always links My tickets, Knowledge base, and Learn; Technician appears only when the signed-in user also has org.ticketing.tickets or org.ticketing.admin (not for learner-only accounts).",
   example: {
-    title: "Employee reports a suspicious invoice",
+    title: "User reports a suspicious invoice",
     narrative:
       "Alex signs in with a learner account, opens /portal/tickets, submits “Suspicious invoice PDF” with a short description, later adds a note with a screenshot, then finds the published KB article “How to report phishing” under /portal/kb after the service desk converts INC-1842.",
   },
@@ -52,7 +52,7 @@ export const servicePortalGuide: GuideModule = {
       title: "Portal vs org queue",
       steps: [
         {
-          title: "Employees stay in /portal",
+          title: "Users stay in /portal",
           body: "Do not expect desk admin, bulk merge, SLA editors, or email readers in the portal—those are operator tools.",
         },
         {

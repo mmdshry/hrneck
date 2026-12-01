@@ -8,11 +8,11 @@ export const reportingGuide: GuideModule = {
   keywords: ["berichte", "pdf", "csv", "planen", "export", "analytics", "archiv"],
   openInAppHref: "/org/reports",
   overview:
-    "Berichte decken Zusammenfassungs-Dashboards plus detaillierte Tabs (Unternehmen, Benutzer, Targets, Kampagnen, Schulung, Checklisten, Ticketing) mit CSV-Download ab. Planen Sie monatliche/wöchentliche/vierteljährliche E-Mail-Berichte, exportieren Sie Quartals-PDFs aus der Kalender-UI und durchsuchen Sie Archive (nach sechs Monaten bereinigt).",
+    "Berichte decken Zusammenfassungs-Dashboards plus detaillierte Tabs (Unternehmen, Benutzer, Users, Kampagnen, Schulung, Checklisten, Ticketing) mit CSV-Download ab. Planen Sie monatliche/wöchentliche/vierteljährliche E-Mail-Berichte, exportieren Sie Quartals-PDFs aus der Kalender-UI und durchsuchen Sie Archive (nach sechs Monaten bereinigt).",
   example: {
     title: "Board-Pack für Q4",
     narrative:
-      "Am ersten Montag im Januar öffnet Mira Export, wählt Q4, erzeugt das DomPDF-Pack zu Schulungsabschluss und Risiko, lädt das Archiv herunter und bestätigt, dass die geplante vierteljährliche CSV auch an leadership@acme.test ging.",
+      "Am ersten Montag im Januar öffnet Mira den Reiter PDF unter Berichte, wählt Q4, erzeugt das DomPDF-Pack zu Schulungsabschluss und Risiko, lädt das Archiv herunter und bestätigt, dass die geplante vierteljährliche CSV auch an leadership@acme.test ging.",
   },
   steps: [
     {
@@ -32,7 +32,7 @@ export const reportingGuide: GuideModule = {
     {
       title: "Quartals-PDF exportieren",
       body: "Nutzen Sie den Exportkalender, um DomPDF-Archive zu erzeugen und herunterzuladen.",
-      href: "/org/reports/export",
+      href: "/org/reports",
     },
     {
       title: "Archive prüfen",
@@ -56,7 +56,7 @@ export const reportingGuide: GuideModule = {
     ],
   },
   mock: {
-    chromeTitle: "Acme · Berichtsexport",
+    chromeTitle: "Acme · Berichte · PDF",
     stats: [
       { label: "Q4-PDF", value: "Bereit" },
       { label: "Pläne", value: "3" },

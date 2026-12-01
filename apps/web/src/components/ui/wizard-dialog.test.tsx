@@ -41,7 +41,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={() => undefined}
-        title="New employee"
+        title="New user"
         steps={makeSteps()}
         onSubmit={vi.fn()}
         labels={labels}
@@ -59,7 +59,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={() => undefined}
-        title="New employee"
+        title="New user"
         steps={makeSteps(() => true)}
         onSubmit={vi.fn()}
         labels={labels}
@@ -80,7 +80,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={() => undefined}
-        title="New employee"
+        title="New user"
         steps={makeSteps(validate)}
         onSubmit={vi.fn()}
         labels={labels}
@@ -101,7 +101,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={() => undefined}
-        title="New employee"
+        title="New user"
         steps={makeSteps()}
         onSubmit={vi.fn()}
         labels={labels}
@@ -123,7 +123,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={() => undefined}
-        title="New employee"
+        title="New user"
         steps={makeSteps()}
         onSubmit={onSubmit}
         labels={labels}
@@ -148,7 +148,7 @@ describe("WizardDialog", () => {
       <WizardDialog
         open
         onOpenChange={onOpenChange}
-        title="New employee"
+        title="New user"
         steps={makeSteps()}
         onSubmit={vi.fn()}
         labels={labels}
@@ -166,7 +166,7 @@ describe("WizardDialog", () => {
         open
         isDirty
         onOpenChange={onOpenChange}
-        title="New employee"
+        title="New user"
         steps={makeSteps()}
         onSubmit={vi.fn()}
         labels={labels}

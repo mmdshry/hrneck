@@ -45,8 +45,8 @@ class ChecklistHrTemplatesSeeder extends Seeder
     {
         return [
             [
-                'slug' => 'hr-employee-onboarding',
-                'name' => 'Employee Onboarding',
+                'slug' => 'hr-org-user-onboarding',
+                'name' => 'User Onboarding',
                 'category' => 'onboarding',
                 'description' => 'HR checklist for first-week onboarding: paperwork, IT access, equipment, and day-one orientation.',
                 'items' => [
@@ -54,7 +54,7 @@ class ChecklistHrTemplatesSeeder extends Seeder
                     $this->item('offer_signed', 'checkbox', 'Signed offer / employment agreement filed', 2, required: true),
                     $this->item('id_verified', 'checkbox', 'Government ID verified', 3, required: true, requires: ['offer_signed']),
                     $this->item('tax_forms', 'checkbox', 'Tax / payroll forms collected', 4, required: true),
-                    $this->item('policy_ack', 'checkbox', 'Employee handbook & policies acknowledged', 5, required: true),
+                    $this->item('policy_ack', 'checkbox', 'User handbook & policies acknowledged', 5, required: true),
                     $this->section('sec_it', 'IT & access', 6),
                     $this->item('email_created', 'checkbox', 'Corporate email provisioned', 7, required: true),
                     $this->item('sso_enabled', 'checkbox', 'SSO / MFA enrolled', 8, required: true, requires: ['email_created']),
@@ -65,12 +65,12 @@ class ChecklistHrTemplatesSeeder extends Seeder
                     $this->item('manager_intro', 'checkbox', 'Manager introduction scheduled', 13, required: true),
                     $this->item('start_date', 'date', 'Official start date', 14, required: true),
                     $this->item('buddy_assigned', 'short_text', 'Onboarding buddy', 15),
-                    $this->item('welcome_notes', 'rich_note', 'HR notes', 16, help: 'Internal notes only — not visible to the employee.'),
+                    $this->item('welcome_notes', 'rich_note', 'HR notes', 16, help: 'Internal notes only — not visible to the user.'),
                 ],
             ],
             [
-                'slug' => 'hr-employee-offboarding',
-                'name' => 'Employee Offboarding',
+                'slug' => 'hr-org-user-offboarding',
+                'name' => 'User Offboarding',
                 'category' => 'offboarding',
                 'description' => 'Exit checklist: access revocation, asset return, knowledge transfer, and final payroll.',
                 'items' => [
@@ -107,7 +107,7 @@ class ChecklistHrTemplatesSeeder extends Seeder
                     $this->section('sec_network', 'Network & devices', 7),
                     $this->item('needs_vpn', 'single_select', 'Needs VPN?', 8, required: true, options: ['yes', 'no']),
                     $this->item('vpn_profile', 'short_text', 'VPN profile name', 9, required: true, visibleWhen: $this->eq('needs_vpn', 'yes')),
-                    $this->item('security_groups', 'multi_select', 'Security groups', 10, required: true, options: ['employees', 'engineering', 'finance', 'hr', 'contractors']),
+                    $this->item('security_groups', 'multi_select', 'Security groups', 10, required: true, options: ['org_users', 'engineering', 'finance', 'hr', 'contractors']),
                     $this->section('sec_apps', 'Applications', 11),
                     $this->item('apps_granted', 'long_text', 'Apps granted (list)', 12, required: true),
                     $this->item('license_count', 'number', 'Paid licenses assigned', 13),

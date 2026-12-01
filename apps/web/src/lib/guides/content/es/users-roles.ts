@@ -2,23 +2,23 @@ import type { GuideModule } from "@/lib/guides/types";
 
 export const usersRolesGuide: GuideModule = {
   slug: "users-roles",
-  title: "Empleados y roles",
+  title: "Usuarios y roles",
   summary:
-    "Gestiona empleados y sus roles de acceso, crea roles personalizados y mapea el catálogo de permisos, incluidos los presets de ticketing.",
-  keywords: ["usuarios", "empleados", "roles", "rbac", "permisos", "sd_admin", "learner", "acceso"],
-  openInAppHref: "/org/targets",
+    "Gestiona usuarios y sus roles de acceso, crea roles personalizados y mapea el catálogo de permisos, incluidos los presets de ticketing.",
+  keywords: ["usuarios", "usuarios", "roles", "rbac", "permisos", "sd_admin", "learner", "acceso"],
+  openInAppHref: "/org/users",
   overview:
-    "Las cuentas de acceso y los empleados forman una sola lista en Empleados. Cada empleado tiene un acceso, y su rol (por ejemplo learner, org_admin o un rol personalizado) se muestra en su fila, donde puedes cambiarlo. Un empleado nuevo recibe por defecto el rol learner para que pueda abrir su panel en /portal. Usa Roles para componer permisos sobre formación, checklists, ticketing, informes, ajustes y anuncios. Ticketing incluye roles preset como sd_admin, sd_technician, sd_user y kb_admin. Los roles del personal de la plataforma (platform_super_admin / platform_agent) son pares entre sí, no una jerarquía por encima de los roles de la org, y entran a un tenant mediante el contexto MSP.",
+    "Las cuentas de acceso y los usuarios forman una sola lista en Usuarios. Cada usuario tiene un acceso, y su rol (por ejemplo learner, org_admin o un rol personalizado) se muestra en su fila, donde puedes cambiarlo. Un usuario nuevo recibe por defecto el rol learner para que pueda abrir su panel en /portal. Usa Roles para componer permisos sobre formación, checklists, ticketing, informes, ajustes y anuncios. Ticketing incluye roles preset como sd_admin, sd_technician, sd_user y kb_admin. Los roles del personal de la plataforma (platform_super_admin / platform_agent) son pares entre sí, no una jerarquía por encima de los roles de la org, y entran a un tenant mediante el contexto MSP.",
   example: {
     title: "Rol de técnico de service desk",
     narrative:
-      "El administrador crea el rol «SD Technician» con org.ticketing.tickets y los permisos de escritorio relacionados, añade a lee@acme.test como empleado con ese rol y comprueba que Lee puede clasificar incidentes pero no cambiar la marca en Ajustes. Una nueva incorporación con el rol learner por defecto abre /portal y ve sus cursos sin ningún acceso de operador.",
+      "El administrador crea el rol «SD Technician» con org.ticketing.tickets y los permisos de escritorio relacionados, añade a lee@acme.test como usuario con ese rol y comprueba que Lee puede clasificar incidentes pero no cambiar la marca en Ajustes. Una nueva incorporación con el rol learner por defecto abre /portal y ve sus cursos sin ningún acceso de operador.",
   },
   steps: [
     {
-      title: "Revisa los empleados y sus roles",
-      body: "En Empleados, la columna Rol muestra el rol de cada acceso. Confirma quién ya tiene org_admin, learner o roles personalizados en el tenant.",
-      href: "/org/targets",
+      title: "Revisa los usuarios y sus roles",
+      body: "En Usuarios, la columna Rol muestra el rol de cada acceso. Confirma quién ya tiene org_admin, learner o roles personalizados en el tenant.",
+      href: "/org/users",
     },
     {
       title: "Abre Roles",
@@ -30,12 +30,12 @@ export const usersRolesGuide: GuideModule = {
       body: "Usa los presets sd_* / kb_admin cuando la persona solo necesite el alcance del service desk.",
     },
     {
-      title: "Añade al empleado con el rol adecuado",
-      body: "Añade un empleado en Empleados y elige su rol (el valor por defecto es learner). El acceso se crea e invita automáticamente; para operadores, elige un rol con solo los permisos que necesitan.",
+      title: "Añade al usuario con el rol adecuado",
+      body: "Añade un usuario en Usuarios y elige su rol (el valor por defecto es learner). El acceso se crea e invita automáticamente; para operadores, elige un rol con solo los permisos que necesitan.",
     },
     {
       title: "Verifica el mínimo privilegio",
-      body: "Inicia sesión como ese usuario (o revisa los permisos) para asegurarte de que Ajustes y Empleados siguen bloqueados para los no administradores. La MFA sigue disponible para cada usuario de la org que inicia sesión.",
+      body: "Inicia sesión como ese usuario (o revisa los permisos) para asegurarte de que Ajustes y Usuarios siguen bloqueados para los no administradores. La MFA sigue disponible para cada usuario de la org que inicia sesión.",
     },
   ],
   diagram: {
@@ -45,19 +45,19 @@ export const usersRolesGuide: GuideModule = {
       { id: "role", label: "Rol" },
       { id: "perms", label: "Permisos" },
       { id: "modules", label: "Módulos de la org" },
-      { id: "target", label: "Empleado" },
+      { id: "user", label: "Usuario" },
     ],
     edges: [
       { from: "user", to: "role" },
       { from: "role", to: "perms" },
       { from: "perms", to: "modules" },
-      { from: "target", to: "user", label: "acceso vinculado" },
+      { from: "user", to: "user", label: "acceso vinculado" },
     ],
   },
   mock: {
-    chromeTitle: "Acme · Empleados",
+    chromeTitle: "Acme · Usuarios",
     stats: [
-      { label: "Empleados", value: "9" },
+      { label: "Usuarios", value: "9" },
       { label: "Roles personalizados", value: "4" },
       { label: "Presets", value: "sd_*" },
     ],
@@ -73,8 +73,8 @@ export const usersRolesGuide: GuideModule = {
     ],
     annotations: [
       { label: "Catálogo", note: "Los permisos se aplican en /api/v1/org/*." },
-      { label: "Empleados", note: "Cada empleado tiene un acceso; su rol se define en la lista de Empleados." },
+      { label: "Usuarios", note: "Cada usuario tiene un acceso; su rol se define en la lista de Usuarios." },
     ],
   },
-  related: ["ticketing", "settings", "getting-started", "targets-groups"],
+  related: ["ticketing", "settings", "getting-started", "users-groups"],
 };

@@ -9,7 +9,6 @@ const ALL_TABS: ReportTab[] = [
   "overview",
   "company",
   "users",
-  "targets",
   "campaigns",
   "training",
   "checklists",
@@ -24,7 +23,7 @@ const DATED_TABS: ReportTab[] = [
   "ticketing",
 ];
 
-const UNDATED_TABS: ReportTab[] = ["company", "users", "targets"];
+const UNDATED_TABS: ReportTab[] = ["company", "users"];
 
 const ALL_FILTERS = {
   department_id: "7",
@@ -37,6 +36,10 @@ describe("filterSupportForTab", () => {
     for (const tab of ALL_TABS) {
       expect(filterSupportForTab(tab).department, tab).toBe(true);
     }
+  });
+
+  it("applies no shared filter on the PDF archives tab", () => {
+    expect(filterSupportForTab("archives")).toEqual({ department: false, dateRange: false });
   });
 
   it("supports the date range only on tabs that filter by time", () => {

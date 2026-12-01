@@ -4,7 +4,6 @@ use App\Domains\Realtime\Actions\LiveBroadcaster;
 use App\Domains\Realtime\Support\LiveChannelGate;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Models\User;
-use App\Support\StaffTenant;
 use Illuminate\Support\Facades\Broadcast;
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
@@ -45,7 +44,7 @@ Broadcast::channel('org.{tenantId}.notifications.{userId}', function (User $user
     }
 
     $belongs = (is_string($user->tenant_id) && $user->tenant_id === $tenantId)
-        || ($user->isPlatformStaff() && StaffTenant::matches($tenantId));
+        || $user->canActInTenantAsPlatformStaff($tenantId);
 
     if (! $belongs) {
         return false;
@@ -67,7 +66,7 @@ Broadcast::channel('org.{tenantId}.learn.{userId}', function (User $user, string
     }
 
     $belongs = (is_string($user->tenant_id) && $user->tenant_id === $tenantId)
-        || ($user->isPlatformStaff() && StaffTenant::matches($tenantId));
+        || $user->canActInTenantAsPlatformStaff($tenantId);
 
     if (! $belongs) {
         return false;
@@ -89,7 +88,7 @@ Broadcast::channel('org.{tenantId}.portal.{userId}', function (User $user, strin
     }
 
     $belongs = (is_string($user->tenant_id) && $user->tenant_id === $tenantId)
-        || ($user->isPlatformStaff() && StaffTenant::matches($tenantId));
+        || $user->canActInTenantAsPlatformStaff($tenantId);
 
     if (! $belongs) {
         return false;

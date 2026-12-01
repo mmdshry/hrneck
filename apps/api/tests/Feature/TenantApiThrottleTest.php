@@ -15,11 +15,11 @@ test('tenant api throttle returns 429 after the configured limit', function () {
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertOk();
 
     $this->actingAs($admin)
         ->withHeader('X-Tenant', 'itneck')
-        ->getJson('/api/v1/org/targets')
+        ->getJson('/api/v1/org/users')
         ->assertStatus(429);
 });

@@ -28,7 +28,7 @@ import type { GuideSlug } from "@/lib/guides/types";
 const GUIDE_ICONS: Record<GuideSlug, LucideIcon> = {
   "getting-started": Rocket,
   dashboard: LayoutDashboard,
-  "targets-groups": ContactRound,
+  "users-groups": ContactRound,
   training: GraduationCap,
   checklists: ClipboardList,
   ticketing: Ticket,

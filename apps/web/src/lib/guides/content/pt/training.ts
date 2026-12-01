@@ -21,7 +21,7 @@ export const trainingGuide: GuideModule = {
   ],
   openInAppHref: "/org/training",
   overview:
-    "Cursos contém a biblioteca (lições de artigo, vídeo e PDF mais questionários). Formação atribui um ou mais cursos a colaboradores e/ou grupos, executa campanhas que podem incluir vários cursos (arraste-os e defina a ordem) e enfileiram um lembrete por e-mail por destinatário no lançamento, com todos os cursos (via SMTP e perfis de envio), e revê o progresso por lição com exportação CSV ou PDF. Os formandos consomem o conteúdo atribuído no painel do colaborador em /portal—não na fila da org. Existe uma lista de exemplos secundária em /org/campaigns para demos rápidas; o fluxo do operador vive em Formação → Campanhas.",
+    "Cursos contém a biblioteca (lições de artigo, vídeo e PDF mais questionários). Formação atribui um ou mais cursos a utilizadores e/ou grupos, executa campanhas que podem incluir vários cursos (arraste-os e defina a ordem) e enfileiram um lembrete por e-mail por destinatário no lançamento, com todos os cursos (via SMTP e perfis de envio), e revê o progresso por lição com exportação CSV ou PDF. Os formandos consomem o conteúdo atribuído no painel do utilizador em /portal—não na fila da org. Existe uma lista de exemplos secundária em /org/campaigns para demos rápidas; o fluxo do operador vive em Formação → Campanhas.",
   example: {
     title: "Campanha de sensibilização Q4 Finanças Acme",
     narrative:
@@ -35,12 +35,12 @@ export const trainingGuide: GuideModule = {
     },
     {
       title: "Atribua conteúdo",
-      body: "Em Formação, selecione um ou mais cursos e atribua-os a colaboradores e/ou grupos. Os formandos veem as inscrições em /portal após a atribuição.",
+      body: "Em Formação, selecione um ou mais cursos e atribua-os a utilizadores e/ou grupos. Os formandos veem as inscrições em /portal após a atribuição.",
       href: "/org/training",
     },
     {
       title: "Crie uma campanha",
-      body: "Dê nome à campanha, escolha um ou mais cursos, selecione group_ids e/ou targets e lance. O lançamento enfileira um e-mail de lembrete por destinatário com todos os cursos da campanha—não há cadência semanal de lembretes. Confirme o SMTP e o perfil de envio primeiro.",
+      body: "Dê nome à campanha, escolha um ou mais cursos, selecione group_ids e/ou users e lance. O lançamento enfileira um e-mail de lembrete por destinatário com todos os cursos da campanha—não há cadência semanal de lembretes. Confirme o SMTP e o perfil de envio primeiro.",
       href: "/org/training/campaigns",
     },
     {
@@ -78,7 +78,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Atribua um ou mais cursos",
-          body: "Em Formação, escolha cursos e vise colaboradores e/ou grupos. Pode atribuir um item completo da biblioteca de cursos; as campanhas continuam a ser o caminho para vagas temporizadas com lembretes.",
+          body: "Em Formação, escolha cursos e vise utilizadores e/ou grupos. Pode atribuir um item completo da biblioteca de cursos; as campanhas continuam a ser o caminho para vagas temporizadas com lembretes.",
           href: "/org/training",
         },
         {
@@ -102,7 +102,7 @@ export const trainingGuide: GuideModule = {
       steps: [
         {
           title: "Lance a partir de Formação → Campanhas",
-          body: "Dê nome à vaga, adicione um ou mais cursos, selecione grupos/colaboradores e lance. Cada destinatário recebe um e-mail de lembrete com todos os cursos da vaga—sem cadência semanal recorrente.",
+          body: "Dê nome à vaga, adicione um ou mais cursos, selecione grupos/utilizadores e lance. Cada destinatário recebe um e-mail de lembrete com todos os cursos da vaga—sem cadência semanal recorrente.",
           href: "/org/training/campaigns",
         },
         {
@@ -135,7 +135,7 @@ export const trainingGuide: GuideModule = {
     title: "Ciclo de vida da campanha",
     nodes: [
       { id: "library", label: "Cursos" },
-      { id: "audience", label: "Targets / grupos" },
+      { id: "audience", label: "Users / grupos" },
       { id: "campaign", label: "Campanha" },
       { id: "mail", label: "Lembretes" },
       { id: "learn", label: "Portal do formando" },
@@ -172,5 +172,5 @@ export const trainingGuide: GuideModule = {
       { label: "Lembretes", note: "Um trabalho por destinatário no lançamento; cancelar para envios pendentes." },
     ],
   },
-  related: ["learner-portal", "targets-groups", "settings", "reporting"],
+  related: ["learner-portal", "users-groups", "settings", "reporting"],
 };

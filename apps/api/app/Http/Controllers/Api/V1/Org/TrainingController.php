@@ -14,7 +14,8 @@ use App\Domains\Campaigns\Support\CampaignWindow;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Support\ResolveActiveTarget;
+use App\Domains\Subscriptions\Models\TenantStorageFile;
+use App\Domains\Subscriptions\Support\StorageQuota;
 use App\Domains\TrainingLms\Actions\RecordTrainingAttestation;
 use App\Domains\TrainingLms\Actions\SyncEnrollmentProgress;
 use App\Domains\TrainingLms\Models\Course;
@@ -24,16 +25,21 @@ use App\Domains\TrainingLms\Models\LessonProgress;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizAttempt;
 use App\Domains\TrainingLms\Models\QuizQuestion;
+use App\Domains\UsersGroups\Support\ResolveActiveOrgUser;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
 use App\Support\ListQuery;
 use App\Support\Storage\AssertTenantStoragePath;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
+use App\Support\Uploads\UploadedFileStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -110,7 +116,7 @@ class TrainingController extends Controller
         return response()->json(['data' => $model->fresh(['lessons', 'quizzes.questions'])]);
     }
 
-    public function destroyCourse(int $course, LogOrgActivity $audit): JsonResponse
+    public function destroyCourse(int $course, LogOrgActivity $audit, StorageLedger $ledger): JsonResponse
     {
         $model = Course::query()->findOrFail($course);
         if (Campaign::query()->whereHas('courses', fn ($query) => $query->where('courses.id', $model->id))->exists()) {
@@ -130,9 +136,8 @@ class TrainingController extends Controller
         $snapshot = ['id' => $model->id, 'title' => $model->title];
         $model->delete();
 
-        $disk = Storage::disk($this->trainingDisk());
         foreach ($mediaPaths as $path) {
-            $disk->delete($path);
+            $this->releaseLessonMedia($ledger, $path);
         }
 
         $audit->handle('training', 'course_deleted', 'Course deleted', null, [
@@ -144,7 +149,7 @@ class TrainingController extends Controller
         return response()->json(['deleted' => true]);
     }
 
-    public function storeLesson(Request $request, int $course, LogOrgActivity $audit): JsonResponse
+    public function storeLesson(Request $request, int $course, LogOrgActivity $audit, StorageLedger $ledger): JsonResponse
     {
         Course::query()->findOrFail($course);
         $data = $this->validatedLesson($request, true);
@@ -153,6 +158,7 @@ class TrainingController extends Controller
         $data['body'] = $data['body'] ?? '';
 
         $lesson = Lesson::query()->create($data);
+        $this->recordLessonMedia($ledger, $lesson);
 
         $audit->handle('training', 'lesson_created', 'Lesson created', $lesson, [
             'course_id' => $course,
@@ -164,14 +170,20 @@ class TrainingController extends Controller
         return response()->json(['data' => $lesson], 201);
     }
 
-    public function updateLesson(Request $request, int $course, int $lesson, LogOrgActivity $audit): JsonResponse
+    public function updateLesson(Request $request, int $course, int $lesson, LogOrgActivity $audit, StorageLedger $ledger): JsonResponse
     {
         $model = Lesson::query()->where('course_id', $course)->findOrFail($lesson);
         $data = $this->validatedLesson($request, false);
         if (array_key_exists('body', $data) && $data['body'] === null) {
             $data['body'] = '';
         }
+        $previousPath = $model->media_disk_path;
         $model->fill($data)->save();
+
+        if (is_string($previousPath) && $previousPath !== '' && $previousPath !== $model->media_disk_path) {
+            $this->releaseLessonMedia($ledger, $previousPath, exceptLessonId: $model->id);
+        }
+        $this->recordLessonMedia($ledger, $model);
 
         $audit->handle('training', 'lesson_updated', 'Lesson updated', $model, [
             'course_id' => $course,
@@ -182,14 +194,16 @@ class TrainingController extends Controller
         return response()->json(['data' => $model->fresh()]);
     }
 
-    public function destroyLesson(int $course, int $lesson, LogOrgActivity $audit): JsonResponse
+    public function destroyLesson(int $course, int $lesson, LogOrgActivity $audit, StorageLedger $ledger): JsonResponse
     {
         $model = Lesson::query()->where('course_id', $course)->findOrFail($lesson);
-        if ($model->media_disk_path) {
-            Storage::disk($this->trainingDisk())->delete($model->media_disk_path);
-        }
         $snapshot = ['id' => $model->id, 'course_id' => $course];
+        $mediaPath = $model->media_disk_path;
         $model->delete();
+
+        if (is_string($mediaPath) && $mediaPath !== '') {
+            $this->releaseLessonMedia($ledger, $mediaPath);
+        }
 
         $audit->handle('training', 'lesson_deleted', 'Lesson deleted', null, [
             'lesson' => $snapshot,
@@ -200,17 +214,17 @@ class TrainingController extends Controller
         return response()->json(['deleted' => true]);
     }
 
-    public function uploadMedia(Request $request): JsonResponse
+    public function uploadMedia(Request $request, StorageQuota $quota, StorageLedger $ledger): JsonResponse
     {
         $data = $request->validate([
             'file' => [
                 'required',
                 'file',
-                'max:102400',
+                UploadedFileStore::sizeRule(),
                 'mimetypes:'.implode(',', self::UPLOAD_MIMETYPES),
             ],
             'content_type' => ['required', 'in:video,audio,document,pdf'],
-        ]);
+        ], UploadedFileStore::validationMessages());
 
         $file = $data['file'];
         $contentType = $data['content_type'] === 'pdf' ? 'document' : $data['content_type'];
@@ -224,15 +238,29 @@ class TrainingController extends Controller
                 'document' => 'pdf',
                 default => 'mp4',
             };
-        $path = sprintf('tenants/%s/training/%s.%s', $tenant, Str::uuid()->toString(), $ext);
-        // Stream the upload to disk. Reading a 100 MB file into a string would exhaust PHP's memory limit.
-        Storage::disk($this->trainingDisk())->putFileAs(dirname($path), $file, basename($path));
+        $disk = $this->trainingDisk();
+        $mimeType = $mime !== '' ? $mime : (string) $file->getClientMimeType();
+
+        // Streamed to the disk: media can be up to the upload cap, so it must not be read into memory.
+        // Written under the quota lock; the file stays unlinked until a lesson saves it.
+        $stored = $quota->writeWithinQuota($tenant, (int) $file->getSize(), function () use ($tenant, $disk, $file, $ext, $mimeType, $ledger): TenantStorageFile {
+            $path = Storage::disk($disk)->putFileAs(
+                sprintf('tenants/%s/training', $tenant),
+                $file,
+                Str::uuid()->toString().'.'.$ext,
+            );
+            if ($path === false) {
+                throw new RuntimeException('Unable to store uploaded training media.');
+            }
+
+            return $ledger->record($tenant, $disk, $path, StorageSource::TrainingMedia, null, $file->getClientOriginalName(), $mimeType);
+        });
 
         return response()->json([
             'data' => [
-                'media_disk_path' => $path,
-                'media_mime' => $mime !== '' ? $mime : $file->getClientMimeType(),
-                'media_size' => $file->getSize(),
+                'media_disk_path' => $stored->path,
+                'media_mime' => $mimeType,
+                'media_size' => $stored->size_bytes,
                 'content_type' => $contentType,
             ],
         ], 201);
@@ -244,12 +272,12 @@ class TrainingController extends Controller
         $canManage = $request->user()?->can(OrgPermissionCatalog::TRAINING_MANAGE) === true;
 
         if (! $canManage) {
-            $targetId = $this->ownedTargetId($request);
-            if ($targetId === null) {
+            $orgUserId = $this->ownedOrgUserId($request);
+            if ($orgUserId === null) {
                 $this->abortWithoutLearnerProfile();
             }
             $enrollment = Enrollment::query()
-                ->where('target_id', $targetId)
+                ->where('org_user_id', $orgUserId)
                 ->where('course_id', $model->course_id)
                 ->first();
             abort_unless($enrollment !== null, 403);
@@ -310,8 +338,8 @@ class TrainingController extends Controller
                 if ($lessons === []) {
                     fputcsv($out, [
                         $enrollment['id'] ?? '',
-                        $enrollment['target']['email'] ?? '',
-                        trim(($enrollment['target']['first_name'] ?? '').' '.($enrollment['target']['last_name'] ?? '')),
+                        $enrollment['org_user']['email'] ?? '',
+                        trim(($enrollment['org_user']['first_name'] ?? '').' '.($enrollment['org_user']['last_name'] ?? '')),
                         $enrollment['course']['title'] ?? '',
                         '',
                         '',
@@ -335,8 +363,8 @@ class TrainingController extends Controller
                     $progress = $progressByLesson->get($lesson['id'] ?? 0) ?? [];
                     fputcsv($out, [
                         $enrollment['id'] ?? '',
-                        $enrollment['target']['email'] ?? '',
-                        trim(($enrollment['target']['first_name'] ?? '').' '.($enrollment['target']['last_name'] ?? '')),
+                        $enrollment['org_user']['email'] ?? '',
+                        trim(($enrollment['org_user']['first_name'] ?? '').' '.($enrollment['org_user']['last_name'] ?? '')),
                         $enrollment['course']['title'] ?? '',
                         $lesson['title'] ?? '',
                         $lesson['content_type'] ?? '',
@@ -372,8 +400,8 @@ class TrainingController extends Controller
             $lessons = $enrollment['course']['lessons'] ?? [];
             $progressByLesson = collect($enrollment['lesson_progress'] ?? [])
                 ->keyBy('lesson_id');
-            $learner = trim(($enrollment['target']['first_name'] ?? '').' '.($enrollment['target']['last_name'] ?? ''));
-            $email = $enrollment['target']['email'] ?? '';
+            $learner = trim(($enrollment['org_user']['first_name'] ?? '').' '.($enrollment['org_user']['last_name'] ?? ''));
+            $email = $enrollment['org_user']['email'] ?? '';
             $course = $enrollment['course']['title'] ?? '';
 
             if ($lessons === []) {
@@ -441,6 +469,7 @@ class TrainingController extends Controller
         ScheduleTrainingLaunch $schedule,
         SyncCampaignCourses $syncCourses,
         LogOrgActivity $audit,
+        StorageLedger $ledger,
     ): JsonResponse {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:160'],
@@ -454,13 +483,12 @@ class TrainingController extends Controller
             'content.media_url' => ['nullable', 'string', 'max:2048'],
             'content.media_disk_path' => ['nullable', 'string', 'max:512'],
             'content.media_mime' => ['nullable', 'string', 'max:120'],
-            'content.media_size' => ['nullable', 'integer', 'min:0'],
             'content.duration_seconds' => ['nullable', 'integer', 'min:0'],
             'content.duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
             'content.description' => ['nullable', 'string'],
-            'target_ids' => ['required_without:group_ids', 'array'],
-            'target_ids.*' => ['integer'],
-            'group_ids' => ['required_without:target_ids', 'array'],
+            'org_user_ids' => ['required_without:group_ids', 'array'],
+            'org_user_ids.*' => ['integer'],
+            'group_ids' => ['required_without:org_user_ids', 'array'],
             'group_ids.*' => ['integer'],
             'is_remedial' => ['sometimes', 'boolean'],
             'starts_at' => ['nullable', 'date'],
@@ -468,7 +496,7 @@ class TrainingController extends Controller
             'launch' => ['sometimes', 'boolean'],
         ]);
 
-        $targetIds = $audience->handle($data['target_ids'] ?? [], $data['group_ids'] ?? []);
+        $orgUserIds = $audience->handle($data['org_user_ids'] ?? [], $data['group_ids'] ?? []);
         $groupIds = array_map(intval(...), $data['group_ids'] ?? []);
         $shouldLaunch = $request->boolean('launch', true);
         $startsAt = CampaignWindow::parse($data['starts_at'] ?? null);
@@ -498,7 +526,7 @@ class TrainingController extends Controller
                 ),
                 'is_sample' => false,
             ]);
-            Lesson::query()->create([
+            $lesson = Lesson::query()->create([
                 'course_id' => $course->id,
                 'title' => $content['title'],
                 'content_type' => $content['content_type'],
@@ -506,10 +534,11 @@ class TrainingController extends Controller
                 'media_url' => $content['media_url'] ?? null,
                 'media_disk_path' => $content['media_disk_path'] ?? null,
                 'media_mime' => $content['media_mime'] ?? null,
-                'media_size' => $content['media_size'] ?? null,
+                'media_size' => $this->serverMediaSize($content['media_disk_path'] ?? null),
                 'duration_seconds' => $content['duration_seconds'] ?? null,
                 'sort_order' => 1,
             ]);
+            $this->recordLessonMedia($ledger, $lesson);
             $courses = collect([$course->fresh(['lessons'])]);
         } else {
             $courseIds = collect($data['course_ids'] ?? [])
@@ -556,9 +585,9 @@ class TrainingController extends Controller
             $campaign = $syncCourses->handle($campaign, [(int) $course->id]);
 
             if ($deferred) {
-                $campaign = $schedule->handle($campaign, $targetIds, $groupIds);
+                $campaign = $schedule->handle($campaign, $orgUserIds, $groupIds);
             } elseif ($shouldLaunch) {
-                $campaign = $train->handle($campaign, $targetIds, $groupIds);
+                $campaign = $train->handle($campaign, $orgUserIds, $groupIds);
             }
 
             $campaigns->push($campaign->load(['recipients', 'courses.lessons']));
@@ -576,13 +605,13 @@ class TrainingController extends Controller
             'course_id' => $courseIds[0] ?? null,
             'course_ids' => $courseIds,
             'campaign_count' => $campaigns->count(),
-            'target_count' => count($targetIds),
+            'org_user_count' => count($orgUserIds),
         ]);
 
         $payload = [
             'campaign' => $primaryCampaign,
             'course' => $primaryCourse?->loadMissing('lessons'),
-            'assigned_target_ids' => $targetIds,
+            'assigned_org_user_ids' => $orgUserIds,
         ];
 
         if ($campaigns->count() > 1) {
@@ -608,13 +637,13 @@ class TrainingController extends Controller
         // Completion is derived from lessons, required quizzes and the attestation.
         // A client-supplied progress value cannot mark the course complete.
         $enrollment = $sync->recompute(
-            $enrollment->fresh(['course.lessons', 'course.quizzes', 'target']) ?? $enrollment,
+            $enrollment->fresh(['course.lessons', 'course.quizzes', 'orgUser']) ?? $enrollment,
             $assignmentId,
         );
 
         PublishLive::metricsBundle(throttled: true);
-        if ($enrollment->target?->email) {
-            PublishLive::learnForTargetEmail((string) $enrollment->target->email);
+        if ($enrollment->orgUser?->email) {
+            PublishLive::learnForOrgUserEmail((string) $enrollment->orgUser->email);
         }
 
         return response()->json(['data' => $enrollment]);
@@ -635,8 +664,8 @@ class TrainingController extends Controller
         $enrollment = $attestation->handle($enrollment, $request->ip(), $request->userAgent(), $assignmentId);
 
         PublishLive::metricsBundle(throttled: true);
-        if ($enrollment->target?->email) {
-            PublishLive::learnForTargetEmail((string) $enrollment->target->email);
+        if ($enrollment->orgUser?->email) {
+            PublishLive::learnForOrgUserEmail((string) $enrollment->orgUser->email);
         }
 
         return response()->json(['data' => $enrollment]);
@@ -649,6 +678,8 @@ class TrainingController extends Controller
             'lesson_id' => ['required', 'integer'],
             'progress_pct' => ['sometimes', 'integer', 'min:0', 'max:100'],
             'watched_seconds' => ['sometimes', 'integer', 'min:0'],
+            'media_duration_seconds' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'ended' => ['sometimes', 'boolean'],
             'completed' => ['sometimes', 'boolean'],
             'opened' => ['sometimes', 'boolean'],
             'assignment_id' => ['sometimes', 'nullable', 'integer'],
@@ -660,30 +691,40 @@ class TrainingController extends Controller
         $enrollment->load('course.lessons');
         $lesson = Lesson::query()->where('course_id', $enrollment->course_id)->findOrFail($data['lesson_id']);
 
-        $sync->markOpened($enrollment, $assignmentId);
-
         $row = LessonProgress::query()->firstOrNew([
             'enrollment_id' => $enrollment->id,
             'lesson_id' => $lesson->id,
         ]);
 
+        $isTimedMedia = in_array($lesson->content_type, ['video', 'audio'], true);
+        $mediaDuration = $isTimedMedia ? $this->timedMediaDuration($data, $lesson) : null;
+        $watched = max((int) $row->watched_seconds, (int) ($data['watched_seconds'] ?? 0));
+        $playbackEnded = $isTimedMedia && $this->playbackReachedEnd($request->boolean('ended'), $watched, $mediaDuration);
+        $alreadyCompleted = $row->status === 'completed';
+
+        if ($isTimedMedia && $request->boolean('completed') && ! $playbackEnded && ! $alreadyCompleted) {
+            abort(response()->json([
+                'message' => 'Watch this lesson to the end before it can be completed.',
+                'code' => 'lesson_not_finished',
+            ], 422));
+        }
+
+        $sync->markOpened($enrollment, $assignmentId);
+
         if (! $row->exists || $row->opened_at === null || $request->boolean('opened', true)) {
             $row->opened_at = $row->opened_at ?? now();
         }
 
-        $watched = max((int) $row->watched_seconds, (int) ($data['watched_seconds'] ?? 0));
         $pct = (int) ($data['progress_pct'] ?? $row->progress_pct ?? 0);
-
-        $isTimedMedia = in_array($lesson->content_type, ['video', 'audio'], true);
-        if ($isTimedMedia && $lesson->duration_seconds && $watched > 0) {
-            $pct = max($pct, (int) min(100, round(($watched / max(1, $lesson->duration_seconds)) * 100)));
+        if ($isTimedMedia) {
+            if ($mediaDuration !== null && $watched > 0) {
+                $pct = max($pct, (int) min(100, round(($watched / $mediaDuration) * 100)));
+            }
+            // Client-reported percentages cannot complete timed media; only reaching the end can.
+            $pct = ($playbackEnded || $alreadyCompleted) ? 100 : min($pct, 99);
         }
 
-        $markComplete = $request->boolean('completed');
-        if ($isTimedMedia && $pct >= 80) {
-            $markComplete = true;
-        }
-
+        $markComplete = $isTimedMedia ? $playbackEnded : $request->boolean('completed');
         if ($markComplete) {
             $pct = 100;
         }
@@ -696,13 +737,13 @@ class TrainingController extends Controller
         ])->save();
 
         $enrollment = $sync->recompute(
-            $enrollment->fresh(['course.lessons', 'course.quizzes', 'target']) ?? $enrollment,
+            $enrollment->fresh(['course.lessons', 'course.quizzes', 'orgUser']) ?? $enrollment,
             $assignmentId,
         );
 
         PublishLive::metricsBundle(throttled: true);
-        if ($enrollment->target?->email) {
-            PublishLive::learnForTargetEmail((string) $enrollment->target->email);
+        if ($enrollment->orgUser?->email) {
+            PublishLive::learnForOrgUserEmail((string) $enrollment->orgUser->email);
         }
 
         return response()->json([
@@ -717,15 +758,15 @@ class TrainingController extends Controller
     {
         $data = $request->validate([
             'quiz_id' => ['required', 'integer'],
-            'target_id' => ['sometimes', 'integer'],
+            'org_user_id' => ['sometimes', 'integer'],
             'enrollment_id' => ['sometimes', 'integer'],
             'answers' => ['required', 'array'],
             'started_at' => ['nullable', 'date'],
             'assignment_id' => ['sometimes', 'nullable', 'integer'],
         ]);
 
-        $targetId = $this->ownedTargetId($request);
-        if ($targetId === null) {
+        $orgUserId = $this->ownedOrgUserId($request);
+        if ($orgUserId === null) {
             $this->abortWithoutLearnerProfile();
         }
 
@@ -750,7 +791,7 @@ class TrainingController extends Controller
         if (! $enrollment) {
             $enrollment = Enrollment::query()
                 ->where('course_id', $quiz->course_id)
-                ->where('target_id', $targetId)
+                ->where('org_user_id', $orgUserId)
                 ->first();
         }
         if ($enrollment) {
@@ -773,7 +814,7 @@ class TrainingController extends Controller
         $score = $mcqTotal > 0 ? (int) round(($correct / $mcqTotal) * 100) : 100;
         $attempt = QuizAttempt::query()->create([
             'quiz_id' => $quiz->id,
-            'target_id' => $targetId,
+            'org_user_id' => $orgUserId,
             'score' => $score,
             'passed' => $score >= $quiz->pass_score,
             'answers' => $data['answers'],
@@ -784,14 +825,14 @@ class TrainingController extends Controller
             $assignmentId = isset($data['assignment_id']) ? (int) $data['assignment_id'] : null;
             $sync->markOpened($enrollment, $assignmentId);
             $enrollment = $sync->recompute(
-                $enrollment->fresh(['course.lessons', 'course.quizzes', 'target']) ?? $enrollment,
+                $enrollment->fresh(['course.lessons', 'course.quizzes', 'orgUser']) ?? $enrollment,
                 $assignmentId,
             );
         }
 
         PublishLive::metricsBundle(throttled: true);
-        if ($enrollment?->target?->email) {
-            PublishLive::learnForTargetEmail((string) $enrollment->target->email);
+        if ($enrollment?->orgUser?->email) {
+            PublishLive::learnForOrgUserEmail((string) $enrollment->orgUser->email);
         }
 
         return response()->json([
@@ -868,17 +909,17 @@ class TrainingController extends Controller
 
     public function myAssignments(Request $request): JsonResponse
     {
-        app(ResolveActiveTarget::class)->assertEmployeeAccessAllowed($request->user());
+        app(ResolveActiveOrgUser::class)->assertOrgUserAccessAllowed($request->user());
 
-        $targetId = $this->ownedTargetId($request);
-        if ($targetId === null) {
+        $orgUserId = $this->ownedOrgUserId($request);
+        if ($orgUserId === null) {
             return response()->json(['data' => []]);
         }
         $courseId = $request->integer('course_id') ?: null;
 
         $query = Enrollment::query()
-            ->with(['course.lessons', 'course.quizzes.questions', 'lessonProgress', 'target', 'assignments.campaign'])
-            ->where('target_id', $targetId)
+            ->with(['course.lessons', 'course.quizzes.questions', 'lessonProgress', 'orgUser', 'assignments.campaign'])
+            ->where('org_user_id', $orgUserId)
             ->latest();
 
         if ($courseId) {
@@ -895,6 +936,29 @@ class TrainingController extends Controller
         return response()->json(['data' => $enrollments]);
     }
 
+    /**
+     * Uses the longer of the player-reported and configured duration so a client cannot shorten the media.
+     *
+     * @param  array{media_duration_seconds?: float|int|string|null}  $data
+     */
+    private function timedMediaDuration(array $data, Lesson $lesson): ?float
+    {
+        $reported = (float) ($data['media_duration_seconds'] ?? 0);
+        $configured = (float) ($lesson->duration_seconds ?? 0);
+        $duration = max($reported, $configured);
+
+        return $duration > 0 ? $duration : null;
+    }
+
+    private function playbackReachedEnd(bool $ended, int $watched, ?float $duration): bool
+    {
+        if ($ended) {
+            return true;
+        }
+
+        return $duration !== null && $watched >= $duration - min(2.0, $duration / 2);
+    }
+
     private function abortWithoutLearnerProfile(): never
     {
         abort(response()->json([
@@ -902,9 +966,9 @@ class TrainingController extends Controller
         ], 403));
     }
 
-    private function ownedTargetId(Request $request): ?int
+    private function ownedOrgUserId(Request $request): ?int
     {
-        return app(ResolveActiveTarget::class)->idForUser($request->user());
+        return app(ResolveActiveOrgUser::class)->idForUser($request->user());
     }
 
     private function assertEnrollmentAvailable(Enrollment $enrollment): void
@@ -917,14 +981,14 @@ class TrainingController extends Controller
 
     private function ownedEnrollment(Request $request, int $enrollmentId): Enrollment
     {
-        $targetId = $this->ownedTargetId($request);
-        if ($targetId === null) {
+        $orgUserId = $this->ownedOrgUserId($request);
+        if ($orgUserId === null) {
             $this->abortWithoutLearnerProfile();
         }
 
         $enrollment = Enrollment::query()
             ->whereKey($enrollmentId)
-            ->where('target_id', $targetId)
+            ->where('org_user_id', $orgUserId)
             ->first();
 
         abort_unless($enrollment !== null, 404);
@@ -935,22 +999,22 @@ class TrainingController extends Controller
     private function enrollmentQuery(Request $request)
     {
         $query = Enrollment::query()
-            ->with(['course.lessons', 'course.quizzes', 'target', 'lessonProgress'])
+            ->with(['course.lessons', 'course.quizzes', 'orgUser', 'lessonProgress'])
             ->latest();
 
         if ($request->filled('course_id')) {
             $query->where('course_id', (int) $request->input('course_id'));
         }
-        if ($request->filled('target_id')) {
-            $query->where('target_id', (int) $request->input('target_id'));
+        if ($request->filled('org_user_id')) {
+            $query->where('org_user_id', (int) $request->input('org_user_id'));
         }
         if ($request->filled('email')) {
             $email = (string) $request->input('email');
-            $query->whereHas('target', fn ($q) => $q->where('email', $email));
+            $query->whereHas('orgUser', fn ($q) => $q->where('email', $email));
         }
         if ($request->filled('group_id')) {
             $groupId = (int) $request->input('group_id');
-            $query->whereHas('target.groups', fn ($q) => $q->where('groups.id', $groupId));
+            $query->whereHas('orgUser.groups', fn ($q) => $q->where('groups.id', $groupId));
         }
         if ($request->filled('status')) {
             $query->where('status', (string) $request->input('status'));
@@ -959,7 +1023,7 @@ class TrainingController extends Controller
         if ($request->filled('q')) {
             $like = ListQuery::likePattern(trim((string) $request->input('q')));
             $query->where(function ($builder) use ($like): void {
-                $builder->whereHas('target', function ($t) use ($like): void {
+                $builder->whereHas('orgUser', function ($t) use ($like): void {
                     $t->where('email', 'like', $like)
                         ->orWhere('first_name', 'like', $like)
                         ->orWhere('last_name', 'like', $like);
@@ -969,7 +1033,7 @@ class TrainingController extends Controller
             });
         }
         ListQuery::applyLikeFilters($query, $request, [
-            'learner' => 'target.email',
+            'learner' => 'orgUser.email',
             'course' => 'course.title',
         ]);
 
@@ -977,30 +1041,36 @@ class TrainingController extends Controller
     }
 
     /**
+     * quiz_passed is null when there is no attempt to judge. For courses with only optional quizzes it
+     * reflects the latest attempt, so a low score is never reported as a pass.
+     *
      * @return array<string, mixed>
      */
     private function serializeEnrollment(Enrollment $enrollment): array
     {
         $enrollment->loadMissing(['course.quizzes']);
         $required = $enrollment->course?->quizzes->where('is_required', true)->values() ?? collect();
-        $quizPassed = true;
+        $hasRequiredQuiz = $required->isNotEmpty();
+        $quizPassed = null;
         $latestScore = null;
 
-        if ($required->isEmpty()) {
-            $quizPassed = true;
-            $anyQuiz = $enrollment->course?->quizzes->first();
-            if ($anyQuiz) {
-                $latestScore = QuizAttempt::query()
-                    ->where('quiz_id', $anyQuiz->id)
-                    ->where('target_id', $enrollment->target_id)
+        if (! $hasRequiredQuiz) {
+            $optionalQuiz = $enrollment->course?->quizzes->first();
+            if ($optionalQuiz) {
+                $latestAttempt = QuizAttempt::query()
+                    ->where('quiz_id', $optionalQuiz->id)
+                    ->where('org_user_id', $enrollment->org_user_id)
                     ->latest()
-                    ->value('score');
+                    ->first();
+                $latestScore = $latestAttempt?->score;
+                $quizPassed = $latestAttempt?->passed;
             }
         } else {
+            $quizPassed = true;
             foreach ($required as $quiz) {
                 $attempt = QuizAttempt::query()
                     ->where('quiz_id', $quiz->id)
-                    ->where('target_id', $enrollment->target_id)
+                    ->where('org_user_id', $enrollment->org_user_id)
                     ->latest()
                     ->first();
                 if ($latestScore === null && $attempt) {
@@ -1008,7 +1078,7 @@ class TrainingController extends Controller
                 }
                 $passed = QuizAttempt::query()
                     ->where('quiz_id', $quiz->id)
-                    ->where('target_id', $enrollment->target_id)
+                    ->where('org_user_id', $enrollment->org_user_id)
                     ->where('passed', true)
                     ->exists();
                 if (! $passed) {
@@ -1018,6 +1088,7 @@ class TrainingController extends Controller
         }
 
         return array_merge($enrollment->toArray(), [
+            'quiz_required' => $hasRequiredQuiz,
             'quiz_passed' => $quizPassed,
             'quiz_score' => $latestScore,
         ]);
@@ -1184,7 +1255,6 @@ class TrainingController extends Controller
             'media_url' => ['nullable', 'string', 'max:2048'],
             'media_disk_path' => ['nullable', 'string', 'max:512'],
             'media_mime' => ['nullable', 'string', 'max:120'],
-            'media_size' => ['nullable', 'integer', 'min:0'],
             'duration_seconds' => ['nullable', 'integer', 'min:0'],
             'sort_order' => ['sometimes', 'integer', 'min:1'],
         ]);
@@ -1201,6 +1271,11 @@ class TrainingController extends Controller
                 mustExist: true,
                 attribute: 'media_disk_path',
             );
+        }
+
+        // Size is measured on the disk. Any media_size sent by the client is ignored.
+        if (array_key_exists('media_disk_path', $data)) {
+            $data['media_size'] = $this->serverMediaSize($data['media_disk_path']);
         }
 
         $type = $data['content_type'] ?? 'text';
@@ -1224,6 +1299,46 @@ class TrainingController extends Controller
     private function trainingDisk(): string
     {
         return (string) config('filesystems.training_disk', 'local');
+    }
+
+    private function serverMediaSize(?string $path): ?int
+    {
+        return filled($path) ? (int) Storage::disk($this->trainingDisk())->size($path) : null;
+    }
+
+    private function recordLessonMedia(StorageLedger $ledger, Lesson $lesson): void
+    {
+        if (! filled($lesson->media_disk_path)) {
+            return;
+        }
+
+        $ledger->record(
+            (string) tenant('id'),
+            $this->trainingDisk(),
+            (string) $lesson->media_disk_path,
+            StorageSource::TrainingMedia,
+            $lesson,
+            null,
+            $lesson->media_mime,
+        );
+    }
+
+    /**
+     * Deletes lesson media from the disk and the ledger, unless another lesson still points at the same file.
+     */
+    private function releaseLessonMedia(StorageLedger $ledger, string $path, ?int $exceptLessonId = null): void
+    {
+        $stillReferenced = Lesson::query()
+            ->where('media_disk_path', $path)
+            ->when($exceptLessonId !== null, fn ($query) => $query->whereKeyNot($exceptLessonId))
+            ->exists();
+
+        if ($stillReferenced) {
+            return;
+        }
+
+        Storage::disk($this->trainingDisk())->delete($path);
+        $ledger->forget((string) tenant('id'), $this->trainingDisk(), $path);
     }
 
     private function streamTrainingFile(Lesson $model): BinaryFileResponse|StreamedResponse

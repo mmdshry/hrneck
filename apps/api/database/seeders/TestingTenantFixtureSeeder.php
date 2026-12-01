@@ -3,20 +3,20 @@
 namespace Database\Seeders;
 
 use App\Domains\MailDelivery\Models\SendingProfile;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Lesson;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizQuestion;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Lightweight tenant fixture for test resets.
  *
- * Omits ProvisionEmployeePair (central user provisioning) which dominates
- * TenantSampleSeeder cost, while keeping targets/groups/course/checklist/ticketing.
+ * Omits ProvisionOrgUserPair (central user provisioning) which dominates
+ * TenantSampleSeeder cost, while keeping users/groups/course/checklist/ticketing.
  */
 class TestingTenantFixtureSeeder extends Seeder
 {
@@ -112,12 +112,12 @@ class TestingTenantFixtureSeeder extends Seeder
             ],
         ];
 
-        $targetMap = [];
+        $orgUserMap = [];
         foreach ($users as $user) {
             [$local, $domain] = array_pad(explode('@', (string) $user['email'], 2), 2, 'example.test');
             $email = $local.'+'.$tenantId.'@'.$domain;
 
-            $target = Target::query()->updateOrCreate(
+            $orgUser = OrgUser::query()->updateOrCreate(
                 ['external_id' => $user['external_id']],
                 [
                     'email' => $email,
@@ -126,7 +126,7 @@ class TestingTenantFixtureSeeder extends Seeder
                     'status' => 'active',
                 ],
             );
-            $targetMap[$user['external_id']] = $target->id;
+            $orgUserMap[$user['external_id']] = $orgUser->id;
         }
 
         $groups = [
@@ -152,11 +152,11 @@ class TestingTenantFixtureSeeder extends Seeder
                 ],
             );
             $memberIds = collect($groupData['member_external_ids'])
-                ->map(fn (string $id) => $targetMap[$id] ?? null)
+                ->map(fn (string $id) => $orgUserMap[$id] ?? null)
                 ->filter()
                 ->values()
                 ->all();
-            $group->targets()->sync($memberIds);
+            $group->orgUsers()->sync($memberIds);
         }
     }
 }

@@ -26,10 +26,7 @@ export function SubscriptionNotice({ subscription }: SubscriptionNoticeProps) {
     return null;
   }
 
-  const overLimit = [
-    subscription.usage.employees.over_limit ? t("employees") : null,
-    subscription.usage.users.over_limit ? t("users") : null,
-  ].filter((label): label is string => label !== null);
+  const overLimit = subscription.usage.users.over_limit ? [t("users")] : [];
 
   if (!subscription.read_only && overLimit.length === 0) {
     return null;

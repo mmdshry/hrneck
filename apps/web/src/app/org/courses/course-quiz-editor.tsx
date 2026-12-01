@@ -49,7 +49,7 @@ export function CourseQuizEditor({
   const [editingId, setEditingId] = useState<number | "new" | null>(null);
   const [draft, setDraft] = useState<QuizDraft>(emptyQuizDraft());
   const [baseline, setBaseline] = useState<QuizDraft>(emptyQuizDraft());
-  const [deleteTarget, setDeleteTarget] = useState<CourseQuiz | null>(null);
+  const [deleteOrgUser, setDeleteOrgUser] = useState<CourseQuiz | null>(null);
   const editing = editingId !== null;
 
   function startCreate() {
@@ -226,7 +226,7 @@ export function CourseQuizEditor({
                 type="button"
                 variant="outline"
                 disabled={busy}
-                onClick={() => setDeleteTarget(quiz)}
+                onClick={() => setDeleteOrgUser(quiz)}
               >
                 {tCommon("delete")}
               </Button>
@@ -250,12 +250,12 @@ export function CourseQuizEditor({
       />
 
       <ConfirmDialog
-        open={deleteTarget !== null}
+        open={deleteOrgUser !== null}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open) setDeleteOrgUser(null);
         }}
         title={t("deleteQuiz")}
-        description={t("deleteQuizConfirm", { title: deleteTarget?.title ?? "" })}
+        description={t("deleteQuizConfirm", { title: deleteOrgUser?.title ?? "" })}
         confirmLabel={tCommon("delete")}
         cancelLabel={tCommon("cancel")}
         workingLabel={tCommon("working")}
@@ -263,8 +263,8 @@ export function CourseQuizEditor({
         variant="destructive"
         loading={busy}
         onConfirm={async () => {
-          if (deleteTarget) {
-            await deleteQuiz(deleteTarget.id);
+          if (deleteOrgUser) {
+            await deleteQuiz(deleteOrgUser.id);
           }
         }}
       />

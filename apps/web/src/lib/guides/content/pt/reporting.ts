@@ -8,11 +8,11 @@ export const reportingGuide: GuideModule = {
   keywords: ["relatórios", "pdf", "csv", "agendar", "exportar", "análise", "arquivo"],
   openInAppHref: "/org/reports",
   overview:
-    "Relatórios cobre painéis de resumo mais separadores detalhados (empresa, utilizadores, targets, campanhas, formação, checklists, ticketing) com descarga CSV. Agende relatórios por e-mail mensais/semanais/trimestrais, exporte PDFs trimestrais a partir da UI de calendário e navegue pelos arquivos (podados após seis meses).",
+    "Relatórios cobre painéis de resumo mais separadores detalhados (empresa, utilizadores, users, campanhas, formação, checklists, ticketing) com descarga CSV. Agende relatórios por e-mail mensais/semanais/trimestrais, exporte PDFs trimestrais a partir da UI de calendário e navegue pelos arquivos (podados após seis meses).",
   example: {
     title: "Pack de conselho para o Q4",
     narrative:
-      "Na primeira segunda-feira de janeiro, a Mira abre Exportar, seleciona Q4, gera o pack DomPDF que cobre conclusão de formação e risco, descarrega o arquivo e confirma que o CSV trimestral agendado também foi enviado para leadership@acme.test.",
+      "Na primeira segunda-feira de janeiro, a Mira abre o separador PDF em Relatórios, seleciona Q4, gera o pack DomPDF que cobre conclusão de formação e risco, descarrega o arquivo e confirma que o CSV trimestral agendado também foi enviado para leadership@acme.test.",
   },
   steps: [
     {
@@ -32,7 +32,7 @@ export const reportingGuide: GuideModule = {
     {
       title: "Exporte PDF trimestral",
       body: "Use o calendário de exportação para gerar e descarregar arquivos DomPDF.",
-      href: "/org/reports/export",
+      href: "/org/reports",
     },
     {
       title: "Verifique os arquivos",
@@ -56,7 +56,7 @@ export const reportingGuide: GuideModule = {
     ],
   },
   mock: {
-    chromeTitle: "Acme · Exportação de relatório",
+    chromeTitle: "Acme · Relatórios · PDF",
     stats: [
       { label: "PDF Q4", value: "Pronto" },
       { label: "Agendamentos", value: "3" },

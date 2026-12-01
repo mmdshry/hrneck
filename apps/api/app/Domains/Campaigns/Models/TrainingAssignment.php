@@ -2,10 +2,10 @@
 
 namespace App\Domains\Campaigns\Models;
 
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,9 +19,9 @@ use Illuminate\Support\Carbon;
  * @property string $campaign_name
  * @property int|null $course_id
  * @property string $course_title
- * @property int|null $target_id
- * @property string $target_name
- * @property string $target_email
+ * @property int|null $org_user_id
+ * @property string $org_user_name
+ * @property string $org_user_email
  * @property int|null $group_id
  * @property string $group_name
  * @property int|null $enrollment_id
@@ -37,9 +37,9 @@ class TrainingAssignment extends Model
         'campaign_name',
         'course_id',
         'course_title',
-        'target_id',
-        'target_name',
-        'target_email',
+        'org_user_id',
+        'org_user_name',
+        'org_user_email',
         'group_id',
         'group_name',
         'enrollment_id',
@@ -69,10 +69,10 @@ class TrainingAssignment extends Model
         return $this->belongsTo(Course::class);
     }
 
-    /** @return BelongsTo<Target, $this> */
-    public function target(): BelongsTo
+    /** @return BelongsTo<OrgUser, $this> */
+    public function orgUser(): BelongsTo
     {
-        return $this->belongsTo(Target::class);
+        return $this->belongsTo(OrgUser::class);
     }
 
     /** @return BelongsTo<Group, $this> */

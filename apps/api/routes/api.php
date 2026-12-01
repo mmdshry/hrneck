@@ -22,15 +22,15 @@ use App\Http\Controllers\Api\V1\Org\GroupController;
 use App\Http\Controllers\Api\V1\Org\IntegrationController;
 use App\Http\Controllers\Api\V1\Org\NotificationController;
 use App\Http\Controllers\Api\V1\Org\OrgRoleController;
+use App\Http\Controllers\Api\V1\Org\OrgUserAvatarController;
 use App\Http\Controllers\Api\V1\Org\OrgUserController;
+use App\Http\Controllers\Api\V1\Org\OrgUserImportController;
 use App\Http\Controllers\Api\V1\Org\ReportController;
 use App\Http\Controllers\Api\V1\Org\ReportExportController;
 use App\Http\Controllers\Api\V1\Org\ReportScheduleController;
 use App\Http\Controllers\Api\V1\Org\SendingProfileController;
 use App\Http\Controllers\Api\V1\Org\SettingsController;
-use App\Http\Controllers\Api\V1\Org\TargetAvatarController;
-use App\Http\Controllers\Api\V1\Org\TargetController;
-use App\Http\Controllers\Api\V1\Org\TargetImportController;
+use App\Http\Controllers\Api\V1\Org\StorageController;
 use App\Http\Controllers\Api\V1\Org\Ticketing\DeskController as TicketingDeskController;
 use App\Http\Controllers\Api\V1\Org\Ticketing\EmailReaderController;
 use App\Http\Controllers\Api\V1\Org\Ticketing\KbController;
@@ -39,7 +39,6 @@ use App\Http\Controllers\Api\V1\Org\Ticketing\TemplateController;
 use App\Http\Controllers\Api\V1\Org\Ticketing\TicketController;
 use App\Http\Controllers\Api\V1\Org\Ticketing\TicketingReportController;
 use App\Http\Controllers\Api\V1\Org\TrainingController;
-use App\Http\Controllers\Api\V1\Org\UserAvatarController;
 use App\Http\Controllers\Api\V1\Org\WebhookStubController;
 use App\Http\Controllers\Api\V1\PasskeyController;
 use App\Http\Controllers\Api\V1\Portal\PortalTicketingController;
@@ -152,19 +151,37 @@ Route::prefix('v1')->group(function (): void {
                     ->whereNumber('pendingAction');
             });
 
-            Route::middleware('permission:'.OrgPermissionCatalog::USERS_VIEW.'|'.OrgPermissionCatalog::USERS_MANAGE)->group(function (): void {
+            // One Users list: user records with their sign-in roles. Groups managers need the picker and
+            // users viewers see roles per row, so GROUPS_* and USERS_* also unlock the list and avatars.
+            Route::middleware('permission:'.OrgPermissionCatalog::USERS_VIEW.'|'.OrgPermissionCatalog::USERS_MANAGE.'|'.OrgPermissionCatalog::GROUPS_VIEW.'|'.OrgPermissionCatalog::GROUPS_MANAGE)->group(function (): void {
                 Route::get('/users', [OrgUserController::class, 'index']);
-                Route::get('/users/{user}/avatar', [UserAvatarController::class, 'show']);
+                Route::get('/users/{orgUser}/avatar', [OrgUserAvatarController::class, 'show'])->whereNumber('orgUser');
+            });
+
+            Route::middleware('permission:'.OrgPermissionCatalog::USERS_VIEW.'|'.OrgPermissionCatalog::USERS_MANAGE)->group(function (): void {
+                Route::get('/users/{orgUser}', [OrgUserController::class, 'show'])->whereNumber('orgUser');
             });
 
             Route::middleware('permission:'.OrgPermissionCatalog::USERS_MANAGE)->group(function (): void {
                 Route::get('/users/assignable-roles', [OrgUserController::class, 'assignableRoles']);
-                Route::post('/users', [OrgUserController::class, 'store']);
-                Route::patch('/users/{user}', [OrgUserController::class, 'update']);
                 Route::put('/users/{user}/roles', [OrgUserController::class, 'syncRoles']);
-                Route::delete('/users/{user}', [OrgUserController::class, 'destroy']);
-                Route::post('/users/{user}/avatar', [UserAvatarController::class, 'store']);
-                Route::delete('/users/{user}/avatar', [UserAvatarController::class, 'destroy']);
+
+                Route::post('/users/import', [OrgUserImportController::class, 'importLegacy']);
+                Route::post('/users/import/sessions', [OrgUserImportController::class, 'storeSession']);
+                Route::post('/users/import/sessions/{session}/preview', [OrgUserImportController::class, 'preview']);
+                Route::post('/users/import/sessions/{session}/commit', [OrgUserImportController::class, 'commit']);
+                Route::get('/users/import/mappings', [OrgUserImportController::class, 'indexMappings']);
+                Route::post('/users/import/mappings', [OrgUserImportController::class, 'storeMapping']);
+                Route::patch('/users/import/mappings/{mapping}', [OrgUserImportController::class, 'updateMapping']);
+                Route::delete('/users/import/mappings/{mapping}', [OrgUserImportController::class, 'destroyMapping']);
+
+                Route::post('/users', [OrgUserController::class, 'store']);
+                Route::patch('/users/{orgUser}', [OrgUserController::class, 'update'])->whereNumber('orgUser');
+                Route::delete('/users/{orgUser}', [OrgUserController::class, 'destroy'])->whereNumber('orgUser');
+                Route::post('/users/{orgUser}/recalculate-risk', [OrgUserController::class, 'recalculateRisk'])->whereNumber('orgUser');
+                Route::post('/users/{orgUser}/password', [OrgUserController::class, 'setPassword'])->whereNumber('orgUser');
+                Route::post('/users/{orgUser}/avatar', [OrgUserAvatarController::class, 'store'])->whereNumber('orgUser');
+                Route::delete('/users/{orgUser}/avatar', [OrgUserAvatarController::class, 'destroy'])->whereNumber('orgUser');
             });
 
             Route::middleware('permission:'.OrgPermissionCatalog::ROLES_MANAGE)->group(function (): void {
@@ -175,35 +192,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::delete('/roles/{role}', [OrgRoleController::class, 'destroy']);
             });
 
-            // Groups managers need the target picker, and user viewers see the merged employee list (with roles),
-            // so GROUPS_* and USERS_* also unlock the list and avatars.
-            Route::get('/targets', [TargetController::class, 'index'])
-                ->middleware('permission:'.OrgPermissionCatalog::TARGETS_VIEW.'|'.OrgPermissionCatalog::TARGETS_MANAGE.'|'.OrgPermissionCatalog::GROUPS_VIEW.'|'.OrgPermissionCatalog::GROUPS_MANAGE.'|'.OrgPermissionCatalog::USERS_VIEW.'|'.OrgPermissionCatalog::USERS_MANAGE);
-            Route::get('/targets/{target}/avatar', [TargetAvatarController::class, 'show'])
-                ->middleware('permission:'.OrgPermissionCatalog::TARGETS_VIEW.'|'.OrgPermissionCatalog::TARGETS_MANAGE.'|'.OrgPermissionCatalog::GROUPS_VIEW.'|'.OrgPermissionCatalog::GROUPS_MANAGE.'|'.OrgPermissionCatalog::USERS_VIEW.'|'.OrgPermissionCatalog::USERS_MANAGE);
-            Route::get('/targets/{target}', [TargetController::class, 'show'])
-                ->middleware('permission:'.OrgPermissionCatalog::TARGETS_VIEW.'|'.OrgPermissionCatalog::TARGETS_MANAGE);
-
-            Route::middleware('permission:'.OrgPermissionCatalog::TARGETS_MANAGE)->group(function (): void {
-                Route::post('/targets/import', [TargetImportController::class, 'importLegacy']);
-                Route::post('/targets/import/sessions', [TargetImportController::class, 'storeSession']);
-                Route::post('/targets/import/sessions/{session}/preview', [TargetImportController::class, 'preview']);
-                Route::post('/targets/import/sessions/{session}/commit', [TargetImportController::class, 'commit']);
-                Route::get('/targets/import/mappings', [TargetImportController::class, 'indexMappings']);
-                Route::post('/targets/import/mappings', [TargetImportController::class, 'storeMapping']);
-                Route::patch('/targets/import/mappings/{mapping}', [TargetImportController::class, 'updateMapping']);
-                Route::delete('/targets/import/mappings/{mapping}', [TargetImportController::class, 'destroyMapping']);
-                Route::post('/targets', [TargetController::class, 'store']);
-                Route::patch('/targets/{target}', [TargetController::class, 'update']);
-                Route::delete('/targets/{target}', [TargetController::class, 'destroy']);
-                Route::post('/targets/{target}/recalculate-risk', [TargetController::class, 'recalculateRisk']);
-                Route::post('/targets/{target}/password', [TargetController::class, 'setPassword']);
-                Route::post('/targets/{target}/avatar', [TargetAvatarController::class, 'store']);
-                Route::delete('/targets/{target}/avatar', [TargetAvatarController::class, 'destroy']);
-            });
-
             Route::get('/departments', [DepartmentController::class, 'index'])
-                ->middleware('permission:'.OrgPermissionCatalog::DEPARTMENTS_VIEW.'|'.OrgPermissionCatalog::DEPARTMENTS_MANAGE.'|'.OrgPermissionCatalog::TARGETS_MANAGE.'|'.OrgPermissionCatalog::USERS_MANAGE.'|'.OrgPermissionCatalog::REPORTS_VIEW);
+                ->middleware('permission:'.OrgPermissionCatalog::DEPARTMENTS_VIEW.'|'.OrgPermissionCatalog::DEPARTMENTS_MANAGE.'|'.OrgPermissionCatalog::USERS_MANAGE.'|'.OrgPermissionCatalog::REPORTS_VIEW);
 
             Route::middleware('permission:'.OrgPermissionCatalog::DEPARTMENTS_MANAGE)->group(function (): void {
                 Route::post('/departments', [DepartmentController::class, 'store']);
@@ -399,6 +389,7 @@ Route::prefix('v1')->group(function (): void {
 
             Route::middleware('permission:'.OrgPermissionCatalog::SETTINGS_VIEW.'|'.OrgPermissionCatalog::SETTINGS_MANAGE)->group(function (): void {
                 Route::get('/settings', [SettingsController::class, 'show']);
+                Route::get('/storage', StorageController::class);
                 Route::get('/domains', [CustomDomainController::class, 'show']);
             });
 

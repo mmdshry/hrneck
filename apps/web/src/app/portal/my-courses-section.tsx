@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { LessonEmbedPlayer } from "@/components/training/lesson-embed-player";
+import { Alert } from "@/components/ui/alert";
 import { Panel } from "@/components/ui/panel";
 import { liveStatusLabel, useLiveStatusLabels, useLiveTopic } from "@/hooks/use-live-topic";
 import {
@@ -66,7 +68,7 @@ type QuizAnswer = number | string;
 
 type Enrollment = {
   id: number;
-  target_id: number;
+  org_user_id: number;
   course_id: number;
   status: string;
   progress: number;
@@ -93,14 +95,26 @@ type LearnPayload = {
   data: Enrollment[];
 };
 
-/** "My courses" on the employee dashboard: assigned awareness training, lessons, quizzes and attestation. */
+/** The API rejects a completion request for timed media that has not been played to the end. */
+function isLessonNotFinished(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.status !== 422) {
+    return false;
+  }
+  try {
+    return (JSON.parse(err.body) as { code?: unknown }).code === "lesson_not_finished";
+  } catch {
+    return false;
+  }
+}
+
+/** "My courses" on the user dashboard: assigned awareness training, lessons, quizzes and attestation. */
 export function MyCoursesSection() {
   const t = useTranslations("learn");
   const tCommon = useTranslations("common");
   const searchParams = useSearchParams();
   const courseParam = searchParams.get("course");
   const enrollmentParam = searchParams.get("enrollment");
-  const targetParam = searchParams.get("target");
+  const orgUserParam = searchParams.get("user");
   const tenantParam = searchParams.get("tenant");
   const tenant = resolveTenant(tenantParam);
 
@@ -153,6 +167,7 @@ export function MyCoursesSection() {
       : active?.availability === "expired"
         ? t("expiredNotice")
         : null;
+  const isCourseCompleted = active?.status === "completed";
   const courseQuizzes = useMemo(() => {
     if (course?.quizzes && course.quizzes.length > 0) {
       return course.quizzes;
@@ -196,7 +211,7 @@ export function MyCoursesSection() {
       setUserId(me.id);
       const params = new URLSearchParams();
       if (courseParam) params.set("course_id", courseParam);
-      if (targetParam) params.set("target_id", targetParam);
+      if (orgUserParam) params.set("org_user_id", orgUserParam);
       const qs = params.toString();
       const res = await api<{ data: Enrollment[] }>(
         `/api/v1/org/training/assignments${qs ? `?${qs}` : ""}`,
@@ -213,7 +228,7 @@ export function MyCoursesSection() {
         toastError(err instanceof Error ? err.message : t("loadFailed"));
       }
     }
-  }, [applyEnrollmentList, courseParam, t, targetParam, tenant]);
+  }, [applyEnrollmentList, courseParam, t, orgUserParam, tenant]);
 
   const { status, error: liveError } = useLiveTopic<LearnPayload>({
     channel,
@@ -245,6 +260,8 @@ export function MyCoursesSection() {
     payload: {
       progress_pct?: number;
       watched_seconds?: number;
+      media_duration_seconds?: number;
+      ended?: boolean;
       completed?: boolean;
       opened?: boolean;
     },
@@ -272,6 +289,10 @@ export function MyCoursesSection() {
         ),
       );
     } catch (err) {
+      if (isLessonNotFinished(err)) {
+        toastWarning(t("lessonNotFinished"));
+        return;
+      }
       toastError(err instanceof Error ? err.message : t("progressFailed"));
     }
   }
@@ -286,12 +307,19 @@ export function MyCoursesSection() {
     const last = lastHeartbeat.current[lesson.id] ?? 0;
     if (now - last < 10000 && currentTime < duration - 1) return;
     lastHeartbeat.current[lesson.id] = now;
-    const pct = duration > 0 ? Math.round((currentTime / duration) * 100) : 0;
     void reportLessonProgress(lesson, {
       watched_seconds: Math.floor(currentTime),
-      progress_pct: pct,
+      media_duration_seconds: duration > 0 ? duration : undefined,
       opened: true,
-      completed: pct >= 80,
+    });
+  }
+
+  function onTimedMediaEnded(lesson: Lesson, duration: number) {
+    void reportLessonProgress(lesson, {
+      ended: true,
+      opened: true,
+      watched_seconds: Math.floor(duration),
+      media_duration_seconds: duration > 0 ? duration : undefined,
     });
   }
 
@@ -366,7 +394,7 @@ export function MyCoursesSection() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           quiz_id: quiz.id,
-          target_id: active.target_id,
+          org_user_id: active.org_user_id,
           enrollment_id: active.id,
           answers,
           started_at: startedAtByQuiz[quiz.id] ?? new Date().toISOString(),
@@ -417,6 +445,10 @@ export function MyCoursesSection() {
     } finally {
       setAttesting(false);
     }
+  }
+
+  function lessonProgressPct(lessonId: number): number {
+    return active?.lesson_progress?.find((row) => row.lesson_id === lessonId)?.progress_pct ?? 0;
   }
 
   function lessonDone(lessonId: number): boolean {
@@ -550,6 +582,7 @@ export function MyCoursesSection() {
               ? lessonVideoEmbed(lesson.media_url)
               : null;
           const done = lessonDone(lesson.id);
+          const watchedPct = lessonProgressPct(lesson.id);
 
           return (
             <Panel
@@ -572,15 +605,13 @@ export function MyCoursesSection() {
 
               {type === "video" && embed ? (
                 <div className="aspect-video overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
-                  <iframe
+                  <LessonEmbedPlayer
                     title={lesson.title}
                     src={embed}
-                    className="h-full w-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
                     onLoad={() => {
-                      void reportLessonProgress(lesson, { opened: true, progress_pct: 1 });
+                      void reportLessonProgress(lesson, { opened: true });
                     }}
+                    onEnded={() => onTimedMediaEnded(lesson, lesson.duration_seconds ?? 0)}
                   />
                 </div>
               ) : null}
@@ -591,7 +622,7 @@ export function MyCoursesSection() {
                   controls
                   src={src}
                   onPlay={() => {
-                    void reportLessonProgress(lesson, { opened: true, progress_pct: 1 });
+                    void reportLessonProgress(lesson, { opened: true });
                   }}
                   onTimeUpdate={(e) => {
                     const el = e.currentTarget;
@@ -600,6 +631,10 @@ export function MyCoursesSection() {
                       el.currentTime,
                       el.duration || lesson.duration_seconds || 0,
                     );
+                  }}
+                  onEnded={(e) => {
+                    const el = e.currentTarget;
+                    onTimedMediaEnded(lesson, el.duration || lesson.duration_seconds || 0);
                   }}
                 />
               ) : null}
@@ -610,7 +645,7 @@ export function MyCoursesSection() {
                   controls
                   src={src}
                   onPlay={() => {
-                    void reportLessonProgress(lesson, { opened: true, progress_pct: 1 });
+                    void reportLessonProgress(lesson, { opened: true });
                   }}
                   onTimeUpdate={(e) => {
                     const el = e.currentTarget;
@@ -619,6 +654,10 @@ export function MyCoursesSection() {
                       el.currentTime,
                       el.duration || lesson.duration_seconds || 0,
                     );
+                  }}
+                  onEnded={(e) => {
+                    const el = e.currentTarget;
+                    onTimedMediaEnded(lesson, el.duration || lesson.duration_seconds || 0);
                   }}
                 />
               ) : null}
@@ -658,10 +697,28 @@ export function MyCoursesSection() {
                 )
               ) : null}
 
-              {(type === "text" ||
-                isDocumentLesson(lesson) ||
-                (type === "video" && embed)) &&
-              !done ? (
+              {(type === "video" || type === "audio") && (embed || src) && !done ? (
+                <Alert role="status" className="space-y-2">
+                  {embed ? (
+                    <p>{t("embedNotFinished")}</p>
+                  ) : (
+                    <>
+                      <p>{t("mediaNotFinished", { percent: watchedPct })}</p>
+                      <div
+                        className="h-2 w-full overflow-hidden rounded-full bg-[var(--muted)]"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={watchedPct}
+                      >
+                        <div className="h-full bg-[var(--primary)]" style={{ width: `${watchedPct}%` }} />
+                      </div>
+                    </>
+                  )}
+                </Alert>
+              ) : null}
+
+              {(type === "text" || isDocumentLesson(lesson)) && !done ? (
                 <Button type="button" variant="secondary" onClick={() => void markComplete(lesson)}>
                   {t("markComplete")}
                 </Button>
@@ -677,7 +734,7 @@ export function MyCoursesSection() {
         />
       )}
 
-      {(blockedNotice ? [] : courseQuizzes).map((quiz) => {
+      {(blockedNotice || isCourseCompleted ? [] : courseQuizzes).map((quiz) => {
         const answers = answersByQuiz[quiz.id] ?? [];
         const remaining = remainingByQuiz[quiz.id];
         const started = Boolean(startedAtByQuiz[quiz.id]);
@@ -782,6 +839,14 @@ export function MyCoursesSection() {
           </Panel>
         );
       })}
+
+      {isCourseCompleted ? (
+        <Panel title={t("courseCompletedTitle")} className="mt-6" contentClassName="space-y-2">
+          <p className="text-sm text-[var(--muted-foreground)]">
+            {t("courseCompletedDescription")}
+          </p>
+        </Panel>
+      ) : null}
 
       {!blockedNotice && active?.attestation_pending ? (
         <Panel

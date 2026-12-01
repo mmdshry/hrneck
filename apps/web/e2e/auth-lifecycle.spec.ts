@@ -44,14 +44,14 @@ test.describe("Auth lifecycle", () => {
       });
       await openOrgNavIfNeeded(page);
       const navRoot = page.locator("#org-mobile-nav");
-      // Employee management lives at /org/targets, labelled "Employees" in the org nav.
-      const employees = (await navRoot.isVisible())
-        ? navRoot.getByRole("link", { name: "Employees" })
-        : visibleRole(page, "link", "Employees");
+      // User management lives at /org/users, labelled "Users" in the org nav.
+      const orgUsers = (await navRoot.isVisible())
+        ? navRoot.getByRole("link", { name: "Users" })
+        : visibleRole(page, "link", "Users");
       const ticketing = (await navRoot.isVisible())
         ? navRoot.getByRole("link", { name: "Ticketing" })
         : visibleRole(page, "link", "Ticketing");
-      await expect(employees.first()).toBeVisible({ timeout: 15_000 });
+      await expect(orgUsers.first()).toBeVisible({ timeout: 15_000 });
       await expect(ticketing.first()).toBeVisible();
     });
   });

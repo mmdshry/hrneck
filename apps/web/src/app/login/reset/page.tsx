@@ -99,7 +99,7 @@ function ResetPasswordForm({ isInvite }: { isInvite: boolean }) {
   );
 }
 
-// Invite links (`invite=1`) come from the employee invite email and open the same page with set-password copy.
+// Invite links (`invite=1`) come from the user invite email and open the same page with set-password copy.
 function ResetPasswordContent() {
   const t = useTranslations("auth");
   const isInvite = useSearchParams().get("invite") === "1";

@@ -13,15 +13,17 @@ use App\Domains\Checklists\Models\ChecklistPack;
 use App\Domains\Checklists\Models\ChecklistTemplate;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
+use App\Domains\Subscriptions\Support\StorageQuota;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
-use App\Support\Images\ConvertUploadedImageToWebp;
 use App\Support\ListQuery;
 use App\Support\Storage\AssertTenantStoragePath;
+use App\Support\Storage\StorageLedger;
+use App\Support\Storage\StorageSource;
+use App\Support\Uploads\UploadedFileStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -185,35 +187,35 @@ class ChecklistController extends Controller
     {
         $model = ChecklistPack::query()->with(['items.template'])->findOrFail($pack);
         $data = $request->validate([
-            'target_ids' => ['nullable', 'array'],
-            'target_ids.*' => ['integer'],
+            'org_user_ids' => ['nullable', 'array'],
+            'org_user_ids.*' => ['integer'],
             'group_ids' => ['nullable', 'array'],
             'group_ids.*' => ['integer'],
         ]);
 
         $created = $action->handle(
             $model,
-            $data['target_ids'] ?? [],
+            $data['org_user_ids'] ?? [],
             $data['group_ids'] ?? [],
             $request->user()?->id,
         );
 
         return response()->json([
             'data' => collect($created)->map(
-                fn (ChecklistInstance $i) => $this->instancePayload($i->load(['target', 'template']))
+                fn (ChecklistInstance $i) => $this->instancePayload($i->load(['orgUser', 'template']))
             )->values(),
         ], 201);
     }
 
     public function instances(Request $request): JsonResponse
     {
-        $query = ChecklistInstance::query()->with(['target', 'template']);
+        $query = ChecklistInstance::query()->with(['orgUser', 'template']);
 
         if ($request->filled('template_id')) {
             $query->where('template_id', (int) $request->input('template_id'));
         }
-        if ($request->filled('target_id')) {
-            $query->where('target_id', (int) $request->input('target_id'));
+        if ($request->filled('org_user_id')) {
+            $query->where('org_user_id', (int) $request->input('org_user_id'));
         }
         if ($request->filled('status')) {
             $query->where('status', (string) $request->input('status'));
@@ -222,8 +224,8 @@ class ChecklistController extends Controller
         ListQuery::applySearch($query, $request, ['title']);
         ListQuery::applyLikeFilters($query, $request, [
             'title' => 'title',
-            'email' => 'target.email',
-            'assignee' => 'target.email',
+            'email' => 'orgUser.email',
+            'assignee' => 'orgUser.email',
         ]);
 
         $rows = $query->latest()->paginate(ApiPagination::perPage($request));
@@ -238,8 +240,8 @@ class ChecklistController extends Controller
     {
         $data = $request->validate([
             'template_id' => ['required', 'integer'],
-            'target_ids' => ['nullable', 'array'],
-            'target_ids.*' => ['integer'],
+            'org_user_ids' => ['nullable', 'array'],
+            'org_user_ids.*' => ['integer'],
             'group_ids' => ['nullable', 'array'],
             'group_ids.*' => ['integer'],
         ]);
@@ -247,7 +249,7 @@ class ChecklistController extends Controller
         $template = ChecklistTemplate::query()->findOrFail((int) $data['template_id']);
         $created = $action->handle(
             $template,
-            $data['target_ids'] ?? [],
+            $data['org_user_ids'] ?? [],
             $data['group_ids'] ?? [],
             $request->user()?->id,
         );
@@ -255,13 +257,13 @@ class ChecklistController extends Controller
         // PublishLive runs inside CreateChecklistInstances.
 
         return response()->json([
-            'data' => collect($created)->map(fn (ChecklistInstance $i) => $this->instancePayload($i->load(['target', 'template'])))->values(),
+            'data' => collect($created)->map(fn (ChecklistInstance $i) => $this->instancePayload($i->load(['orgUser', 'template'])))->values(),
         ], 201);
     }
 
     public function showInstance(int $instance): JsonResponse
     {
-        $model = ChecklistInstance::query()->with(['answers', 'target', 'template'])->findOrFail($instance);
+        $model = ChecklistInstance::query()->with(['answers', 'orgUser', 'template'])->findOrFail($instance);
 
         return response()->json(['data' => $this->instancePayload($model, detailed: true)]);
     }
@@ -290,30 +292,28 @@ class ChecklistController extends Controller
         return response()->json(['data' => $this->instancePayload($updated, detailed: true)]);
     }
 
-    public function uploadMedia(Request $request, ConvertUploadedImageToWebp $toWebp): JsonResponse
+    public function uploadMedia(Request $request, UploadedFileStore $files, StorageQuota $quota, StorageLedger $ledger): JsonResponse
     {
         $data = $request->validate([
-            'file' => ['required', 'file', 'max:51200', 'mimetypes:application/pdf,image/png,image/jpeg,image/webp,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-        ]);
+            'file' => ['required', 'file', UploadedFileStore::sizeRule(), 'mimetypes:application/pdf,image/png,image/jpeg,image/webp,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        ], UploadedFileStore::validationMessages());
 
-        $file = $data['file'];
-        $converted = $toWebp->handle($file);
         $tenant = (string) (tenant('id') ?: 'central');
-        $ext = $converted['extension'] !== '' ? $converted['extension'] : 'bin';
-        $path = sprintf('tenants/%s/checklists/%s.%s', $tenant, Str::uuid()->toString(), $ext);
-        Storage::disk($this->disk())->put($path, $converted['contents']);
+        $disk = $this->disk();
+        // Unlinked until the checklist answer saves it; pruned if that never happens.
+        $stored = $quota->writeWithinQuota($tenant, (int) $data['file']->getSize(), function () use ($files, $data, $tenant, $disk, $ledger): array {
+            $stored = $files->store($data['file'], $disk, sprintf('tenants/%s/checklists', $tenant));
+            $ledger->record($tenant, $disk, $stored['path'], StorageSource::ChecklistFile, null, $stored['original_name'], $stored['mime']);
 
-        $originalName = $file->getClientOriginalName();
-        if ($converted['converted']) {
-            $originalName = pathinfo($originalName, PATHINFO_FILENAME).'.webp';
-        }
+            return $stored;
+        });
 
         return response()->json([
             'data' => [
-                'file_disk_path' => $path,
-                'file_mime' => $converted['mime'],
-                'file_size' => strlen($converted['contents']),
-                'original_name' => $originalName,
+                'file_disk_path' => $stored['path'],
+                'file_mime' => $stored['mime'],
+                'file_size' => $stored['size'],
+                'original_name' => $stored['original_name'],
             ],
         ], 201);
     }
@@ -453,7 +453,7 @@ class ChecklistController extends Controller
             'id' => $instance->id,
             'template_id' => $instance->template_id,
             'template_version_id' => $instance->template_version_id,
-            'target_id' => $instance->target_id,
+            'org_user_id' => $instance->org_user_id,
             'title' => $instance->title,
             'status' => $instance->status,
             'progress_pct' => $instance->progress_pct,
@@ -461,12 +461,12 @@ class ChecklistController extends Controller
             'completed_at' => $instance->completed_at?->toIso8601String(),
             'assigned_by' => $instance->assigned_by,
             'updated_at' => $instance->updated_at?->toIso8601String(),
-            'target' => $instance->relationLoaded('target') && $instance->target ? [
-                'id' => $instance->target->id,
-                'email' => $instance->target->email,
-                'first_name' => $instance->target->first_name,
-                'last_name' => $instance->target->last_name,
-                'department' => $instance->target->department,
+            'org_user' => $instance->relationLoaded('orgUser') && $instance->orgUser ? [
+                'id' => $instance->orgUser->id,
+                'email' => $instance->orgUser->email,
+                'first_name' => $instance->orgUser->first_name,
+                'last_name' => $instance->orgUser->last_name,
+                'department' => $instance->orgUser->department,
             ] : null,
             'template' => $instance->relationLoaded('template') && $instance->template ? [
                 'id' => $instance->template->id,

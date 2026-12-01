@@ -4,7 +4,7 @@ use App\Domains\Checklists\Models\ChecklistAnswer;
 use App\Domains\Checklists\Models\ChecklistPack;
 use App\Domains\Checklists\Models\ChecklistTemplate;
 use App\Domains\Notifications\Models\UserNotification;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -25,7 +25,7 @@ function asChecklistAdmin($test): mixed
 test('system hr templates are seeded', function () {
     Tenancy::initialize($this->tenant);
     expect(ChecklistTemplate::query()->where('is_system', true)->count())->toBeGreaterThanOrEqual(5);
-    expect(ChecklistTemplate::query()->where('slug', 'hr-employee-onboarding')->exists())->toBeTrue();
+    expect(ChecklistTemplate::query()->where('slug', 'hr-org-user-onboarding')->exists())->toBeTrue();
     Tenancy::end();
 });
 
@@ -77,13 +77,13 @@ test('org admin can create template assign instance fill answers and audit', fun
     expect($created['current_version'])->toBe(1);
 
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     $instances = asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $created['id'],
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertCreated()
         ->json('data');
@@ -125,7 +125,7 @@ test('org admin can create template assign instance fill answers and audit', fun
 
 test('apply_to_open syncs schema to open instances and preserves answers by key', function () {
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     $created = asChecklistAdmin($this)
@@ -160,7 +160,7 @@ test('apply_to_open syncs schema to open instances and preserves answers by key'
     $instanceId = asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $created['id'],
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertCreated()
         ->json('data.0.id');
@@ -216,7 +216,7 @@ test('apply_to_open syncs schema to open instances and preserves answers by key'
 
 test('apply_to_open false leaves open instance schema unchanged', function () {
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     $created = asChecklistAdmin($this)
@@ -241,7 +241,7 @@ test('apply_to_open false leaves open instance schema unchanged', function () {
     $instanceId = asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $created['id'],
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->json('data.0.id');
 
@@ -285,13 +285,13 @@ test('checklist routes require org.checklists.manage', function () {
 test('system template cannot be assigned directly and can be copied', function () {
     Tenancy::initialize($this->tenant);
     $system = ChecklistTemplate::query()->where('is_system', true)->firstOrFail();
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $system->id,
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertStatus(422);
 
@@ -308,7 +308,7 @@ test('system template cannot be assigned directly and can be copied', function (
     asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/instances', [
             'template_id' => $copy['id'],
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertCreated();
 });
@@ -347,7 +347,7 @@ test('checklist image uploads are stored as webp', function () {
 test('pack crud assign and rejects system templates', function () {
     Tenancy::initialize($this->tenant);
     $system = ChecklistTemplate::query()->where('is_system', true)->firstOrFail();
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     $templateA = asChecklistAdmin($this)
@@ -413,7 +413,7 @@ test('pack crud assign and rejects system templates', function () {
 
     $created = asChecklistAdmin($this)
         ->postJson("/api/v1/org/checklists/packs/{$pack['id']}/assign", [
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertCreated()
         ->json('data');
@@ -422,12 +422,12 @@ test('pack crud assign and rejects system templates', function () {
 
     asChecklistAdmin($this)
         ->postJson("/api/v1/org/checklists/packs/{$pack['id']}/assign", [
-            'target_ids' => [$target->id],
+            'org_user_ids' => [$orgUser->id],
         ])
         ->assertStatus(422);
 });
 
-test('creating a target auto assigns published packs and notifies only the staff member who added them', function () {
+test('creating a user auto assigns published packs and notifies only the staff member who added them', function () {
     $template = asChecklistAdmin($this)
         ->postJson('/api/v1/org/checklists/templates', [
             'name' => 'Auto hire checklist',
@@ -460,7 +460,7 @@ test('creating a target auto assigns published packs and notifies only the staff
 
     $email = 'new.hire.auto.'.uniqid('', true).'@itneck.test';
     $created = asChecklistAdmin($this)
-        ->postJson('/api/v1/org/targets', [
+        ->postJson('/api/v1/org/users', [
             'email' => $email,
             'first_name' => 'New',
             'last_name' => 'Hire',
@@ -470,10 +470,10 @@ test('creating a target auto assigns published packs and notifies only the staff
 
     expect($created['meta']['auto_assigned_instance_count'])->toBeGreaterThanOrEqual(1);
 
-    $targetId = $created['data']['id'];
+    $orgUserId = $created['data']['id'];
 
     $instances = asChecklistAdmin($this)
-        ->getJson('/api/v1/org/checklists/instances?target_id='.$targetId)
+        ->getJson('/api/v1/org/checklists/instances?org_user_id='.$orgUserId)
         ->assertOk()
         ->json('data');
 
@@ -491,16 +491,16 @@ test('creating a target auto assigns published packs and notifies only the staff
     Tenancy::end();
 });
 
-test('org admin can show a single target', function () {
+test('org admin can show a single user', function () {
     Tenancy::initialize($this->tenant);
-    $target = Target::query()->firstOrFail();
+    $orgUser = OrgUser::query()->firstOrFail();
     Tenancy::end();
 
     asChecklistAdmin($this)
-        ->getJson("/api/v1/org/targets/{$target->id}")
+        ->getJson("/api/v1/org/users/{$orgUser->id}")
         ->assertOk()
-        ->assertJsonPath('data.id', $target->id)
-        ->assertJsonPath('data.email', $target->email);
+        ->assertJsonPath('data.id', $orgUser->id)
+        ->assertJsonPath('data.email', $orgUser->email);
 });
 
 test('welcome pack is seeded for sample tenants', function () {

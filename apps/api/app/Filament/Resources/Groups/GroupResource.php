@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Groups;
 
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Concerns\RequiresFilamentTenant;
 use App\Filament\Resources\Groups\Pages\ManageGroups;
 use App\Filament\Support\AuditsFilamentMutation;
@@ -35,12 +35,12 @@ class GroupResource extends Resource
         return $schema->components([
             TextInput::make('name')->required()->maxLength(120),
             TextInput::make('source')->default('manual')->maxLength(40),
-            Select::make('targets')
+            Select::make('orgUsers')
                 ->label('Members')
                 ->multiple()
-                ->relationship('targets', 'email')
+                ->relationship('orgUsers', 'email')
                 ->preload()
-                ->options(fn () => Target::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
+                ->options(fn () => OrgUser::query()->orderBy('email')->limit(500)->pluck('email', 'id')),
         ]);
     }
 
@@ -50,7 +50,7 @@ class GroupResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('source'),
-                TextColumn::make('targets_count')->counts('targets')->label('Members'),
+                TextColumn::make('orgUsers_count')->counts('orgUsers')->label('Members'),
             ])
             ->recordActions([
                 EditAction::make()

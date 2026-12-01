@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Api\V1\Portal;
 
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Support\ResolveActiveTarget;
 use App\Domains\Ticketing\Actions\CreateTicket;
 use App\Domains\Ticketing\Models\SdDesk;
 use App\Domains\Ticketing\Models\SdKbArticle;
 use App\Domains\Ticketing\Models\SdTicket;
 use App\Domains\Ticketing\Models\SdTicketNote;
 use App\Domains\Ticketing\Support\TicketingPayload;
+use App\Domains\UsersGroups\Support\ResolveActiveOrgUser;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
 use App\Support\ListQuery;
@@ -19,11 +19,11 @@ use Illuminate\Http\Request;
 
 class PortalTicketingController extends Controller
 {
-    public function __construct(private readonly ResolveActiveTarget $targets) {}
+    public function __construct(private readonly ResolveActiveOrgUser $orgUsers) {}
 
     public function desks(Request $request): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $desks = SdDesk::query()
             ->where('is_active', true)
@@ -36,18 +36,18 @@ class PortalTicketingController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $userId = $request->user()?->id;
-        $targetId = $this->targets->idForUser($request->user());
+        $orgUserId = $this->orgUsers->idForUser($request->user());
 
         $query = SdTicket::query()
             ->with(['desk', 'stage', 'status', 'priority'])
             ->active()
-            ->where(function ($q) use ($userId, $targetId): void {
+            ->where(function ($q) use ($userId, $orgUserId): void {
                 $q->where('requester_user_id', $userId);
-                if ($targetId) {
-                    $q->orWhere('requester_target_id', $targetId);
+                if ($orgUserId) {
+                    $q->orWhere('requester_org_user_id', $orgUserId);
                 }
             });
 
@@ -75,7 +75,7 @@ class PortalTicketingController extends Controller
 
     public function store(Request $request, CreateTicket $action): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $data = $request->validate([
             'desk_id' => ['required', 'integer'],
@@ -90,12 +90,12 @@ class PortalTicketingController extends Controller
             abort(422, 'Portal tickets are limited to incident and service request desks.');
         }
 
-        $targetId = $this->targets->idForUser($request->user());
+        $orgUserId = $this->orgUsers->idForUser($request->user());
 
         $ticket = $action->handle([
             ...$data,
             'requester_user_id' => $request->user()?->id,
-            'requester_target_id' => $targetId,
+            'requester_org_user_id' => $orgUserId,
         ], $request->user()?->id);
 
         return response()->json(['data' => TicketingPayload::ticket($ticket, detailed: true)], 201);
@@ -103,7 +103,7 @@ class PortalTicketingController extends Controller
 
     public function show(Request $request, int $ticket): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $model = $this->ownedTicket($request, $ticket)
             ->load(['desk', 'stage', 'status', 'priority', 'notes' => fn ($q) => $q->where('is_public', true)]);
@@ -121,7 +121,7 @@ class PortalTicketingController extends Controller
 
     public function addNote(Request $request, int $ticket): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $model = $this->ownedTicket($request, $ticket);
         $data = $request->validate([
@@ -147,7 +147,7 @@ class PortalTicketingController extends Controller
 
     public function kb(Request $request): JsonResponse
     {
-        $this->targets->assertEmployeeAccessAllowed($request->user());
+        $this->orgUsers->assertOrgUserAccessAllowed($request->user());
 
         $query = SdKbArticle::query()->where('is_published', true)->latest();
         ListQuery::applySearch($query, $request, ['summary', 'description', 'number']);
@@ -168,15 +168,15 @@ class PortalTicketingController extends Controller
     private function ownedTicket(Request $request, int $ticketId): SdTicket
     {
         $userId = $request->user()?->id;
-        $targetId = $this->targets->idForUser($request->user());
+        $orgUserId = $this->orgUsers->idForUser($request->user());
 
         return SdTicket::query()
             ->active()
             ->whereKey($ticketId)
-            ->where(function ($q) use ($userId, $targetId): void {
+            ->where(function ($q) use ($userId, $orgUserId): void {
                 $q->where('requester_user_id', $userId);
-                if ($targetId) {
-                    $q->orWhere('requester_target_id', $targetId);
+                if ($orgUserId) {
+                    $q->orWhere('requester_org_user_id', $orgUserId);
                 }
             })
             ->firstOrFail();

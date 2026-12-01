@@ -8,8 +8,8 @@ use App\Domains\AnalyticsReporting\Models\ReportArchive;
 use App\Domains\Audit\Actions\LogOrgActivity;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Domains\Realtime\Support\PublishLive;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Http\Controllers\Controller;
 use App\Support\ApiPagination;
 use App\Support\ListQuery;
@@ -57,14 +57,14 @@ class ReportExportController extends Controller
     }
 
     /**
-     * Employee and group pickers for the employee export. Scoped to the export permission so
-     * admins who can export but cannot manage targets or groups still get a working picker.
+     * User and group pickers for the user export. Scoped to the export permission so
+     * admins who can export but cannot manage users or groups still get a working picker.
      */
     public function options(Request $request): JsonResponse
     {
         $search = trim((string) $request->input('q', ''));
 
-        $targets = Target::query()
+        $orgUsers = OrgUser::query()
             ->where('status', 'active')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $like = '%'.addcslashes($search, '%_\\').'%';
@@ -79,10 +79,10 @@ class ReportExportController extends Controller
             ->orderBy('email')
             ->limit(50)
             ->get(['id', 'first_name', 'last_name', 'email'])
-            ->map(static fn (Target $target): array => [
-                'id' => $target->id,
-                'name' => trim(implode(' ', array_filter([(string) $target->first_name, (string) $target->last_name]))) ?: (string) $target->email,
-                'email' => $target->email,
+            ->map(static fn (OrgUser $orgUser): array => [
+                'id' => $orgUser->id,
+                'name' => trim(implode(' ', array_filter([(string) $orgUser->first_name, (string) $orgUser->last_name]))) ?: (string) $orgUser->email,
+                'email' => $orgUser->email,
             ])
             ->values()
             ->all();
@@ -96,7 +96,7 @@ class ReportExportController extends Controller
             ->values()
             ->all();
 
-        return response()->json(['data' => ['targets' => $targets, 'groups' => $groups]]);
+        return response()->json(['data' => ['org_users' => $orgUsers, 'groups' => $groups]]);
     }
 
     public function generate(Request $request, BuildQuarterlyPdfReport $builder, LogOrgActivity $audit): JsonResponse
@@ -108,24 +108,24 @@ class ReportExportController extends Controller
             'timezone' => ['nullable', 'string', 'max:64'],
             'include_training' => ['sometimes', 'boolean'],
             'mode' => ['nullable', 'in:single,list', 'required_if:scope,user'],
-            'target_id' => [
+            'org_user_id' => [
                 'nullable',
                 'integer',
                 Rule::requiredIf(fn (): bool => $request->input('scope') === 'user' && $request->input('mode') === 'single'),
-                'exists:targets,id',
+                'exists:org_users,id',
             ],
             'group_id' => ['nullable', 'integer', 'exists:groups,id'],
-            'target_ids' => ['nullable', 'array', 'max:200'],
-            'target_ids.*' => ['integer', 'exists:targets,id'],
+            'org_user_ids' => ['nullable', 'array', 'max:200'],
+            'org_user_ids.*' => ['integer', 'exists:org_users,id'],
         ]);
 
         $mode = $data['mode'] ?? null;
-        $targetId = isset($data['target_id']) ? (int) $data['target_id'] : null;
+        $orgUserId = isset($data['org_user_id']) ? (int) $data['org_user_id'] : null;
         $groupId = isset($data['group_id']) ? (int) $data['group_id'] : null;
-        /** @var list<int> $targetIds */
-        $targetIds = array_values(array_unique(array_map(
+        /** @var list<int> $orgUserIds */
+        $orgUserIds = array_values(array_unique(array_map(
             static fn ($id): int => (int) $id,
-            $data['target_ids'] ?? [],
+            $data['org_user_ids'] ?? [],
         )));
 
         $timezone = $data['timezone'] ?? OrgTimezone::current();
@@ -134,20 +134,20 @@ class ReportExportController extends Controller
             'timezone' => $timezone,
             'include_training' => $request->boolean('include_training', true),
             'mode' => $mode,
-            'target_id' => $targetId,
+            'org_user_id' => $orgUserId,
             'group_id' => $groupId,
-            'target_ids' => $targetIds,
+            'org_user_ids' => $orgUserIds,
         ]);
 
-        $archiveName = $this->archiveName($data['scope'], $data['period_key'], $mode, $targetId);
+        $archiveName = $this->archiveName($data['scope'], $data['period_key'], $mode, $orgUserId);
         $options = [
             'include_training' => $request->boolean('include_training', true),
         ];
         if ($data['scope'] === 'user') {
             $options['mode'] = $mode;
-            $options['target_id'] = $targetId;
+            $options['org_user_id'] = $orgUserId;
             $options['group_id'] = $groupId;
-            $options['target_ids'] = $targetIds;
+            $options['org_user_ids'] = $orgUserIds;
         }
 
         $archive = ReportArchive::query()->create([
@@ -201,25 +201,25 @@ class ReportExportController extends Controller
         return response()->json(['message' => 'Deleted']);
     }
 
-    private function archiveName(string $scope, string $periodKey, ?string $mode, ?int $targetId): string
+    private function archiveName(string $scope, string $periodKey, ?string $mode, ?int $orgUserId): string
     {
         if ($scope !== 'user') {
             return strtoupper($scope).' '.$periodKey;
         }
 
         if ($mode === 'list') {
-            return 'EMPLOYEE LIST '.$periodKey;
+            return 'USER LIST '.$periodKey;
         }
 
-        $label = 'Employee';
-        if ($targetId !== null) {
-            $target = Target::query()->find($targetId);
-            if ($target !== null) {
-                $name = trim(implode(' ', array_filter([(string) $target->first_name, (string) $target->last_name])));
-                $label = $name !== '' ? $name : (string) $target->email;
+        $label = 'org_user';
+        if ($orgUserId !== null) {
+            $orgUser = OrgUser::query()->find($orgUserId);
+            if ($orgUser !== null) {
+                $name = trim(implode(' ', array_filter([(string) $orgUser->first_name, (string) $orgUser->last_name])));
+                $label = $name !== '' ? $name : (string) $orgUser->email;
             }
         }
 
-        return 'EMPLOYEE '.$label.' '.$periodKey;
+        return 'USER '.$label.' '.$periodKey;
     }
 }

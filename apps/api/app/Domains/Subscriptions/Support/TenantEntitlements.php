@@ -5,16 +5,19 @@ namespace App\Domains\Subscriptions\Support;
 use App\Domains\Subscriptions\Exceptions\PlanLimitReached;
 use App\Domains\Subscriptions\Models\SubscriptionPlan;
 use App\Domains\Subscriptions\Models\TenantSubscription;
-use App\Domains\TargetsGroups\Models\Target;
-use App\Models\Tenant;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\TenantMembership;
+use App\Support\Tenancy\RunsInTenant;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-use Stancl\Tenancy\Facades\Tenancy;
 
 final class TenantEntitlements
 {
+    use RunsInTenant;
+
     private const LINKED_USER_CHUNK_SIZE = 1000;
+
+    public function __construct(private readonly StorageQuota $storage) {}
 
     /**
      * Features come from the plan only. Features are unrestricted when no plan is configured at all, so
@@ -58,9 +61,9 @@ final class TenantEntitlements
      *     ends_at: string|null,
      *     over_limit: bool,
      *     usage: array{
-     *         employees: array{used: int, limit: int|null, over_limit: bool},
      *         users: array{used: int, limit: int|null, over_limit: bool}
      *     },
+     *     storage: array{used_bytes: int, limit_bytes: int|null, over_limit: bool},
      *     features: array{learner_portal: bool, knowledge_base: bool}
      * }
      */
@@ -72,7 +75,6 @@ final class TenantEntitlements
         $now = now();
         $counts = $this->usage($tenantId);
 
-        $employees = $this->usageItem($counts['employees'], $plan?->limitFor(PlanLimit::Employees));
         $users = $this->usageItem($counts['users'], $plan?->limitFor(PlanLimit::Users));
 
         return [
@@ -81,8 +83,9 @@ final class TenantEntitlements
             'effective_status' => $subscription?->effectiveStatus($now)->value,
             'read_only' => $subscription?->isReadOnly($now) ?? false,
             'ends_at' => $this->relevantEnd($subscription)?->toIso8601String(),
-            'over_limit' => $employees['over_limit'] || $users['over_limit'],
-            'usage' => ['employees' => $employees, 'users' => $users],
+            'over_limit' => $users['over_limit'],
+            'usage' => ['users' => $users],
+            'storage' => $this->storage->summary($tenantId),
             'features' => [
                 'learner_portal' => $this->hasFeature($tenantId, PlanFeature::LearnerPortal),
                 'knowledge_base' => $this->hasFeature($tenantId, PlanFeature::KnowledgeBase),
@@ -91,14 +94,11 @@ final class TenantEntitlements
     }
 
     /**
-     * @return array{employees: int, users: int}
+     * @return array{users: int}
      */
     public function usage(string $tenantId): array
     {
-        return [
-            'employees' => $this->countEmployees($tenantId),
-            'users' => $this->countUsers($tenantId),
-        ];
+        return ['users' => $this->countSeats($tenantId)];
     }
 
     public function assignDefaultPlan(string $tenantId): void
@@ -117,17 +117,12 @@ final class TenantEntitlements
         ]);
     }
 
-    public function assertCanCreateTargets(string $tenantId, int $count = 1): void
-    {
-        $this->assertWithinLimit($tenantId, PlanLimit::Employees, $count);
-    }
-
     /**
-     * Only emails that do not already exist as Targets consume an employee seat.
+     * Only emails that do not already exist as Users consume a user seat.
      *
      * @param  list<string>  $emails
      */
-    public function assertCanCreateTargetsForEmails(string $tenantId, array $emails): void
+    public function assertCanAddUsersForEmails(string $tenantId, array $emails): void
     {
         $normalized = array_values(array_unique(array_map(
             fn (string $email): string => strtolower(trim($email)),
@@ -139,7 +134,7 @@ final class TenantEntitlements
         }
 
         $newCount = $this->inTenant($tenantId, function () use ($normalized): int {
-            $existing = Target::query()
+            $existing = OrgUser::query()
                 ->whereIn('email', $normalized)
                 ->pluck('email')
                 ->map(fn (string $email): string => strtolower(trim($email)))
@@ -148,7 +143,7 @@ final class TenantEntitlements
             return count(array_diff($normalized, $existing));
         });
 
-        $this->assertCanCreateTargets($tenantId, $newCount);
+        $this->assertCanAddUsers($tenantId, $newCount);
     }
 
     public function assertCanAddUsers(string $tenantId, int $count = 1): void
@@ -157,12 +152,12 @@ final class TenantEntitlements
     }
 
     /**
-     * An account consumes an employee seat only when it creates a new Target.
+     * An account consumes a user seat only when it creates a new user record.
      */
-    public function assertCanGrantEmployeeTarget(string $tenantId, string $email, ?int $userId): void
+    public function assertCanAddUserForAccount(string $tenantId, string $email, ?int $userId): void
     {
-        $hasTarget = $this->inTenant($tenantId, function () use ($email, $userId): bool {
-            $query = Target::query()->whereRaw('LOWER(email) = ?', [strtolower(trim($email))]);
+        $hasOrgUser = $this->inTenant($tenantId, function () use ($email, $userId): bool {
+            $query = OrgUser::query()->whereRaw('LOWER(email) = ?', [strtolower(trim($email))]);
 
             if ($userId !== null) {
                 $query->orWhere('user_id', $userId);
@@ -171,8 +166,8 @@ final class TenantEntitlements
             return $query->exists();
         });
 
-        if (! $hasTarget) {
-            $this->assertCanCreateTargets($tenantId, 1);
+        if (! $hasOrgUser) {
+            $this->assertCanAddUsers($tenantId, 1);
         }
     }
 
@@ -208,25 +203,33 @@ final class TenantEntitlements
     private function usageFor(string $tenantId, PlanLimit $limit): int
     {
         return match ($limit) {
-            PlanLimit::Employees => $this->countEmployees($tenantId),
-            PlanLimit::Users => $this->countUsers($tenantId),
+            PlanLimit::Users => $this->countSeats($tenantId),
         };
     }
 
     /**
-     * Employees are active Targets in the tenant database.
+     * Seats are every active person in the Users list: active org user records, plus active
+     * sign-in accounts that have no org user record (admins and other operators).
      */
-    private function countEmployees(string $tenantId): int
+    private function countSeats(string $tenantId): int
     {
-        return $this->inTenant($tenantId, fn (): int => Target::query()->where('status', 'active')->count());
+        return $this->countOrgUsers($tenantId) + $this->countAccountsWithoutOrgUser($tenantId);
     }
 
     /**
-     * Users are active memberships that are not linked to an employee Target (admins and other operators).
+     * Active org user records in the tenant database.
      */
-    private function countUsers(string $tenantId): int
+    private function countOrgUsers(string $tenantId): int
     {
-        $linkedUserIds = $this->inTenant($tenantId, fn (): array => Target::query()
+        return $this->inTenant($tenantId, fn (): int => OrgUser::query()->where('status', 'active')->count());
+    }
+
+    /**
+     * Active memberships that are not linked to an org user record.
+     */
+    private function countAccountsWithoutOrgUser(string $tenantId): int
+    {
+        $linkedUserIds = $this->inTenant($tenantId, fn (): array => OrgUser::query()
             ->whereNotNull('user_id')
             ->distinct()
             ->pluck('user_id')
@@ -293,33 +296,5 @@ final class TenantEntitlements
             ->where('is_default', true)
             ->where('is_active', true)
             ->first();
-    }
-
-    /**
-     * @template T
-     *
-     * @param  callable(): T  $callback
-     * @return T
-     */
-    private function inTenant(string $tenantId, callable $callback): mixed
-    {
-        if (tenancy()->initialized && tenant('id') === $tenantId) {
-            return $callback();
-        }
-
-        $tenant = Tenant::query()->findOrFail($tenantId);
-        $previous = tenancy()->initialized ? tenancy()->tenant : null;
-
-        Tenancy::initialize($tenant);
-
-        try {
-            return $callback();
-        } finally {
-            if ($previous !== null) {
-                Tenancy::initialize($previous);
-            } else {
-                Tenancy::end();
-            }
-        }
     }
 }

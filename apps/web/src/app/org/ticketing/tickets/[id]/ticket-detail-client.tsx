@@ -20,6 +20,12 @@ import { orgLiveChannel } from "@/lib/live-topics";
 import { hasPermission, type SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import { toastError, toastSuccess, toastWarning } from "@/lib/toast";
+import {
+  checkUploadSize,
+  formatUploadSize,
+  IMAGE_UPLOAD_MAX_BYTES,
+  UPLOAD_MAX_BYTES,
+} from "@/lib/uploads";
 import type { SdDesk, SdTicket } from "../../ticketing-types";
 import { TicketDetailsEditDialog } from "./ticket-details-edit-dialog";
 
@@ -64,6 +70,7 @@ function formatBytes(size: number | undefined): string {
 export function TicketDetailClient({ ticketId }: { ticketId: number }) {
   const t = useTranslations("org.ticketing");
   const tCommon = useTranslations("common");
+  const tUploads = useTranslations("uploads");
   const noteColumnsI18n: Array<DataTableColumn<TicketNoteRow>> = [
     {
       id: "visibility",
@@ -278,6 +285,12 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
     const fileInput = form.elements.namedItem("file") as HTMLInputElement;
     const file = fileInput.files?.[0];
     if (!file) return;
+    const check = checkUploadSize(file);
+    if (!check.ok) {
+      fileInput.value = "";
+      toastError(tUploads("tooLarge", { size: formatUploadSize(check.maxBytes) }));
+      return;
+    }
     setUploading(true);
     try {
       await ensureCsrf();
@@ -546,7 +559,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
           <Panel title={t("copyTicket")}>
             <form className="grid gap-3 md:grid-cols-2" onSubmit={requestCopy}>
               <div className="space-y-1">
-                <Label htmlFor="copy-desk">{t("targetDesk")}</Label>
+                <Label htmlFor="copy-desk">{t("orgUserDesk")}</Label>
                 <Select
                   id="copy-desk"
                   value={copyDeskId}
@@ -681,7 +694,21 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
           <form className="flex flex-wrap items-end gap-2" onSubmit={uploadAttachment}>
             <div className="space-y-1">
               <Label htmlFor="ticket-attachment-file">{tCommon("file")}</Label>
-              <Input id="ticket-attachment-file" name="file" type="file" required />
+              <Input
+                id="ticket-attachment-file"
+                name="file"
+                type="file"
+                required
+                aria-describedby="ticket-attachment-hints"
+              />
+              <div id="ticket-attachment-hints" className="space-y-0.5">
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  {tUploads("maxSizeHint", { size: formatUploadSize(UPLOAD_MAX_BYTES) })}
+                </p>
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  {tUploads("imageMaxSizeHint", { size: formatUploadSize(IMAGE_UPLOAD_MAX_BYTES) })}
+                </p>
+              </div>
             </div>
             <Button type="submit" disabled={uploading}>
               {uploading ? tCommon("uploading") : tCommon("upload")}

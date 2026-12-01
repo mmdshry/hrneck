@@ -11,6 +11,7 @@ use App\Domains\Tenancy\Support\TenantAddress;
 use App\Http\Middleware\AuthenticateAssistantTool;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Session\ConcurrentSafeSessionManager;
 use App\Support\StaffTenant;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -27,7 +28,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Session saves merge with the stored copy, so overlapping requests cannot erase each other's changes.
+        $this->app->extend('session', fn ($manager, $app) => new ConcurrentSafeSessionManager($app));
     }
 
     public function boot(): void
@@ -108,10 +110,17 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $tenantId = tenant('id');
+            if (! is_string($tenantId) || $tenantId === '') {
+                return null;
+            }
+
+            // A platform super admin email holds the whole organization catalog in every tenant, without entering it.
+            if (in_array($ability, OrgPermissionCatalog::all(), true) && $user->isPlatformSuperAdminIdentity()) {
+                return true;
+            }
+
             if (
                 $user->isPlatformStaff()
-                && is_string($tenantId)
-                && $tenantId !== ''
                 && StaffTenant::matches($tenantId)
                 && in_array($ability, OrgPermissionCatalog::staffTenantPermissionsFor($user), true)
             ) {

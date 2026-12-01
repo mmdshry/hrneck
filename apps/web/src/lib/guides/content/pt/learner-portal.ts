@@ -4,7 +4,7 @@ export const learnerPortalGuide: GuideModule = {
   slug: "learner-portal",
   title: "Portal do formando",
   summary:
-    "Conclua os cursos atribuídos, veja lições com tempo de visualização registado, faça questionários e acompanhe notificações de formação a partir do seu painel de colaborador em /portal.",
+    "Conclua os cursos atribuídos, veja lições com tempo de visualização registado, faça questionários e acompanhe notificações de formação a partir do seu painel de utilizador em /portal.",
   keywords: [
     "formando",
     "learn",
@@ -18,7 +18,7 @@ export const learnerPortalGuide: GuideModule = {
   ],
   openInAppHref: "/portal",
   overview:
-    "Os colaboradores chegam ao painel em /portal após o início de sessão. Os meus cursos lista a formação de sensibilização para a segurança atribuída: os operadores atribuem cursos a partir de /org/training e os formandos abrem cada curso para ver lições, ler artigos, ver vídeo carregado ou incorporado (o tempo de visualização é reportado), abrir PDFs, marcar lições como concluídas e fazer questionários com notas de aprovação, indicadores opcionais, contagens decrescentes e respostas de ensaio. O mesmo painel liga para Os meus tickets e para a Base de conhecimento. As checklists de RH nunca aparecem aqui. O sino de notificações mostra eventos training_assigned com ligações diretas de volta a /portal. O plano pode desativar Os meus cursos; o resto do painel continua a funcionar.",
+    "Os utilizadores chegam ao painel em /portal após o início de sessão. Os meus cursos lista a formação de sensibilização para a segurança atribuída: os operadores atribuem cursos a partir de /org/training e os formandos abrem cada curso para ver lições, ler artigos, ver vídeo carregado ou incorporado (o tempo de visualização é reportado), abrir PDFs, marcar lições como concluídas e fazer questionários com notas de aprovação, indicadores opcionais, contagens decrescentes e respostas de ensaio. O mesmo painel liga para Os meus tickets e para a Base de conhecimento. As checklists de RH nunca aparecem aqui. O sino de notificações mostra eventos training_assigned com ligações diretas de volta a /portal. O plano pode desativar Os meus cursos; o resto do painel continua a funcionar.",
   example: {
     title: "Analista financeiro conclui Phishing Essentials",
     narrative:
@@ -54,7 +54,7 @@ export const learnerPortalGuide: GuideModule = {
       steps: [
         {
           title: "Sem checklists de RH",
-          body: "Os formulários de integração/saída são apenas para administradores em /org/checklists. Os colaboradores são registos de público; as instâncias de checklist são preenchidas pelos operadores de RH.",
+          body: "Os formulários de integração/saída são apenas para administradores em /org/checklists. Os utilizadores são registos de público; as instâncias de checklist são preenchidas pelos operadores de RH.",
         },
         {
           title: "Sem barra lateral de administração da org",

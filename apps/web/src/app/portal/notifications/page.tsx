@@ -11,7 +11,7 @@ export async function generateMetadata() {
   };
 }
 
-/** Employee inbox: same component as /org/notifications, rendered inside the portal shell. */
+/** User inbox: same component as /org/notifications, rendered inside the portal shell. */
 export default function PortalNotificationsPage() {
   return <NotificationsClient />;
 }

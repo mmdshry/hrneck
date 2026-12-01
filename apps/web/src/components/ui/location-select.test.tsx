@@ -20,6 +20,21 @@ describe("LocationSelect", () => {
     expect(screen.getAllByRole("option").length).toBeGreaterThan(80);
   });
 
+  it("keeps the list open when its scrollbar is pressed (mousedown on the listbox)", () => {
+    render(<LocationSelect value="" onChange={vi.fn()} />);
+
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+
+    const list = screen.getByRole("listbox");
+    const notPrevented = fireEvent.mouseDown(list);
+
+    // preventDefault() returns false when the event was cancelled, which keeps focus on the input.
+    expect(notPrevented).toBe(false);
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("writes the chosen city and keeps that value when the field blurs", () => {
     const onChange = vi.fn();
     render(<LocationSelect value="" onChange={onChange} />);

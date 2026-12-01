@@ -31,7 +31,7 @@ export const termsEn: LegalDocument = {
       id: "services",
       title: "The Services",
       paragraphs: [
-        "The Services include security awareness training and campaigns, learning management, HR checklists, IT service management and ticketing, reporting and exports, learner and service portals, and optional AI assistant features. The features available to a Customer depend on its subscription plan and enabled settings. [TBD: state the availability target and support hours, or reference the service level agreement.]",
+        "The Services include security awareness training and campaigns, learning management, HR checklists, IT service management and ticketing, reporting and exports, learner and service portals, and optional AI assistant features. The features available to a Customer depend on its subscription plan and enabled settings. [TBD: state the availability user and support hours, or reference the service level agreement.]",
       ],
     },
     {
@@ -81,7 +81,7 @@ export const termsEn: LegalDocument = {
       id: "customer_responsibilities",
       title: "Customer responsibilities",
       paragraphs: [
-        "Customers are responsible for the accuracy and lawfulness of the information they provide; for giving the notices and obtaining the consents required for employee training and monitoring; for configuring the Services in line with their own HIPAA policies and risk analysis; and for training their own Users.",
+        "Customers are responsible for the accuracy and lawfulness of the information they provide; for giving the notices and obtaining the consents required for user training and monitoring; for configuring the Services in line with their own HIPAA policies and risk analysis; and for training their own Users.",
       ],
     },
     {

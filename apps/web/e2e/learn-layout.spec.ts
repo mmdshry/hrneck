@@ -7,7 +7,7 @@ test.use({
   viewport: { width: 390, height: 844 },
 });
 
-test.describe("Employee dashboard layout", () => {
+test.describe("User dashboard layout", () => {
   test("renders in the portal shell without horizontal overflow", async ({
     page,
   }) => {

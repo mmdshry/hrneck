@@ -45,7 +45,7 @@ import { QuickContentDialog } from "./quick-content-dialog";
 type TrainingPayload = {
   courses: Course[];
   enrollments?: unknown[];
-  targets?: unknown[];
+  org_users?: unknown[];
   groups?: unknown[];
 };
 

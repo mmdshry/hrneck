@@ -25,4 +25,5 @@ return [
     'tenant_required' => 'Bitte melden Sie sich über die Adresse Ihrer Organisation an.',
     'tenant_not_found' => 'Diese Organisation existiert nicht.',
     'organization_not_found' => 'Diese Organisation existiert nicht.',
+    'platform_super_admin_staff_host' => 'Dieses Konto meldet sich über die Anmeldung für Plattform-Personal an, nicht über die Adresse einer Organisation.',
 ];

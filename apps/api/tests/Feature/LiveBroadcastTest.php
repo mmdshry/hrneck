@@ -1,14 +1,18 @@
 <?php
 
+use App\Domains\IdentityAccess\Actions\CreateOrgUser;
+use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Realtime\Actions\LiveBroadcaster;
 use App\Domains\Realtime\Events\LiveTopicBroadcast;
 use App\Domains\Realtime\Snapshots\LiveSnapshotBuilder;
 use App\Domains\Realtime\Support\LiveChannelGate;
 use App\Domains\Realtime\Support\LiveTopics;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Support\StaffTenant;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Hash;
 use Mockery\MockInterface;
 use Stancl\Tenancy\Tenancy;
 
@@ -27,23 +31,56 @@ test('org metrics channel gate requires membership', function () {
         ->and($gate->allowsOrgTopic(orgAdmin('itneck'), 'itneck', 'unknown-topic'))->toBeFalse();
 });
 
-test('org topic gate allows platform staff with matching staff tenant session', function () {
+test('org branding channel is open to every member of that organization only', function () {
+    $gate = app(LiveChannelGate::class);
+    $member = app(CreateOrgUser::class)->handle(
+        'itneck',
+        'Branding Member',
+        'branding.member.'.uniqid('', true).'@itneck.test',
+        'DemoPass!234',
+        [],
+    );
+
+    expect($gate->allowsOrgTopic($member, 'itneck', LiveTopics::BRANDING))->toBeTrue()
+        ->and($gate->allowsOrgTopic($member, 'itneck', LiveTopics::USERS))->toBeFalse()
+        ->and($gate->allowsOrgTopic($member, 'company', LiveTopics::BRANDING))->toBeFalse();
+});
+
+test('org topic gate allows the platform super admin email in every tenant without entering', function () {
     $gate = app(LiveChannelGate::class);
     $staff = platformAdmin();
 
-    expect($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::REPORTS))->toBeFalse()
-        ->and($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::METRICS))->toBeFalse();
+    expect($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::REPORTS))->toBeTrue()
+        ->and($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::METRICS))->toBeTrue()
+        ->and($gate->allowsOrgTopic($staff, 'company', LiveTopics::REPORTS_DETAILED))->toBeTrue();
+});
 
-    $this->actingAs($staff)
+test('org topic gate allows other platform staff only inside the entered tenant', function () {
+    $gate = app(LiveChannelGate::class);
+    $agent = User::query()->create([
+        'name' => 'Live Platform Agent',
+        'email' => 'live-agent-'.uniqid('', true).'@hrneck.test',
+        'password' => Hash::make('DemoPass!234'),
+        'tenant_id' => null,
+    ]);
+    $agent->forceFill(['email_verified_at' => now()])->save();
+    setPermissionsTeamId(null);
+    $agent->syncRoles([OrgPermissionCatalog::PLATFORM_AGENT]);
+    setPermissionsTeamId(null);
+
+    expect($gate->allowsOrgTopic($agent, 'itneck', LiveTopics::REPORTS))->toBeFalse()
+        ->and($gate->allowsOrgTopic($agent, 'itneck', LiveTopics::METRICS))->toBeFalse();
+
+    $this->actingAs($agent)
         ->withHeader('Origin', 'http://hrneck.test')
         ->postJson('/api/v1/msp/tenants/itneck/enter')
         ->assertOk();
 
     expect(StaffTenant::id())->toBe('itneck')
-        ->and($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::REPORTS))->toBeTrue()
-        ->and($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::METRICS))->toBeTrue()
-        ->and($gate->allowsOrgTopic($staff, 'itneck', LiveTopics::REPORTS_DETAILED))->toBeTrue()
-        ->and($gate->allowsOrgTopic($staff, 'company', LiveTopics::REPORTS))->toBeFalse();
+        ->and($gate->allowsOrgTopic($agent, 'itneck', LiveTopics::REPORTS))->toBeTrue()
+        ->and($gate->allowsOrgTopic($agent, 'itneck', LiveTopics::METRICS))->toBeTrue()
+        ->and($gate->allowsOrgTopic($agent, 'itneck', LiveTopics::REPORTS_DETAILED))->toBeTrue()
+        ->and($gate->allowsOrgTopic($agent, 'company', LiveTopics::REPORTS))->toBeFalse();
 });
 
 test('msp tenant update broadcasts live topic event', function () {
@@ -111,7 +148,8 @@ test('org user create broadcasts users topic', function () {
     $this->actingAs(orgAdmin('itneck'))
         ->withHeader('X-Tenant', 'itneck')
         ->postJson('/api/v1/org/users', [
-            'name' => 'Live User',
+            'first_name' => 'Live',
+            'last_name' => 'User',
             'email' => 'live-user-'.uniqid('', true).'@itneck.test',
             'password' => 'password123',
             'roles' => ['org_admin'],

@@ -69,6 +69,93 @@ jobs:
       - run: vendor/bin/pint --test
       - run: vendor/bin/phpstan analyse --memory-limit=1G
 
+  # Upgrade path: a database built from the deployed schema must upgrade to this branch with its rows and
+  # foreign keys moved, and end up with the same schema as a fresh install. The baseline is pinned to the
+  # commit that is live in production, so the check stays valid after this branch is merged.
+  upgrade-path:
+    runs-on: ubuntu-latest
+    env:
+      UPGRADE_BASELINE_SHA: 995e85ff4488b039108da24f7136b94c82241a5a
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      # The permission tables and the permission cache use the Redis cache store, as in production.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, json, bcmath, redis
+          coverage: none
+      - name: Check out the deployed commit
+        run: git worktree add "$RUNNER_TEMP/deployed" "$UPGRADE_BASELINE_SHA"
+      - name: Install dependencies
+        run: |
+          (cd "$RUNNER_TEMP/deployed/apps/api" && composer install --no-interaction --prefer-dist --no-progress)
+          (cd apps/api && composer install --no-interaction --prefer-dist --no-progress)
+      - name: Wait for MySQL and create databases
+        run: |
+          for i in $(seq 1 30); do
+            php -r 'try { new PDO("mysql:host=127.0.0.1;port=3306", "root", ""); exit(0);} catch (Throwable $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1);}' && break
+            sleep 2
+          done
+          mysql -h127.0.0.1 -P3306 -uroot -e "CREATE DATABASE upgrade_central; CREATE DATABASE upgrade_tenant; CREATE DATABASE fresh_central; CREATE DATABASE fresh_tenant;"
+      - name: Build the deployed schema and seed rows with its names
+        run: |
+          cd "$RUNNER_TEMP/deployed/apps/api"
+          cp .env.example .env
+          php artisan key:generate --ansi
+          DB_DATABASE=upgrade_central php artisan migrate --force --no-interaction
+          DB_DATABASE=upgrade_tenant php artisan migrate --force --no-interaction --path=database/migrations/tenant
+          cd "$GITHUB_WORKSPACE"
+          php scripts/ci/upgrade-path-check.php seed upgrade_central upgrade_tenant
+      - name: Upgrade the seeded databases with this branch
+        working-directory: apps/api
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          DB_DATABASE=upgrade_central php artisan migrate --force --no-interaction
+          DB_DATABASE=upgrade_tenant php artisan migrate --force --no-interaction --path=database/migrations/tenant
+      - name: Verify rows, foreign keys and permissions moved
+        run: php scripts/ci/upgrade-path-check.php verify upgrade_central upgrade_tenant
+      - name: Build fresh databases with this branch
+        working-directory: apps/api
+        run: |
+          DB_DATABASE=fresh_central php artisan migrate --force --no-interaction
+          DB_DATABASE=fresh_tenant php artisan migrate --force --no-interaction --path=database/migrations/tenant
+      - name: Compare the upgraded schema with a fresh install
+        run: |
+          for scope in central tenant; do
+            php scripts/ci/upgrade-path-check.php dump "upgrade_${scope}" > "$RUNNER_TEMP/upgraded_${scope}.json"
+            php scripts/ci/upgrade-path-check.php dump "fresh_${scope}" > "$RUNNER_TEMP/fresh_${scope}.json"
+            diff "$RUNNER_TEMP/fresh_${scope}.json" "$RUNNER_TEMP/upgraded_${scope}.json"
+          done
+
   web-unit:
     runs-on: ubuntu-latest
     defaults:
@@ -182,7 +269,18 @@ jobs:
       - name: Playwright desktop
         run: >
           pnpm --dir apps/web exec playwright test --project=desktop-chromium
-          --grep-invert "Learner portal|Password reset UI|Targets CSV import"
+          --grep-invert "Learner portal|Password reset UI|Users CSV import"
+      # Keep traces and error contexts from a failed run so the failure can be read without re-running CI.
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Playwright tenant hosts
         run: pnpm --dir apps/web exec playwright test --project=tenant-hosts
       - name: Restart API before mobile Playwright

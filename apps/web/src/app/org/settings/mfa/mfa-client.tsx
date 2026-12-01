@@ -31,7 +31,7 @@ function browserTimeZone(): string {
 }
 
 type MfaSetupClientProps = {
-  /** Shows the link back to the organization console settings. The employee portal copy hides it. */
+  /** Shows the link back to the organization console settings. The user portal copy hides it. */
   showSettingsLink?: boolean;
 };
 

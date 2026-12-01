@@ -107,9 +107,9 @@ class CampaignController extends Controller
             'course_ids' => ['sometimes', 'array'],
             'course_ids.*' => ['integer', 'exists:courses,id'],
             'is_remedial' => ['sometimes', 'boolean'],
-            'target_ids' => ['required_without:group_ids', 'array'],
-            'target_ids.*' => ['integer'],
-            'group_ids' => ['required_without:target_ids', 'array'],
+            'org_user_ids' => ['required_without:group_ids', 'array'],
+            'org_user_ids.*' => ['integer'],
+            'group_ids' => ['required_without:org_user_ids', 'array'],
             'group_ids.*' => ['integer'],
             'scheduled_at' => ['nullable', 'date'],
             'starts_at' => ['nullable', 'date'],
@@ -123,7 +123,7 @@ class CampaignController extends Controller
         CampaignWindow::assertOrdered($startsAt, $expiresAt);
         $deferred = $launch && CampaignWindow::startsLater($startsAt);
 
-        $targetIds = $audience->handle($data['target_ids'] ?? [], $data['group_ids'] ?? []);
+        $orgUserIds = $audience->handle($data['org_user_ids'] ?? [], $data['group_ids'] ?? []);
         $groupIds = array_map(intval(...), $data['group_ids'] ?? []);
 
         $status = ! empty($data['scheduled_at']) && ! $launch ? 'scheduled' : 'draft';
@@ -156,10 +156,10 @@ class CampaignController extends Controller
         $campaign = $sync->handle($campaign, $courseIds);
 
         if ($deferred) {
-            $campaign = $schedule->handle($campaign, $targetIds, $groupIds);
+            $campaign = $schedule->handle($campaign, $orgUserIds, $groupIds);
             PublishLive::metricsBundle();
         } elseif ($launch) {
-            $campaign = $train->handle($campaign, $targetIds, $groupIds);
+            $campaign = $train->handle($campaign, $orgUserIds, $groupIds);
         } else {
             PublishLive::metricsBundle();
         }

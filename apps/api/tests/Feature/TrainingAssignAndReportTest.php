@@ -2,12 +2,12 @@
 
 use App\Domains\Campaigns\Models\Campaign;
 use App\Domains\Campaigns\Models\CampaignRecipient;
-use App\Domains\TargetsGroups\Models\Group;
-use App\Domains\TargetsGroups\Models\Target;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Enrollment;
 use App\Domains\TrainingLms\Models\Lesson;
 use App\Domains\TrainingLms\Models\LessonProgress;
+use App\Domains\UsersGroups\Models\Group;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Tenant;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\Mail;
@@ -23,9 +23,9 @@ test('org can launch training campaign by group_ids', function () {
 
     Tenancy::initialize($this->tenant);
     $courseId = Course::query()->value('id');
-    $targets = Target::query()->limit(2)->get();
+    $orgUsers = OrgUser::query()->limit(2)->get();
     $group = Group::query()->create(['name' => 'Security team', 'source' => 'manual']);
-    $group->targets()->sync($targets->pluck('id')->all());
+    $group->orgUsers()->sync($orgUsers->pluck('id')->all());
     $groupId = $group->id;
     Tenancy::end();
 
@@ -45,10 +45,10 @@ test('org can launch training campaign by group_ids', function () {
 
     Tenancy::initialize($this->tenant);
     $campaign = Campaign::query()->where('name', 'Group assign wave')->with('recipients')->firstOrFail();
-    expect($campaign->recipients)->toHaveCount($targets->count());
+    expect($campaign->recipients)->toHaveCount($orgUsers->count());
     expect(
-        Enrollment::query()->where('course_id', $courseId)->whereIn('target_id', $targets->pluck('id'))->count()
-    )->toBe($targets->count());
+        Enrollment::query()->where('course_id', $courseId)->whereIn('org_user_id', $orgUsers->pluck('id'))->count()
+    )->toBe($orgUsers->count());
     Tenancy::end();
 });
 
@@ -56,7 +56,7 @@ test('org can assign multiple courses via course_ids', function () {
     Mail::fake();
 
     Tenancy::initialize($this->tenant);
-    $targetIds = Target::query()->limit(2)->pluck('id')->all();
+    $orgUserIds = OrgUser::query()->limit(2)->pluck('id')->all();
     $courseA = Course::query()->create([
         'title' => 'Multi assign A',
         'description' => null,
@@ -77,13 +77,13 @@ test('org can assign multiple courses via course_ids', function () {
         ->postJson('/api/v1/org/training/assign', [
             'name' => 'Multi course wave',
             'course_ids' => $courseIds,
-            'target_ids' => $targetIds,
+            'org_user_ids' => $orgUserIds,
             'launch' => true,
         ])
         ->assertCreated()
         ->json('data');
 
-    expect($response['assigned_target_ids'])->toHaveCount(count($targetIds));
+    expect($response['assigned_org_user_ids'])->toHaveCount(count($orgUserIds));
     expect($response['campaigns'])->toHaveCount(2);
     expect($response['courses'])->toHaveCount(2);
     expect($response['campaign']['status'])->toBe('running');
@@ -93,9 +93,9 @@ test('org can assign multiple courses via course_ids', function () {
     expect(
         Enrollment::query()
             ->whereIn('course_id', $courseIds)
-            ->whereIn('target_id', $targetIds)
+            ->whereIn('org_user_id', $orgUserIds)
             ->count()
-    )->toBe(count($courseIds) * count($targetIds));
+    )->toBe(count($courseIds) * count($orgUserIds));
     expect(
         Campaign::query()
             ->whereHas('courses', fn ($query) => $query->whereIn('courses.id', $courseIds))
@@ -105,11 +105,11 @@ test('org can assign multiple courses via course_ids', function () {
     Tenancy::end();
 });
 
-test('org can assign single article content to targets', function () {
+test('org can assign single article content to users', function () {
     Mail::fake();
 
     Tenancy::initialize($this->tenant);
-    $targetIds = Target::query()->limit(2)->pluck('id')->all();
+    $orgUserIds = OrgUser::query()->limit(2)->pluck('id')->all();
     Tenancy::end();
 
     $response = $this->actingAs(orgAdmin())
@@ -122,13 +122,13 @@ test('org can assign single article content to targets', function () {
                 'body' => 'Look for odd sender domains.',
                 'description' => 'One-lesson assignment',
             ],
-            'target_ids' => $targetIds,
+            'org_user_ids' => $orgUserIds,
             'launch' => true,
         ])
         ->assertCreated()
         ->json('data');
 
-    expect($response['assigned_target_ids'])->toHaveCount(count($targetIds));
+    expect($response['assigned_org_user_ids'])->toHaveCount(count($orgUserIds));
     expect($response['course']['title'])->toBe('Security spotting tip');
     expect($response['course']['lessons'])->toHaveCount(1);
     expect($response['course']['lessons'][0]['content_type'])->toBe('text');
@@ -149,7 +149,7 @@ test('assign still succeeds when training reminder SMTP fails', function () {
         ->andReturn($pending);
 
     Tenancy::initialize($this->tenant);
-    $targetIds = Target::query()->limit(1)->pluck('id')->all();
+    $orgUserIds = OrgUser::query()->limit(1)->pluck('id')->all();
     Tenancy::end();
 
     $response = $this->actingAs(orgAdmin())
@@ -161,19 +161,19 @@ test('assign still succeeds when training reminder SMTP fails', function () {
                 'content_type' => 'text',
                 'body' => 'Body',
             ],
-            'target_ids' => $targetIds,
+            'org_user_ids' => $orgUserIds,
             'launch' => true,
         ])
         ->assertCreated()
         ->json('data');
 
-    expect($response['assigned_target_ids'])->toHaveCount(1);
+    expect($response['assigned_org_user_ids'])->toHaveCount(1);
 
     Tenancy::initialize($this->tenant);
     expect(
         Enrollment::query()
             ->where('course_id', $response['course']['id'])
-            ->whereIn('target_id', $targetIds)
+            ->whereIn('org_user_id', $orgUserIds)
             ->count()
     )->toBe(1);
     expect(
@@ -199,13 +199,13 @@ test('org can filter enrollments by group and export viewing csv', function () {
         'body' => 'Hello',
         'sort_order' => 1,
     ]);
-    $targets = Target::query()->limit(2)->get();
+    $orgUsers = OrgUser::query()->limit(2)->get();
     $group = Group::query()->create(['name' => 'Report group', 'source' => 'manual']);
-    $group->targets()->sync([$targets[0]->id]);
+    $group->orgUsers()->sync([$orgUsers[0]->id]);
 
     $enrollment = Enrollment::query()->create([
         'course_id' => $course->id,
-        'target_id' => $targets[0]->id,
+        'org_user_id' => $orgUsers[0]->id,
         'status' => 'in_progress',
         'progress' => 40,
         'opened_at' => now(),
@@ -221,15 +221,15 @@ test('org can filter enrollments by group and export viewing csv', function () {
     ]);
     Enrollment::query()->create([
         'course_id' => $course->id,
-        'target_id' => $targets[1]->id,
+        'org_user_id' => $orgUsers[1]->id,
         'status' => 'assigned',
         'progress' => 0,
         'source' => 'manual',
     ]);
     $groupId = $group->id;
     $courseId = $course->id;
-    $targetEmail = $targets[0]->email;
-    $targetId = $targets[0]->id;
+    $orgUserEmail = $orgUsers[0]->email;
+    $orgUserId = $orgUsers[0]->id;
     Tenancy::end();
 
     $this->actingAs(orgAdmin())
@@ -237,7 +237,7 @@ test('org can filter enrollments by group and export viewing csv', function () {
         ->getJson("/api/v1/org/training/enrollments?group_id={$groupId}&course_id={$courseId}")
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.target_id', $targetId)
+        ->assertJsonPath('data.0.org_user_id', $orgUserId)
         ->assertJsonPath('data.0.lesson_progress.0.watched_seconds', 12);
 
     $csv = $this->actingAs(orgAdmin())
@@ -247,7 +247,7 @@ test('org can filter enrollments by group and export viewing csv', function () {
         ->streamedContent();
 
     expect($csv)->toContain('learner_email');
-    expect($csv)->toContain($targetEmail);
+    expect($csv)->toContain($orgUserEmail);
     expect($csv)->toContain('watched_seconds');
 
     $pdfResponse = $this->actingAs(orgAdmin())
