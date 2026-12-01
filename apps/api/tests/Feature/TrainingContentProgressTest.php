@@ -521,3 +521,28 @@ test('assignments without a matching learner profile return an empty list', func
         ->not->toContain('vendor')
         ->not->toContain('trace');
 });
+
+test('training media route rejects a non-numeric lesson id instead of failing with a type error', function () {
+    asTenantOrg($this)
+        ->getJson('/api/v1/org/training/media/upload')
+        ->assertStatus(405);
+});
+
+test('training media upload accepts exactly 100 MB and rejects anything larger', function () {
+    Storage::fake('local');
+
+    asTenantOrg($this)
+        ->post('/api/v1/org/training/media/upload', [
+            'content_type' => 'video',
+            'file' => UploadedFile::fake()->create('lecture.mp4', 102400, 'video/mp4'),
+        ], ['X-Tenant' => 'itneck'])
+        ->assertCreated();
+
+    asTenantOrg($this)
+        ->post('/api/v1/org/training/media/upload', [
+            'content_type' => 'video',
+            'file' => UploadedFile::fake()->create('lecture.mp4', 102401, 'video/mp4'),
+        ], ['X-Tenant' => 'itneck'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['file']);
+});

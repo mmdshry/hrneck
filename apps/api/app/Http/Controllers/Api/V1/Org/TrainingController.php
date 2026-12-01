@@ -225,7 +225,8 @@ class TrainingController extends Controller
                 default => 'mp4',
             };
         $path = sprintf('tenants/%s/training/%s.%s', $tenant, Str::uuid()->toString(), $ext);
-        Storage::disk($this->trainingDisk())->put($path, file_get_contents($file->getRealPath()) ?: '');
+        // Stream the upload to disk. Reading a 100 MB file into a string would exhaust PHP's memory limit.
+        Storage::disk($this->trainingDisk())->putFileAs(dirname($path), $file, basename($path));
 
         return response()->json([
             'data' => [

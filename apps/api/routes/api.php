@@ -130,7 +130,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/training/attestation', [TrainingController::class, 'attest']);
                 Route::post('/training/progress/lesson', [TrainingController::class, 'updateLessonProgress']);
                 Route::post('/training/quiz', [TrainingController::class, 'submitQuiz']);
-                Route::get('/training/media/{lesson}', [TrainingController::class, 'streamMedia']);
+                Route::get('/training/media/{lesson}', [TrainingController::class, 'streamMedia'])->whereNumber('lesson');
             });
 
             // Inbox + branding for any org member.
