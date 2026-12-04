@@ -309,9 +309,9 @@ class LiveSnapshotBuilder
      */
     private function trainingHub(): array
     {
-        $courses = Course::query()->with(['lessons', 'quizzes'])->latest()->limit(self::LIST_CAP)->get();
+        $courses = Course::query()->with(['lessons', 'quizzes.questions'])->latest()->limit(self::LIST_CAP)->get();
         $enrollments = Enrollment::query()
-            ->with(['course.lessons', 'course.quizzes', 'orgUser', 'lessonProgress'])
+            ->with(['course.lessons', 'course.quizzes.questions', 'orgUser', 'lessonProgress'])
             ->latest()
             ->limit(self::LIST_CAP)
             ->get();

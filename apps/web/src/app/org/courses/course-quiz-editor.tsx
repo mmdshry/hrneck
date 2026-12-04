@@ -128,7 +128,7 @@ export function CourseQuizEditor({
     if (quiz.time_limit_seconds) {
       parts.push(t("quizTimeLimitSeconds", { seconds: quiz.time_limit_seconds }));
     }
-    parts.push(t("quizQuestionCount", { count: quiz.questions.length }));
+    parts.push(t("quizQuestionCount", { count: quiz.questions?.length ?? 0 }));
     return parts.join(" · ");
   }
 

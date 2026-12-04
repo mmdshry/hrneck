@@ -87,8 +87,8 @@ export function quizToDraft(quiz: CourseQuiz): QuizDraft {
     time_limit_seconds:
       quiz.time_limit_seconds != null ? String(quiz.time_limit_seconds) : "",
     questions:
-      quiz.questions.length > 0
-        ? quiz.questions.map((question) => ({
+      (quiz.questions ?? []).length > 0
+        ? (quiz.questions ?? []).map((question) => ({
             type: question.type === "essay" ? "essay" : "mcq",
             prompt: question.prompt,
             options_text: (question.options ?? []).join("\n"),

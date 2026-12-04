@@ -7,6 +7,9 @@ use App\Domains\Realtime\Events\LiveTopicBroadcast;
 use App\Domains\Realtime\Snapshots\LiveSnapshotBuilder;
 use App\Domains\Realtime\Support\LiveChannelGate;
 use App\Domains\Realtime\Support\LiveTopics;
+use App\Domains\TrainingLms\Models\Course;
+use App\Domains\TrainingLms\Models\Quiz;
+use App\Domains\TrainingLms\Models\QuizQuestion;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StaffTenant;
@@ -201,4 +204,40 @@ test('failed post-response snapshot is reported and does not throw', function ()
     $this->app->terminate();
 
     Exceptions::assertReported(RuntimeException::class);
+});
+
+test('training snapshot includes quiz questions', function () {
+    $tenancy = app(Tenancy::class);
+    $tenancy->initialize(Tenant::query()->findOrFail('itneck'));
+
+    try {
+        $course = Course::query()->create([
+            'title' => 'Snapshot quiz course',
+            'description' => 'Questions must travel with the live payload',
+            'duration_minutes' => 8,
+            'is_sample' => false,
+        ]);
+        $quiz = Quiz::query()->create([
+            'course_id' => $course->id,
+            'title' => 'Snapshot quiz',
+            'pass_score' => 70,
+            'is_required' => false,
+        ]);
+        QuizQuestion::query()->create([
+            'quiz_id' => $quiz->id,
+            'type' => QuizQuestion::TYPE_MCQ,
+            'prompt' => 'Ready?',
+            'options' => ['Yes', 'No'],
+            'correct_index' => 0,
+        ]);
+
+        $snapshot = app(LiveSnapshotBuilder::class)->forOrgTopic(LiveTopics::TRAINING);
+        $row = collect($snapshot['courses'])->firstWhere('id', $course->id);
+
+        expect($row)->toBeArray()
+            ->and($row['quizzes'][0]['questions'])->toHaveCount(1)
+            ->and($row['quizzes'][0]['questions'][0]['prompt'])->toBe('Ready?');
+    } finally {
+        $tenancy->end();
+    }
 });
