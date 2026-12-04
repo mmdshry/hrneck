@@ -5,6 +5,7 @@ namespace App\Domains\IdentityAccess\Jobs;
 use App\Domains\IdentityAccess\Notifications\UserInviteNotification;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,7 +42,12 @@ class SendUserInviteJob implements ShouldQueue
             }
 
             try {
-                $token = Password::broker(UserInviteNotification::PASSWORD_BROKER)->createToken($user);
+                $broker = Password::broker(UserInviteNotification::PASSWORD_BROKER);
+                if (! $broker instanceof PasswordBroker) {
+                    throw new \RuntimeException('Invite password broker cannot issue tokens.');
+                }
+
+                $token = $broker->createToken($user);
                 $user->notify(new UserInviteNotification($token));
             } catch (\Throwable $e) {
                 report($e);

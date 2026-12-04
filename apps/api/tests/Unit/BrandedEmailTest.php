@@ -8,6 +8,29 @@ use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mime\Part\DataPart;
 
+/**
+ * These tests check the message body. Organization links must not query tenants:
+ * unit tests run against the empty base database in CI.
+ */
+function brandedEmailAddressesWithoutDatabase(): TenantAddress
+{
+    $addresses = new class extends TenantAddress
+    {
+        public function host(?string $tenantId): string
+        {
+            if ($tenantId === null || $tenantId === '') {
+                return strtolower((string) config('brand.staff_host'));
+            }
+
+            return strtolower($tenantId.'.'.config('brand.tenancy_base_domain'));
+        }
+    };
+
+    app()->instance(TenantAddress::class, $addresses);
+
+    return $addresses;
+}
+
 test('a trailing link line becomes the call to action and is removed from the text', function () {
     $mail = BrandedNotificationMail::fromPlainBody(
         'HRneck: Policy update',
@@ -77,7 +100,7 @@ test('an organization reset mail links to that organization and names its sign-i
         public ?string $tenant_id = 'itneck';
     };
 
-    $addresses = app(TenantAddress::class);
+    $addresses = brandedEmailAddressesWithoutDatabase();
 
     expect((new ResetPassword('tok123'))->toMail($notifiable)->render())
         ->toContain($addresses->origin('itneck').'/login/reset?token=tok123')
@@ -85,7 +108,7 @@ test('an organization reset mail links to that organization and names its sign-i
 });
 
 test('mail to an organization member ends with the sign-in address in the html and text parts', function () {
-    $loginUrl = app(TenantAddress::class)->loginUrl('itneck');
+    $loginUrl = brandedEmailAddressesWithoutDatabase()->loginUrl('itneck');
 
     Mail::mailer('array')->to('ana@example.test')->send(
         BrandedNotificationMail::fromPlainBody('HRneck: Policy', "Hi Ana,\n\nNew policy is live.", $loginUrl),
@@ -106,7 +129,7 @@ test('mail without an organization has no sign-in footer', function () {
 });
 
 test('campaign report to an organization member carries the sign-in footer', function () {
-    $loginUrl = app(TenantAddress::class)->loginUrl('itneck');
+    $loginUrl = brandedEmailAddressesWithoutDatabase()->loginUrl('itneck');
 
     Mail::mailer('array')->to('reports@example.test')->send(
         new CampaignReportMail("metric,value\norg_users,42", loginUrl: $loginUrl),

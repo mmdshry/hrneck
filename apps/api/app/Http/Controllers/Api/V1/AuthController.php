@@ -21,6 +21,7 @@ use App\Support\ActiveOrgTenant;
 use App\Support\AppLocale;
 use App\Support\StaffTenant;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -445,8 +446,9 @@ class AuthController extends Controller
     private function resetPasswordBrokerName(string $email, string $token, ?string $tenantId): string
     {
         $user = User::query()->withEmail($email)->where('tenant_id', $tenantId)->first();
+        $broker = Password::broker(UserInviteNotification::PASSWORD_BROKER);
 
-        if ($user !== null && Password::broker(UserInviteNotification::PASSWORD_BROKER)->tokenExists($user, $token)) {
+        if ($user !== null && $broker instanceof PasswordBroker && $broker->tokenExists($user, $token)) {
             return UserInviteNotification::PASSWORD_BROKER;
         }
 
