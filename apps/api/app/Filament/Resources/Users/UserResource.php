@@ -142,7 +142,7 @@ class UserResource extends Resource
         if ($record instanceof User) {
             if (filled($tenantId)) {
                 if ((string) $record->tenant_id === (string) $tenantId) {
-                    return static::saveInPlace($record, $data, $plainPassword);
+                    return self::saveInPlace($record, $data, $plainPassword);
                 }
 
                 return app(MoveUserToOrganization::class)->handle(
