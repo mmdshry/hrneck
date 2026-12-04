@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users;
 
 use App\Domains\IdentityAccess\Actions\CreateOrgUser;
+use App\Domains\IdentityAccess\Actions\MoveUserToOrganization;
 use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
 use App\Domains\Subscriptions\Exceptions\PlanLimitReached;
 use App\Filament\Resources\Users\Pages\ManageUsers;
@@ -134,16 +135,28 @@ class UserResource extends Resource
     {
         $tenantId = $data['tenant_id'] ?? null;
         $password = $data['password'] ?? null;
-        $roles = $data['roles'] ?? [];
+        $roles = is_array($data['roles'] ?? null) ? $data['roles'] : [];
         unset($data['roles'], $data['password']);
+        $plainPassword = is_string($password) && $password !== '' ? $password : null;
 
-        if (filled($tenantId)) {
-            if ($record) {
-                throw ValidationException::withMessages([
-                    'tenant_id' => ['Convert platform users via org user APIs, or create a new org user.'],
-                ]);
+        if ($record instanceof User) {
+            if (filled($tenantId)) {
+                if ((string) $record->tenant_id === (string) $tenantId) {
+                    return static::saveInPlace($record, $data, $plainPassword);
+                }
+
+                return app(MoveUserToOrganization::class)->handle(
+                    $record,
+                    (string) $tenantId,
+                    $data,
+                    $plainPassword,
+                );
             }
 
+            return app(MoveUserToOrganization::class)->releaseToPlatform($record, $data, $plainPassword, $roles);
+        }
+
+        if (filled($tenantId)) {
             try {
                 return app(CreateOrgUser::class)->handle(
                     (string) $tenantId,
@@ -163,21 +176,6 @@ class UserResource extends Resource
 
         setPermissionsTeamId(null);
 
-        if ($record) {
-            $record->fill($data);
-            if (filled($password)) {
-                $record->password = Hash::make((string) $password);
-            }
-            $record->tenant_id = null;
-            if ($record->email_verified_at === null) {
-                $record->email_verified_at = now();
-            }
-            $record->save();
-            $record->syncRoles($roles);
-
-            return $record;
-        }
-
         $user = User::query()->create([
             ...$data,
             'password' => Hash::make((string) $password),
@@ -187,6 +185,23 @@ class UserResource extends Resource
         $user->syncRoles($roles !== [] ? $roles : [OrgPermissionCatalog::PLATFORM_SUPER_ADMIN]);
 
         return $user;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function saveInPlace(User $record, array $data, ?string $password): User
+    {
+        $record->fill($data);
+        if (filled($password)) {
+            $record->password = Hash::make($password);
+        }
+        if ($record->email_verified_at === null) {
+            $record->email_verified_at = now();
+        }
+        $record->save();
+
+        return $record;
     }
 
     public static function getPages(): array
