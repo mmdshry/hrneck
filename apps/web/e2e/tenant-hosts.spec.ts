@@ -37,7 +37,7 @@ test.describe("tenant host shells", () => {
     await email.pressSequentially("admin@itneck.test", { delay: 15 });
     await password.fill("");
     await password.pressSequentially("DemoPass!234", { delay: 15 });
-    await page.getByRole("button", { name: /continue/i }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20_000 });
 
     await page.goto("/portal");

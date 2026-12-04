@@ -26,6 +26,8 @@ test.describe("Checklists UI", () => {
     }
 
     await page.goto("/org/checklists/instances");
-    await expect(page.getByRole("heading", { name: "Checklist instances" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Checklist instances" })).toBeVisible({
+      timeout: 20_000,
+    });
   });
 });

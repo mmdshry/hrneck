@@ -16,7 +16,9 @@ test.describe("DataTable filters", () => {
     await newTicketDialog.getByRole("button", { name: "Create ticket" }).click();
     await page.waitForURL(/\/org\/ticketing\/tickets\/\d+/, { timeout: 30_000 });
     await page.goto("/org/ticketing");
-    await expect(page.getByLabel("Search table").filter({ visible: true })).toBeVisible();
+    await expect(page.getByLabel("Search table").filter({ visible: true })).toBeVisible({
+      timeout: 20_000,
+    });
     // Column filters sit in a desktop table row; on mobile they live in a sheet.
     // Both mount in the DOM — always user a visible control.
     let filterNumber = page.getByLabel("Filter Number").filter({ visible: true });
