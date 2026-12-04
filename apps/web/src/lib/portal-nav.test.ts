@@ -113,6 +113,15 @@ describe("buildPortalNav", () => {
     expect(menu(user([], { platformStaff: true }))).toContain("Organizations");
   });
 
+  it("labels the learner pages and the organization pages as two groups", () => {
+    const items = buildPortalNav(
+      user(["org.training.view"], { hasOrgAccess: true }),
+      { ...labels, yourWork: "Your work", organization: "Organization" },
+    );
+    expect(items[0]?.section).toBe("Your work");
+    expect(items.find((item) => item.href === "/org")?.section).toBe("Organization");
+    expect(items.find((item) => item.href === "/org/training")?.section).toBeUndefined();
+  });
   it("lists My courses first, then My tickets and Knowledge base, with exact matching on the dashboard", () => {
     const items = buildPortalNav(user([]), labels);
     expect(items[0]).toMatchObject({ href: "/portal", exact: true });

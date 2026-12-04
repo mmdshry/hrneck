@@ -7,12 +7,6 @@ parameters:
 			path: app/Console/Commands/SmtpSmokeCommand.php
 
 		-
-			message: '#^Match arm comparison between ''ticketing'' and ''ticketing'' is always true\.$#'
-			identifier: match.alwaysTrue
-			count: 1
-			path: app/Domains/AnalyticsReporting/Actions/BuildOrgDetailedReport.php
-
-		-
 			message: '#^Parameter \#3 \$rows of method App\\Domains\\AnalyticsReporting\\Actions\\BuildOrgDetailedReport\:\:writeMappedCsv\(\) expects Illuminate\\Support\\Collection\<int, array\<string, mixed\>\>, Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\> given\.$#'
 			identifier: argument.type
 			count: 1
@@ -88,12 +82,6 @@ parameters:
 			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 1
-			path: app/Domains/Ticketing/Actions/ApplySlaGoals.php
-
-		-
-			message: '#^Cannot call method lt\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
 			path: app/Domains/Ticketing/Actions/ApplySlaGoals.php
 
 		-

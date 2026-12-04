@@ -11,6 +11,7 @@ export type ScheduleSection =
   | "users"
   | "org_users"
   | "company"
+  | "exceptions"
   | "summary";
 
 export type ScheduleRecipient = {
@@ -52,6 +53,7 @@ export const SCHEDULE_SECTIONS: ScheduleSection[] = [
   "users",
   "org_users",
   "company",
+  "exceptions",
   "summary",
 ];
 
@@ -174,6 +176,8 @@ export function sectionLabel(section: ScheduleSection, t: Translate, tCommon: Tr
       return tCommon("users");
     case "company":
       return t("company");
+    case "exceptions":
+      return t("insights.exceptions");
     case "summary":
       return t("sectionSummary");
     default: {

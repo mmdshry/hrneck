@@ -109,6 +109,7 @@ export function TrainingHubClient() {
   const [session, setSession] = useState<SessionUser | null>(null);
   const viewingReportRef = useRef<HTMLDivElement>(null);
   const canManageCampaigns = hasPermission(session, "org.campaigns.manage");
+  const canManageTraining = hasPermission(session, "org.training.manage");
 
   const enrollmentFilters = useMemo(
     () => ({
@@ -396,29 +397,33 @@ export function TrainingHubClient() {
       
       
 
-      <Panel className="mt-6 space-y-4 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-medium">{t("assignContent")}</h2>
-            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-              {t("assignContentHint")}
-            </p>
+      {canManageTraining ? (
+        <Panel className="mt-6 space-y-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-medium">{t("assignContent")}</h2>
+              <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+                {t("assignContentHint")}
+              </p>
+            </div>
+            <Button type="button" onClick={() => setAssignOpen(true)}>
+              {t("assignCourses")}
+            </Button>
           </div>
-          <Button type="button" onClick={() => setAssignOpen(true)}>
-            {t("assignCourses")}
-          </Button>
-        </div>
-      </Panel>
+        </Panel>
+      ) : null}
 
-      <AssignContentWizard
-        open={assignOpen}
-        onOpenChange={setAssignOpen}
-        courses={pickerCourses}
-        orgUsers={orgUsers}
-        groups={groups}
-        busy={busy}
-        onAssign={assignContent}
-      />
+      {canManageTraining ? (
+        <AssignContentWizard
+          open={assignOpen}
+          onOpenChange={setAssignOpen}
+          courses={pickerCourses}
+          orgUsers={orgUsers}
+          groups={groups}
+          busy={busy}
+          onAssign={assignContent}
+        />
+      ) : null}
 
       <div ref={viewingReportRef} className="mt-6">
         <Panel className="space-y-4 p-5">

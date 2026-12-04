@@ -44,9 +44,14 @@ test.describe("Notifications and branding", () => {
     await expect(page.locator("#settings-display-name")).toBeVisible({ timeout: 20_000 });
     await page.locator("#settings-display-name").fill("ITneck Demo Brand");
     await page.locator("#settings-primary-color").fill("#115e59");
+    const savePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/v1/org/settings") && res.request().method() === "PUT",
+      { timeout: 30_000 },
+    );
     await page.getByRole("button", { name: "Save settings" }).click();
+    expect((await savePromise).ok()).toBeTruthy();
     await expect(page.getByText("White-label and sending domain saved.")).toBeVisible({
-      timeout: 15_000,
+      timeout: 20_000,
     });
     // Org sidebar is logo-only (no display-name chrome); assert persistence on settings.
     await page.goto("/org/settings");

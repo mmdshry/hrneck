@@ -51,6 +51,7 @@ export function CourseQuizEditor({
   const [baseline, setBaseline] = useState<QuizDraft>(emptyQuizDraft());
   const [deleteOrgUser, setDeleteOrgUser] = useState<CourseQuiz | null>(null);
   const editing = editingId !== null;
+  const quizList = quizzes ?? [];
 
   function startCreate() {
     const next = emptyQuizDraft();
@@ -199,12 +200,12 @@ export function CourseQuizEditor({
         </Button>
       </div>
 
-      {quizzes.length === 0 ? (
+      {quizList.length === 0 ? (
         <p className="text-sm text-[var(--muted-foreground)]">{t("noQuizzes")}</p>
       ) : null}
 
       <ul className="space-y-2">
-        {quizzes.map((quiz) => (
+        {quizList.map((quiz) => (
           <li
             key={quiz.id}
             className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--border)] px-3 py-2"

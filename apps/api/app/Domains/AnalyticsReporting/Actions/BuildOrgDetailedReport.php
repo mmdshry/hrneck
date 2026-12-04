@@ -14,8 +14,10 @@ use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\OrgTimezone;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,7 @@ class BuildOrgDetailedReport
         'training',
         'checklists',
         'ticketing',
+        'exceptions',
     ];
 
     /** Maximum rows written to a section CSV. Larger sets are cut and flagged via X-Report-Truncated. */
@@ -41,10 +44,17 @@ class BuildOrgDetailedReport
     public function __construct(
         private readonly BuildCampaignReport $campaignReport,
         private readonly TicketingReports $ticketingReports,
+        private readonly BuildOrgOperationalInsights $insights,
     ) {}
 
+    /** @var array<int, list<int>> */
+    private array $groupMemberCache = [];
+
+    /** @var array<int, string|null> */
+    private array $userNameCache = [];
+
     /**
-     * @param  array{department_id?: int|null, from?: Carbon|null, to?: Carbon|null}  $filters
+     * @param  array{department_id?: int|null, group_id?: int|null, from?: Carbon|null, to?: Carbon|null}  $filters
      * @return array<string, mixed>
      */
     public function overview(array $filters = []): array
@@ -53,15 +63,25 @@ class BuildOrgDetailedReport
         if ($departmentId === 0) {
             $departmentId = null;
         }
+        $groupId = isset($filters['group_id']) ? (int) $filters['group_id'] : null;
+        if ($groupId === 0) {
+            $groupId = null;
+        }
         $from = $filters['from'] ?? null;
         $to = $filters['to'] ?? null;
         $from = $from instanceof Carbon ? $from : null;
         $to = $to instanceof Carbon ? $to : null;
+        $insightFilters = [
+            'department_id' => $departmentId,
+            'group_id' => $groupId,
+            'from' => $from,
+            'to' => $to,
+        ];
 
         $campaign = $this->campaignReport->handle(null, $departmentId, $from, $to);
-        $ticketing = $this->ticketingReports->summary(null, $from, $to, $departmentId);
-        $training = $this->trainingBlock($departmentId, $from, $to);
-        $checklists = $this->checklistsBlock($departmentId, $from, $to);
+        $ticketing = $this->ticketingReports->summary(null, $from, $to, $departmentId, $groupId);
+        $training = $this->trainingBlock($departmentId, $from, $to, $groupId);
+        $checklists = $this->checklistsBlock($departmentId, $from, $to, $groupId);
 
         $orgUsersQuery = OrgUser::query();
         if ($departmentId) {
@@ -110,10 +130,12 @@ class BuildOrgDetailedReport
                 'tickets_open' => $ticketing['total_open'],
                 'tickets_resolved' => $ticketing['total_resolved'],
             ],
-            'company' => $this->companyPayload($departmentId),
+            'company' => $this->companyPayload($departmentId, $from, $to, $groupId),
             'training_by_status' => $training['by_status'],
             'checklists_by_status' => $checklists['by_status'],
             'ticketing' => $ticketing,
+            'exceptions' => $this->insights->exceptions($insightFilters),
+            'filters' => $this->insights->filterOptions(),
         ];
     }
 
@@ -128,11 +150,14 @@ class BuildOrgDetailedReport
      *   segments: array<string, int>
      * }
      */
-    private function trainingBlock(?int $departmentId, ?Carbon $from, ?Carbon $to): array
+    private function trainingBlock(?int $departmentId, ?Carbon $from, ?Carbon $to, ?int $groupId = null): array
     {
         $query = Enrollment::query();
         if ($departmentId) {
             $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
+        }
+        if ($groupId) {
+            $query->whereHas('orgUser.groups', fn (Builder $groups) => $groups->where('groups.id', $groupId));
         }
         if ($from) {
             $query->where('created_at', '>=', $from);
@@ -178,11 +203,14 @@ class BuildOrgDetailedReport
      *   segments: array<string, int>
      * }
      */
-    private function checklistsBlock(?int $departmentId, ?Carbon $from, ?Carbon $to): array
+    private function checklistsBlock(?int $departmentId, ?Carbon $from, ?Carbon $to, ?int $groupId = null): array
     {
         $query = ChecklistInstance::query();
         if ($departmentId) {
             $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
+        }
+        if ($groupId) {
+            $query->whereHas('orgUser.groups', fn (Builder $groups) => $groups->where('groups.id', $groupId));
         }
         if ($from) {
             $query->where('created_at', '>=', $from);
@@ -234,29 +262,54 @@ class BuildOrgDetailedReport
                 'section' => 'company',
                 'data' => $this->companyPayload(
                     isset($filters['department_id']) ? (int) $filters['department_id'] : null,
+                    ($filters['from'] ?? null) instanceof Carbon ? $filters['from'] : null,
+                    ($filters['to'] ?? null) instanceof Carbon ? $filters['to'] : null,
+                    isset($filters['group_id']) ? (int) $filters['group_id'] : null,
                 ),
             ],
-            'users' => $this->paginateSection('users', $this->usersQuery($filters), $page, $perPage, fn (User $user) => $this->mapUser($user)),
-            'org_users' => $this->paginateSection('org_users', $this->orgUsersQuery($filters), $page, $perPage, fn (OrgUser $orgUser) => $this->mapOrgUser($orgUser)),
-            'campaigns' => $this->campaignsSection($filters, $page, $perPage),
+            'users' => [
+                ...$this->paginateSection('users', $this->usersQuery($filters), $page, $perPage, fn (User $user) => $this->mapUser($user)),
+                'summary' => $this->insights->privilegedWithoutMfa($filters),
+            ],
+            'org_users' => [
+                ...$this->paginateSection('org_users', $this->orgUsersQuery($filters), $page, $perPage, fn (OrgUser $orgUser) => $this->mapOrgUser($orgUser)),
+                'summary' => [
+                    'risk' => $this->insights->risk($filters),
+                    'people' => $this->insights->people($filters),
+                ],
+            ],
+            'campaigns' => [
+                ...$this->campaignsSection($filters, $page, $perPage),
+                'summary' => $this->insights->campaignQueues($filters),
+            ],
             'recipients' => $this->paginateSection('recipients', $this->recipientsQuery($filters), $page, $perPage, fn (CampaignRecipient $row) => $this->mapRecipient($row)),
-            'training' => $this->paginateSection('training', $this->trainingQuery($filters), $page, $perPage, fn (Enrollment $row) => $this->mapEnrollment($row)),
+            'training' => [
+                ...$this->paginateSection('training', $this->trainingQuery($filters), $page, $perPage, fn (Enrollment $row) => $this->mapEnrollment($row)),
+                'summary' => $this->insights->training($filters),
+            ],
             'checklists' => [
                 'section' => 'checklists',
-                'summary' => $this->checklistsSectionSummary($filters),
+                'summary' => [
+                    ...$this->checklistsSectionSummary($filters),
+                    ...$this->insights->checklists($filters),
+                ],
                 ...$this->paginateSection('checklists', $this->checklistsQuery($filters), $page, $perPage, fn (ChecklistInstance $row) => $this->mapChecklistInstance($row)),
             ],
             'ticketing' => [
                 'section' => 'ticketing',
-                'summary' => $this->ticketingReports->summary(
-                    isset($filters['desk_id']) ? (int) $filters['desk_id'] : null,
-                    $filters['from'] ?? null,
-                    $filters['to'] ?? null,
-                    isset($filters['department_id']) ? (int) $filters['department_id'] : null,
-                ),
+                'summary' => [
+                    ...$this->ticketingReports->summary(
+                        isset($filters['desk_id']) ? (int) $filters['desk_id'] : null,
+                        $filters['from'] ?? null,
+                        $filters['to'] ?? null,
+                        isset($filters['department_id']) ? (int) $filters['department_id'] : null,
+                        isset($filters['group_id']) ? (int) $filters['group_id'] : null,
+                    ),
+                    ...$this->insights->ticketing($filters),
+                ],
                 ...$this->paginateSection('ticketing', $this->ticketingQuery($filters), $page, $perPage, fn (SdTicket $row) => $this->mapTicket($row)),
             ],
-            default => throw new InvalidArgumentException("Unknown report section [{$section}]."),
+            'exceptions' => $this->exceptionsSection($filters),
         };
     }
 
@@ -372,49 +425,53 @@ class BuildOrgDetailedReport
      * @param  array<string, mixed>  $filters
      * @param  resource  $out
      */
-    private function writeCsvSection(string $section, array $filters, $out): void
+    private function writeCsvSection(string $section, array $filters, $out, ?int $limit = self::CSV_ROW_CAP): void
     {
         match ($section) {
             'company' => $this->writeCompanyCsv(
                 $out,
                 isset($filters['department_id']) ? (int) $filters['department_id'] : null,
+                ($filters['from'] ?? null) instanceof Carbon ? $filters['from'] : null,
+                ($filters['to'] ?? null) instanceof Carbon ? $filters['to'] : null,
+                isset($filters['group_id']) ? (int) $filters['group_id'] : null,
             ),
             'users' => $this->writeMappedCsv(
                 $out,
                 ['id', 'name', 'email', 'roles', 'mfa_enabled'],
-                $this->usersQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (User $u) => $this->mapUser($u)),
+                $this->limited($this->usersQuery($filters), $limit)->map(fn (User $u) => $this->mapUser($u)),
             ),
             'org_users' => $this->writeMappedCsv(
                 $out,
-                ['id', 'email', 'first_name', 'last_name', 'department', 'status', 'risk_score', 'groups'],
-                $this->orgUsersQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(function (OrgUser $t) {
+                ['id', 'email', 'first_name', 'last_name', 'department', 'job_title', 'manager', 'hire_date', 'location', 'employment_type', 'preferred_language', 'joined_via', 'status', 'risk_score', 'risk_tier', 'risk_source', 'last_training_completed_at', 'notification_opt_out', 'has_login', 'groups'],
+                $this->limited($this->orgUsersQuery($filters), $limit)->map(function (OrgUser $t) {
                     $mapped = $this->mapOrgUser($t);
                     $mapped['groups'] = implode('|', $mapped['groups']);
 
                     return $mapped;
                 }),
             ),
-            'campaigns' => $this->writeCampaignsCsv($out, $filters),
+            'campaigns' => $this->writeCampaignsCsv($out, $filters, $limit),
             'recipients' => $this->writeMappedCsv(
                 $out,
                 ['id', 'campaign_id', 'campaign_name', 'email', 'name', 'department', 'status', 'sent_at', 'opened_at', 'completed'],
-                $this->recipientsQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (CampaignRecipient $r) => $this->mapRecipient($r)),
+                $this->limited($this->recipientsQuery($filters), $limit)->map(fn (CampaignRecipient $r) => $this->mapRecipient($r)),
             ),
             'training' => $this->writeMappedCsv(
                 $out,
-                ['id', 'email', 'name', 'department', 'course', 'status', 'progress', 'opened_at', 'completed_at', 'source'],
-                $this->trainingQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (Enrollment $e) => $this->mapEnrollment($e)),
+                ['id', 'email', 'name', 'department', 'course', 'status', 'progress', 'opened_at', 'completed_at', 'attested_at', 'attestation_pending', 'source'],
+                $this->limited($this->trainingQuery($filters), $limit)->map(fn (Enrollment $e) => $this->mapEnrollment($e)),
             ),
             'checklists' => $this->writeMappedCsv(
                 $out,
-                ['id', 'title', 'template', 'category', 'email', 'name', 'status', 'progress_pct', 'started_at', 'completed_at'],
-                $this->checklistsQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (ChecklistInstance $i) => $this->mapChecklistInstance($i)),
+                ['id', 'title', 'template', 'category', 'email', 'name', 'status', 'progress_pct', 'age_days', 'assigned_by', 'started_at', 'completed_at'],
+                $this->limited($this->checklistsQuery($filters), $limit)->map(fn (ChecklistInstance $i) => $this->mapChecklistInstance($i)),
             ),
             'ticketing' => $this->writeMappedCsv(
                 $out,
-                ['id', 'number', 'summary', 'desk', 'stage', 'priority', 'status', 'sla_response_breached', 'sla_resolve_breached', 'created_at', 'resolved_at'],
-                $this->ticketingQuery($filters)->limit(self::CSV_ROW_CAP)->get()->map(fn (SdTicket $t) => $this->mapTicket($t)),
+                ['id', 'number', 'summary', 'desk', 'stage', 'priority', 'status', 'requester', 'requester_department', 'assignee', 'assignee_pool', 'sla_response_breached', 'sla_resolve_breached', 'response_lateness_hours', 'resolve_lateness_hours', 'age_days', 'created_at', 'resolved_at'],
+                $this->limited($this->ticketingQuery($filters), $limit)->map(fn (SdTicket $t) => $this->mapTicket($t)),
             ),
+            'exceptions' => $this->writeExceptionsCsv($out, $filters),
             default => null,
         };
     }
@@ -422,7 +479,7 @@ class BuildOrgDetailedReport
     /**
      * @return array<string, mixed>
      */
-    private function companyPayload(?int $departmentId = null): array
+    private function companyPayload(?int $departmentId = null, ?Carbon $from = null, ?Carbon $to = null, ?int $groupId = null): array
     {
         $row = DB::table('organization_settings')->first();
         $meta = [];
@@ -509,6 +566,12 @@ class BuildOrgDetailedReport
             'by_department' => $byDepartment,
             'by_group' => $byGroup,
             'by_role' => $byRole,
+            'performance' => $this->insights->departmentPerformance([
+                'department_id' => $departmentId,
+                'group_id' => $groupId,
+                'from' => $from,
+                'to' => $to,
+            ]),
         ];
     }
 
@@ -642,7 +705,7 @@ class BuildOrgDetailedReport
      */
     private function orgUsersQuery(array $filters): Builder
     {
-        $query = OrgUser::query()->with('groups')->latest('id');
+        $query = OrgUser::query()->with(['groups', 'manager'])->latest('id');
 
         if (! empty($filters['q'])) {
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
@@ -793,11 +856,12 @@ class BuildOrgDetailedReport
             $departmentId = (int) $filters['department_id'];
             $query->whereHas('orgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
         }
+        $dateColumn = ($filters['date_basis'] ?? 'created') === 'completed' ? 'completed_at' : 'created_at';
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
-            $query->where('created_at', '>=', $filters['from']);
+            $query->where($dateColumn, '>=', $filters['from']);
         }
         if (! empty($filters['to']) && $filters['to'] instanceof Carbon) {
-            $query->where('created_at', '<=', $filters['to']);
+            $query->where($dateColumn, '<=', $filters['to']);
         }
         if (! empty($filters['q'])) {
             $q = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
@@ -853,6 +917,10 @@ class BuildOrgDetailedReport
                     });
             });
         }
+        if (! empty($filters['group_id'])) {
+            $groupId = (int) $filters['group_id'];
+            $query->whereHas('orgUser.groups', fn (Builder $groups) => $groups->where('groups.id', $groupId));
+        }
 
         return $query;
     }
@@ -864,7 +932,7 @@ class BuildOrgDetailedReport
     private function ticketingQuery(array $filters): Builder
     {
         $query = SdTicket::query()
-            ->with(['desk', 'stage', 'priority', 'status'])
+            ->with(['desk', 'stage', 'priority', 'status', 'requesterOrgUser', 'assignee'])
             ->active()
             ->latest('id');
 
@@ -874,6 +942,10 @@ class BuildOrgDetailedReport
         if (! empty($filters['department_id'])) {
             $departmentId = (int) $filters['department_id'];
             $query->whereHas('requesterOrgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
+        }
+        if (! empty($filters['group_id'])) {
+            $groupId = (int) $filters['group_id'];
+            $query->whereHas('requesterOrgUser.groups', fn (Builder $groups) => $groups->where('groups.id', $groupId));
         }
         if (! empty($filters['from']) && $filters['from'] instanceof Carbon) {
             $query->where('created_at', '>=', $filters['from']);
@@ -985,8 +1057,20 @@ class BuildOrgDetailedReport
             'first_name' => $orgUser->first_name,
             'last_name' => $orgUser->last_name,
             'department' => $orgUser->department,
+            'job_title' => $orgUser->job_title,
+            'manager' => trim(($orgUser->manager?->first_name ?? '').' '.($orgUser->manager?->last_name ?? '')),
+            'hire_date' => optional($orgUser->hire_date)?->toDateString(),
+            'location' => $orgUser->location,
+            'employment_type' => $orgUser->employment_type,
+            'preferred_language' => $orgUser->preferred_language,
+            'joined_via' => $orgUser->joined_via,
             'status' => $orgUser->status,
             'risk_score' => $orgUser->risk_score,
+            'risk_tier' => $orgUser->risk_tier,
+            'risk_source' => $orgUser->risk_source,
+            'last_training_completed_at' => optional($orgUser->last_training_completed_at)?->toIso8601String(),
+            'notification_opt_out' => (bool) $orgUser->notification_opt_out,
+            'has_login' => $orgUser->user_id !== null,
             'groups' => $orgUser->groups->pluck('name')->values()->all(),
         ];
     }
@@ -1041,13 +1125,21 @@ class BuildOrgDetailedReport
         ];
     }
 
-    private function writeCampaignsCsv($out, array $filters): void
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  resource  $out
+     */
+    private function writeCampaignsCsv($out, array $filters, ?int $limit = self::CSV_ROW_CAP): void
     {
-        $campaigns = $this->campaignsQuery($filters)->limit(self::CSV_ROW_CAP)->get();
+        $query = $this->campaignsQuery($filters);
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+        $campaigns = $query->get();
         $stats = $this->campaignFunnelByIds($campaigns->pluck('id')->all(), $filters);
         $this->writeMappedCsv(
             $out,
-            ['id', 'name', 'type', 'course', 'status', 'recipients', 'sent', 'opened', 'completed', 'no_action', 'opened_pct', 'completed_pct', 'no_action_pct'],
+            ['id', 'name', 'type', 'course', 'status', 'is_remedial', 'scheduled_at', 'starts_at', 'expires_at', 'ends_at', 'operational_status', 'audience_size', 'audience_gap', 'recipients', 'sent', 'opened', 'completed', 'no_action', 'opened_pct', 'completed_pct', 'no_action_pct'],
             $campaigns->map(fn (Campaign $c) => $this->mapCampaign($c, $stats[$c->id] ?? null)),
         );
     }
@@ -1120,6 +1212,8 @@ class BuildOrgDetailedReport
         $completed = $stats['completed'];
         $noAction = $stats['no_action'];
 
+        $audience = $this->audienceSize($campaign);
+
         return [
             'id' => $campaign->id,
             'name' => $campaign->name,
@@ -1134,6 +1228,14 @@ class BuildOrgDetailedReport
             'opened_pct' => round(($opened / $total) * 100, 1),
             'completed_pct' => round(($completed / $total) * 100, 1),
             'no_action_pct' => round(($noAction / $total) * 100, 1),
+            'is_remedial' => (bool) $campaign->is_remedial,
+            'scheduled_at' => optional($campaign->scheduled_at)?->toIso8601String(),
+            'starts_at' => optional($campaign->starts_at)?->toIso8601String(),
+            'expires_at' => optional($campaign->expires_at)?->toIso8601String(),
+            'ends_at' => optional($campaign->ends_at)?->toIso8601String(),
+            'audience_size' => $audience,
+            'audience_gap' => $audience === null ? null : $audience - $stats['recipients'],
+            'operational_status' => $this->campaignOperationalStatus($campaign),
         ];
     }
 
@@ -1176,6 +1278,8 @@ class BuildOrgDetailedReport
             'progress' => $row->progress,
             'opened_at' => optional($row->opened_at)?->toIso8601String(),
             'completed_at' => optional($row->completed_at)?->toIso8601String(),
+            'attested_at' => optional($row->attested_at)?->toIso8601String(),
+            'attestation_pending' => (bool) $row->attestation_pending,
             'source' => $row->source,
         ];
     }
@@ -1193,9 +1297,11 @@ class BuildOrgDetailedReport
             'template' => $row->template?->name,
             'category' => $row->template?->category,
             'email' => $orgUser?->email,
-            'name' => trim(($orgUser?->first_name ?? '').' '.($orgUser?->last_name ?? '')),
+            'name' => trim(($orgUser->first_name ?? '').' '.($orgUser->last_name ?? '')),
             'status' => $row->status,
             'progress_pct' => $row->progress_pct,
+            'age_days' => $this->checklistAgeDays($row),
+            'assigned_by' => $this->userName($row->assigned_by),
             'started_at' => optional($row->started_at)?->toIso8601String(),
             'completed_at' => optional($row->completed_at)?->toIso8601String(),
         ];
@@ -1214,8 +1320,15 @@ class BuildOrgDetailedReport
             'stage' => $row->stage?->name,
             'priority' => $row->priority?->name,
             'status' => $row->status?->name,
+            'requester' => trim(($row->requesterOrgUser->first_name ?? '').' '.($row->requesterOrgUser->last_name ?? '')),
+            'requester_department' => $row->requesterOrgUser?->department,
+            'assignee' => $row->assignee?->name,
+            'assignee_pool' => $row->assignee_pool,
             'sla_response_breached' => (bool) $row->sla_response_breached,
             'sla_resolve_breached' => (bool) $row->sla_resolve_breached,
+            'response_lateness_hours' => $this->latenessHours($row->sla_response_due_at, $row->first_responded_at, (bool) $row->sla_response_breached),
+            'resolve_lateness_hours' => $this->latenessHours($row->sla_resolve_due_at, $row->resolved_at, (bool) $row->sla_resolve_breached),
+            'age_days' => $row->created_at === null ? null : (int) $row->created_at->diffInDays(now()),
             'created_at' => optional($row->created_at)?->toIso8601String(),
             'resolved_at' => optional($row->resolved_at)?->toIso8601String(),
         ];
@@ -1247,9 +1360,9 @@ class BuildOrgDetailedReport
     /**
      * @param  resource  $out
      */
-    private function writeCompanyCsv($out, ?int $departmentId = null): void
+    private function writeCompanyCsv($out, ?int $departmentId = null, ?Carbon $from = null, ?Carbon $to = null, ?int $groupId = null): void
     {
-        $company = $this->companyPayload($departmentId);
+        $company = $this->companyPayload($departmentId, $from, $to, $groupId);
 
         fputcsv($out, ['section', 'key', 'value']);
         foreach ($company['profile'] as $key => $value) {
@@ -1283,5 +1396,172 @@ class BuildOrgDetailedReport
         foreach ($company['by_role'] as $row) {
             fputcsv($out, [$row['role'], $row['users']]);
         }
+
+        fputcsv($out, []);
+        fputcsv($out, ['department', 'active_org_users', 'high_risk', 'training_assigned', 'training_passed', 'training_failed', 'training_incomplete', 'training_no_action', 'phishing_sent', 'phishing_clicked', 'phishing_submitted', 'phishing_reported', 'checklists_open', 'checklists_completed', 'tickets_open', 'tickets_sla_breached']);
+        foreach ($company['performance']['by_department'] as $row) {
+            fputcsv($out, [
+                $row['department'],
+                $row['active_org_users'],
+                $row['high_risk'],
+                $row['training_assigned'],
+                $row['training_passed'],
+                $row['training_failed'],
+                $row['training_incomplete'],
+                $row['training_no_action'],
+                $row['phishing_sent'],
+                $row['phishing_clicked'],
+                $row['phishing_submitted'],
+                $row['phishing_reported'],
+                $row['checklists_open'],
+                $row['checklists_completed'],
+                $row['tickets_open'],
+                $row['tickets_sla_breached'],
+            ]);
+        }
+    }
+
+    /**
+     * Writes one section with no row cap. Used by the queued full export.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function writeCsvFile(string $section, array $filters, string $absolutePath): void
+    {
+        $handle = fopen($absolutePath, 'w');
+        if ($handle === false) {
+            throw new \RuntimeException('Could not open the report export file.');
+        }
+
+        try {
+            $this->writeCsvSection($section, $filters, $handle, null);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function exceptionsSection(array $filters): array
+    {
+        $payload = $this->insights->exceptions($filters);
+
+        return [
+            'section' => 'exceptions',
+            'summary' => [
+                'period' => $payload['period'],
+                'total' => $payload['total'],
+            ],
+            'data' => $payload['rows'],
+            'meta' => [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => max(1, count($payload['rows'])),
+                'total' => $payload['total'],
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  resource  $out
+     */
+    private function writeExceptionsCsv($out, array $filters): void
+    {
+        $rows = collect($this->insights->exceptions($filters)['rows']);
+        $this->writeMappedCsv(
+            $out,
+            ['kind', 'person', 'email', 'manager', 'department', 'subject', 'detail', 'at'],
+            $rows,
+        );
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Collection<int, TModel>
+     */
+    private function limited(Builder $query, ?int $limit): Collection
+    {
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
+    }
+
+    private function audienceSize(Campaign $campaign): ?int
+    {
+        $audience = $campaign->launchAudience();
+        if ($audience === null) {
+            return null;
+        }
+
+        $ids = collect($audience['org_user_ids']);
+        foreach ($audience['group_ids'] as $groupId) {
+            if (! isset($this->groupMemberCache[$groupId])) {
+                $group = Group::query()->find($groupId);
+                $this->groupMemberCache[$groupId] = $group === null
+                    ? []
+                    : $group->orgUsers()->pluck('org_users.id')->map(fn ($id): int => (int) $id)->all();
+            }
+            $ids = $ids->merge($this->groupMemberCache[$groupId]);
+        }
+
+        return $ids->unique()->count();
+    }
+
+    private function campaignOperationalStatus(Campaign $campaign): string
+    {
+        $now = now(OrgTimezone::current());
+        if (in_array($campaign->status, ['cancelled', 'archived'], true)) {
+            return 'closed';
+        }
+        if ($campaign->isUpcomingAt($now)) {
+            return 'upcoming';
+        }
+        if ($campaign->isExpiredAt($now)) {
+            return 'expired';
+        }
+
+        return 'accessible';
+    }
+
+    private function userName(?int $id): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+        if (! array_key_exists($id, $this->userNameCache)) {
+            $name = User::query()->whereKey($id)->value('name');
+            $this->userNameCache[$id] = is_string($name) ? $name : null;
+        }
+
+        return $this->userNameCache[$id];
+    }
+
+    private function checklistAgeDays(ChecklistInstance $row): ?int
+    {
+        if (in_array($row->status, [ChecklistInstance::STATUS_COMPLETED, ChecklistInstance::STATUS_CANCELLED], true)) {
+            return null;
+        }
+        $anchor = $row->status === ChecklistInstance::STATUS_IN_PROGRESS
+            ? ($row->started_at ?? $row->created_at)
+            : $row->created_at;
+
+        return $anchor === null ? null : (int) $anchor->diffInDays(now());
+    }
+
+    private function latenessHours(?CarbonInterface $due, ?CarbonInterface $end, bool $breached): ?float
+    {
+        if (! $breached || $due === null) {
+            return null;
+        }
+        $end ??= now();
+
+        return round(max(0, ($end->getTimestamp() - $due->getTimestamp()) / 3600), 1);
     }
 }

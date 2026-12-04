@@ -324,7 +324,7 @@ export function ChecklistsClient() {
       enableGlobalFilter: false,
       cell: (template) => (
         <LinkButton href={`/org/checklists/${template.id}`} variant="outline" size="compact">
-          {tCommon("edit")}
+          {canManageChecklists ? tCommon("edit") : tCommon("view")}
         </LinkButton>
       ),
     },

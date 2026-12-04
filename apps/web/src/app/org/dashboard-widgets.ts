@@ -12,6 +12,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { checklistDestination, ticketingDestination } from "@/lib/org-nav";
 import { hasAnyPermission, hasPermission, type SessionUser } from "@/lib/session";
 
 /**
@@ -73,7 +74,7 @@ const DASHBOARD_NAV: Record<DashboardNavKey, DashboardNavEntry> = {
   ticketing: {
     href: "/org/ticketing",
     icon: Ticket,
-    permissions: ["org.ticketing.tickets"],
+    permissions: ["org.ticketing.tickets", "org.ticketing.admin", "org.ticketing.reports"],
   },
   users: {
     href: "/org/users",
@@ -150,10 +151,18 @@ export function canShowChecklistsWidget(user: SessionUser | null): boolean {
 }
 
 export function canShowTicketingWidget(user: SessionUser | null): boolean {
-  return (
-    hasPermission(user, "org.ticketing.tickets") ||
-    hasPermission(user, "org.ticketing.reports")
-  );
+  return hasAnyPermission(user, DASHBOARD_NAV.ticketing.permissions);
+}
+
+function dashboardHref(navKey: DashboardNavKey, user: SessionUser | null): string {
+  const permissions = user?.permissions;
+  if (navKey === "checklists") {
+    return checklistDestination(permissions);
+  }
+  if (navKey === "ticketing") {
+    return ticketingDestination(permissions);
+  }
+  return DASHBOARD_NAV[navKey].href;
 }
 
 export function canShowPeopleWidget(user: SessionUser | null): boolean {
@@ -182,7 +191,7 @@ export function resolveDashboardWidgets(
     id,
     navKey,
     icon: DASHBOARD_NAV[navKey].icon,
-    href: DASHBOARD_NAV[navKey].href,
+    href: dashboardHref(navKey, user),
   }));
 }
 
@@ -200,7 +209,7 @@ export function resolveDashboardModuleLinks(
       hasAnyPermission(user, DASHBOARD_NAV[navKey].permissions),
   ).map((navKey) => ({
     navKey,
-    href: DASHBOARD_NAV[navKey].href,
+    href: dashboardHref(navKey, user),
     icon: DASHBOARD_NAV[navKey].icon,
   }));
 }

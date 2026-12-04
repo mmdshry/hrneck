@@ -17,6 +17,17 @@ export const FORBIDDEN_MESSAGE = "You do not have permission to do this.";
 
 const SIGN_IN_MESSAGE = "Sign in required to continue.";
 const CSRF_MESSAGE = "Your session expired. Refresh the page and try again.";
+const NOT_FOUND_MESSAGE = "Not found.";
+
+function leaksInternals(message: string): boolean {
+  return (
+    message.includes("Symfony\\") ||
+    message.includes("vendor\\") ||
+    message.includes("stack trace") ||
+    message.includes("No query results for model") ||
+    message.includes("App\\")
+  );
+}
 
 export class ApiError extends Error {
   status: number;
@@ -61,7 +72,7 @@ export function friendlyMessage(status: number, body: string): string {
   }
 
   const validation = firstValidationError(body);
-  if (validation && validation !== "Unauthenticated.") {
+  if (validation && validation !== "Unauthenticated." && !leaksInternals(validation)) {
     return validation;
   }
 
@@ -84,7 +95,13 @@ export function friendlyMessage(status: number, body: string): string {
     }
   } catch {
     if (body.includes("Exception") || body.includes('"trace"')) {
-      return status === 403 ? FORBIDDEN_MESSAGE : `Request failed (${status})`;
+      if (status === 403) {
+        return FORBIDDEN_MESSAGE;
+      }
+      if (status === 404) {
+        return NOT_FOUND_MESSAGE;
+      }
+      return `Request failed (${status})`;
     }
   }
 
@@ -92,11 +109,7 @@ export function friendlyMessage(status: number, body: string): string {
     return SIGN_IN_MESSAGE;
   }
 
-  const usable =
-    message !== "" &&
-    !message.includes("Symfony\\") &&
-    !message.includes("vendor\\") &&
-    !message.includes("stack trace");
+  const usable = message !== "" && !leaksInternals(message);
 
   if (usable) {
     return message;
@@ -104,6 +117,10 @@ export function friendlyMessage(status: number, body: string): string {
 
   if (status === 403) {
     return FORBIDDEN_MESSAGE;
+  }
+
+  if (status === 404) {
+    return NOT_FOUND_MESSAGE;
   }
 
   return `Request failed (${status})`;

@@ -1,11 +1,21 @@
 <?php
 
+use App\Domains\IdentityAccess\Actions\CreateOrgUser;
+use App\Domains\IdentityAccess\Support\OrgPermissionCatalog;
+use App\Domains\Subscriptions\Models\SubscriptionPlan;
+use App\Domains\Subscriptions\Models\TenantSubscription;
+use App\Domains\Subscriptions\Support\SubscriptionStatus;
 use App\Domains\UsersGroups\Models\OrgUser;
+use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Stancl\Tenancy\Facades\Tenancy;
+use Tests\Support\ParallelTenantDatabases;
 use Tests\Support\RefreshTestingTenancy;
 use Tests\TestCase;
+
+ParallelTenantDatabases::applyCurrentProcessPrefix();
 
 pest()->extend(TestCase::class)->in('Feature');
 pest()->extend(TestCase::class)->in('Unit');
@@ -16,8 +26,8 @@ pest()->extend(TestCase::class)->in('Unit');
 |--------------------------------------------------------------------------
 |
 | Migrate + TestingTenancySeeder once per process. Central DB uses
-| RefreshDatabase transactions. Tenant DBs reset with a light fixture for
-| only the tenants touched by the previous test.
+| RefreshDatabase transactions. Tenant DBs truncate only the tables written
+| by the previous test, and re-seed the fixture when one of those was fixture data.
 |
 */
 uses(RefreshTestingTenancy::class)->in('Feature');
@@ -76,4 +86,58 @@ function tenantLoginBody(string $tenant, string $email, string $password): array
 function staffLoginBody(string $email, string $password): array
 {
     return ['email' => $email, 'password' => $password, 'scope' => 'platform'];
+}
+
+/**
+ * @param  list<string>  $permissions
+ */
+function rbacCreateRole(string $name, array $permissions): Role
+{
+    setPermissionsTeamId('itneck');
+    $role = Role::create([
+        'name' => $name,
+        'guard_name' => OrgPermissionCatalog::GUARD,
+        config('permission.column_names.team_foreign_key') => 'itneck',
+    ]);
+    $role->syncPermissions($permissions);
+    setPermissionsTeamId(null);
+
+    return $role;
+}
+
+/**
+ * Creates an itneck member whose only access comes from one custom role.
+ *
+ * @param  list<string>  $permissions
+ */
+function rbacMemberWith(string $email, string $roleName, array $permissions): User
+{
+    $user = app(CreateOrgUser::class)->handle('itneck', $roleName.' member', $email, 'DemoPass!234', []);
+    $role = rbacCreateRole($roleName, $permissions);
+
+    setPermissionsTeamId('itneck');
+    $user->syncRoles([$role]);
+    setPermissionsTeamId(null);
+
+    return $user;
+}
+
+/**
+ * Points the seeded "itneck" organization at a plan, creating or replacing its subscription row.
+ */
+function setItneckSubscription(
+    SubscriptionPlan $plan,
+    SubscriptionStatus $status = SubscriptionStatus::Active,
+    ?CarbonInterface $date = null,
+): void {
+    TenantSubscription::query()->updateOrCreate(
+        ['tenant_id' => 'itneck'],
+        [
+            'subscription_plan_id' => $plan->getKey(),
+            'status' => $status,
+            'starts_at' => now(),
+            'trial_ends_at' => $status === SubscriptionStatus::Trial ? $date : null,
+            'ends_at' => $status === SubscriptionStatus::Active ? $date : null,
+        ],
+    );
 }

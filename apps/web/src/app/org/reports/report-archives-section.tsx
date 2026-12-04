@@ -48,6 +48,7 @@ type Archive = {
   period_key: string;
   status: string;
   generated_at?: string;
+  expires_at?: string | null;
 };
 
 type ExportPayload = {
@@ -295,6 +296,13 @@ export function ReportArchivesSection() {
       filter: "none",
       cell: (row) =>
         row.generated_at ? formatDateTime(row.generated_at, orgTimeZone) : tCommon("emDash"),
+    },
+    {
+      id: "expires_at",
+      header: t("insights.archiveExpires"),
+      filter: "none",
+      cell: (row) =>
+        row.expires_at ? formatDateTime(row.expires_at, orgTimeZone) : tCommon("emDash"),
     },
     {
       id: "actions",

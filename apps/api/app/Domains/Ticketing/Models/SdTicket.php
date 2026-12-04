@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property Carbon|null $first_responded_at
  * @property Carbon|null $resolved_at
+ * @property Carbon|null $sla_response_due_at
+ * @property Carbon|null $sla_resolve_due_at
  * @property int|null $requester_org_user_id
  */
 class SdTicket extends Model
@@ -126,6 +128,12 @@ class SdTicket extends Model
     public function requesterOrgUser(): BelongsTo
     {
         return $this->belongsTo(OrgUser::class, 'requester_org_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_user_id');
     }
 
     /** @return HasMany<SdTicketNote, $this> */

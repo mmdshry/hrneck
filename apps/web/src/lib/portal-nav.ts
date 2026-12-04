@@ -7,6 +7,8 @@ export type PortalNavLabels = {
   myTickets: string;
   knowledgeBase: string;
   accountMfa: string;
+  yourWork?: string;
+  organization?: string;
 };
 
 /** Org console entry that has a portal copy at /portal/account; it is not listed in the org section. */
@@ -29,19 +31,24 @@ export function buildPortalNav(
       label: labels.myCourses,
       icon: GraduationCap,
       exact: true,
+      section: labels.yourWork,
     });
   }
   ownItems.push(
-    { href: "/portal/tickets", label: labels.myTickets, icon: Ticket },
+    { href: "/portal/tickets", label: labels.myTickets, icon: Ticket, section: labels.yourWork },
     { href: "/portal/kb", label: labels.knowledgeBase, icon: FileText },
     { href: "/portal/account", label: labels.accountMfa, icon: Shield },
   );
 
-  const orgItems = visibleOrgNav(user).filter(
-    (item) =>
-      item.href !== ORG_ACCOUNT_HREF &&
-      (item.href !== "/org" || user?.has_org_access === true),
-  );
+  const orgItems = visibleOrgNav(user)
+    .filter(
+      (item) =>
+        item.href !== ORG_ACCOUNT_HREF &&
+        (item.href !== "/org" || user?.has_org_access === true),
+    )
+    .map((item, index) =>
+      index === 0 && labels.organization ? { ...item, section: labels.organization } : item,
+    );
 
   return [...ownItems, ...orgItems];
 }

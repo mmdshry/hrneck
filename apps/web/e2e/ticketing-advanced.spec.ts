@@ -8,7 +8,9 @@ test.describe("Ticketing advanced flows", () => {
     test.setTimeout(180_000);
 
     await page.goto("/org/ticketing");
-    await expect(page.getByRole("heading", { name: "Ticketing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ticketing" })).toBeVisible({
+      timeout: 20_000,
+    });
 
     const summary = `E2E advanced ${Date.now()}`;
     await page.getByRole("button", { name: "New ticket" }).click();

@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   draftToQuizPayload,
   emptyQuizQuestionDraft,
+  quizDraftQuestions,
   type QuizDraft,
   type QuizDraftQuestion,
 } from "../training/training-shared";
@@ -78,27 +79,29 @@ export function QuizQuestionsStep({ draft, setDraft }: DraftStepProps) {
   function updateQuestion(index: number, patch: Partial<QuizDraftQuestion>) {
     setDraft((prev) => ({
       ...prev,
-      questions: prev.questions.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+      questions: quizDraftQuestions(prev).map((row, i) => (i === index ? { ...row, ...patch } : row)),
     }));
   }
 
   function removeQuestion(index: number) {
     setDraft((prev) => ({
       ...prev,
-      questions: prev.questions.filter((_, i) => i !== index),
+      questions: quizDraftQuestions(prev).filter((_, i) => i !== index),
     }));
   }
 
   function addQuestion() {
     setDraft((prev) => ({
       ...prev,
-      questions: [...prev.questions, emptyQuizQuestionDraft()],
+      questions: [...quizDraftQuestions(prev), emptyQuizQuestionDraft()],
     }));
   }
 
+  const questions = quizDraftQuestions(draft);
+
   return (
     <div className="space-y-3">
-      {draft.questions.map((question, index) => (
+      {questions.map((question, index) => (
         <div
           key={index}
           className="space-y-2 rounded-[var(--radius)] border border-[var(--border)] p-3"
@@ -111,7 +114,7 @@ export function QuizQuestionsStep({ draft, setDraft }: DraftStepProps) {
               type="button"
               variant="outline"
               size="compact"
-              disabled={draft.questions.length <= 1}
+              disabled={questions.length <= 1}
               onClick={() => removeQuestion(index)}
             >
               {tCommon("remove")}
@@ -201,7 +204,7 @@ export function QuizReviewStep({ draft }: { draft: QuizDraft }) {
         />
         <SummaryItem
           label={t("quizStepQuestions")}
-          value={t("quizQuestionCount", { count: payload.questions.length })}
+          value={t("quizQuestionCount", { count: payload.questions?.length ?? 0 })}
         />
       </dl>
       <ol className="space-y-2">

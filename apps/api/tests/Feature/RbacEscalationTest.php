@@ -16,40 +16,6 @@ use Illuminate\Validation\ValidationException;
 use Stancl\Tenancy\Facades\Tenancy;
 
 /**
- * @param  list<string>  $permissions
- */
-function rbacCreateRole(string $name, array $permissions): Role
-{
-    setPermissionsTeamId('itneck');
-    $role = Role::create([
-        'name' => $name,
-        'guard_name' => OrgPermissionCatalog::GUARD,
-        config('permission.column_names.team_foreign_key') => 'itneck',
-    ]);
-    $role->syncPermissions($permissions);
-    setPermissionsTeamId(null);
-
-    return $role;
-}
-
-/**
- * Creates an itneck member whose only access comes from one custom role.
- *
- * @param  list<string>  $permissions
- */
-function rbacMemberWith(string $email, string $roleName, array $permissions): User
-{
-    $user = app(CreateOrgUser::class)->handle('itneck', $roleName.' member', $email, 'DemoPass!234', []);
-    $role = rbacCreateRole($roleName, $permissions);
-
-    setPermissionsTeamId('itneck');
-    $user->syncRoles([$role]);
-    setPermissionsTeamId(null);
-
-    return $user;
-}
-
-/**
  * Leaves `$keeper` as the only active itneck member holding a role-management permission.
  */
 function rbacKeepOnlyRoleManager(User $keeper): void

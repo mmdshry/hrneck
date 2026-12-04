@@ -20,6 +20,37 @@ use Illuminate\Support\Facades\DB;
  */
 class TestingTenantFixtureSeeder extends Seeder
 {
+    /**
+     * Tables this seeder fills. A write to any of them truncates the whole set
+     * and runs the seeder again, so parent rows and their children stay in sync.
+     *
+     * @var list<string>
+     */
+    public const FIXTURE_TABLES = [
+        'org_users',
+        'groups',
+        'group_org_user',
+        'sending_profiles',
+        'courses',
+        'lessons',
+        'quizzes',
+        'quiz_questions',
+        'organization_settings',
+        'checklist_templates',
+        'checklist_template_versions',
+        'checklist_packs',
+        'checklist_pack_items',
+        'sd_desks',
+        'sd_statuses',
+        'sd_priorities',
+        'sd_severities',
+        'sd_categories',
+        'sd_stages',
+        'sd_sla_policies',
+        'sd_procedures',
+        'sd_kb_articles',
+    ];
+
     public function run(): void
     {
         $this->seedSampleAudienceWithoutUsers();

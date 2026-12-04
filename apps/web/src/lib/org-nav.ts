@@ -25,6 +25,8 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Shown once above the first item of a group. */
+  section?: string;
   exact?: boolean;
   /** Any one of these permissions shows the item (view or manage). */
   permissions?: readonly string[];
@@ -41,7 +43,7 @@ export const ORG_NAV: NavItem[] = [
   { href: "/org/courses", label: "Courses", icon: Library, permissions: ["org.training.view", "org.training.manage"] },
   { href: "/org/training/campaigns", label: "Campaigns", icon: Send, permissions: ["org.campaigns.view", "org.campaigns.manage"] },
   { href: "/org/checklists", label: "Checklists", icon: ClipboardList, permissions: ["org.checklists.view", "org.checklists.fill", "org.checklists.manage"] },
-  { href: "/org/ticketing", label: "Ticketing", icon: Ticket, permissions: ["org.ticketing.tickets"] },
+  { href: "/org/ticketing", label: "Ticketing", icon: Ticket, permissions: ["org.ticketing.tickets", "org.ticketing.admin", "org.ticketing.reports"] },
   { href: "/org/kb", label: "Knowledge base", icon: FileText, permissions: ["org.kb.view", "org.kb.manage"], planFeature: "knowledge_base" },
   {
     href: "/org/users",
@@ -60,6 +62,42 @@ export const ORG_NAV: NavItem[] = [
   { href: "/docs", label: "Guides", icon: BookOpen },
 ];
 
+/** Library for viewers and managers; instances for someone who can only fill. */
+export function checklistDestination(permissions: readonly string[] | undefined): string {
+  const list = permissions ?? [];
+  const canOpenTemplates =
+    list.includes("org.checklists.view") || list.includes("org.checklists.manage");
+  if (!canOpenTemplates && list.includes("org.checklists.fill")) {
+    return "/org/checklists/instances";
+  }
+  return "/org/checklists";
+}
+
+/** Queue first, then the admin email page, then ticketing reports. */
+export function ticketingDestination(permissions: readonly string[] | undefined): string {
+  const list = permissions ?? [];
+  if (list.includes("org.ticketing.tickets")) {
+    return "/org/ticketing";
+  }
+  if (list.includes("org.ticketing.admin")) {
+    return "/org/ticketing/email";
+  }
+  if (list.includes("org.ticketing.reports")) {
+    return "/org/ticketing/reports";
+  }
+  return "/org/ticketing";
+}
+
+function destinationFor(item: NavItem, user: SessionUser | null): string {
+  if (item.href === "/org/checklists") {
+    return checklistDestination(user?.permissions);
+  }
+  if (item.href === "/org/ticketing") {
+    return ticketingDestination(user?.permissions);
+  }
+  return item.href;
+}
+
 /** Items the user may see, in their declared order. */
 export function visibleOrgNav(user: SessionUser | null): NavItem[] {
   return ORG_NAV.filter((item) => {
@@ -73,5 +111,5 @@ export function visibleOrgNav(user: SessionUser | null): NavItem[] {
       return true;
     }
     return hasAnyPermission(user, item.permissions);
-  });
+  }).map((item) => ({ ...item, href: destinationFor(item, user) }));
 }

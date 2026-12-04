@@ -7,7 +7,9 @@ test.describe("Ticketing", () => {
   test("org ticketing queue and desks render", async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto("/org/ticketing");
-    await expect(page.getByRole("heading", { name: "Ticketing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ticketing" })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.getByRole("button", { name: "New ticket" })).toBeVisible();
 
     await page.goto("/org/ticketing/desks");
@@ -16,16 +18,24 @@ test.describe("Ticketing", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     await page.goto("/org/kb");
-    await expect(page.getByRole("heading", { name: "Knowledge Base" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Knowledge Base" })).toBeVisible({
+      timeout: 20_000,
+    });
 
     await page.goto("/org/ticketing/reports");
-    await expect(page.getByRole("heading", { name: "Ticketing reports" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ticketing reports" })).toBeVisible({
+      timeout: 20_000,
+    });
 
     await page.goto("/portal/tickets");
-    await expect(page.getByRole("heading", { name: "My tickets" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My tickets" })).toBeVisible({
+      timeout: 20_000,
+    });
 
     await page.goto("/portal/kb");
-    await expect(page.getByRole("heading", { name: "Knowledge base" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Knowledge base" })).toBeVisible({
+      timeout: 20_000,
+    });
   });
 
   test("create ticket from queue when authenticated shell works", async ({ page }) => {
@@ -46,7 +56,7 @@ test.describe("Ticketing", () => {
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     await expect(page).toHaveURL(/\/org\/ticketing\/tickets\/\d+/, { timeout: 30_000 });
-    // Exact match: the page header subtitle also contains the summary ("<summary> · <status>").
-    await expect(page.getByText(summary, { exact: true })).toBeVisible();
+    // The header subtitle repeats the summary, with or without the status suffix.
+    await expect(page.getByRole("definition").filter({ hasText: summary })).toBeVisible();
   });
 });

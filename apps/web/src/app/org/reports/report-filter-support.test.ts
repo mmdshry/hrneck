@@ -17,16 +17,26 @@ const ALL_TABS: ReportTab[] = [
 
 const DATED_TABS: ReportTab[] = [
   "overview",
+  "company",
+  "users",
   "campaigns",
   "training",
   "checklists",
   "ticketing",
 ];
 
-const UNDATED_TABS: ReportTab[] = ["company", "users"];
+const GROUP_TABS: ReportTab[] = [
+  "overview",
+  "company",
+  "users",
+  "training",
+  "checklists",
+  "ticketing",
+];
 
 const ALL_FILTERS = {
   department_id: "7",
+  group_id: "3",
   from: "2026-01-01",
   to: "2026-03-31",
 };
@@ -39,31 +49,38 @@ describe("filterSupportForTab", () => {
   });
 
   it("applies no shared filter on the PDF archives tab", () => {
-    expect(filterSupportForTab("archives")).toEqual({ department: false, dateRange: false });
+    expect(filterSupportForTab("archives")).toEqual({
+      department: false,
+      dateRange: false,
+      group: false,
+    });
   });
 
-  it("supports the date range only on tabs that filter by time", () => {
+  it("supports the date range on every analytics tab", () => {
     for (const tab of DATED_TABS) {
       expect(filterSupportForTab(tab).dateRange, tab).toBe(true);
     }
-    for (const tab of UNDATED_TABS) {
-      expect(filterSupportForTab(tab).dateRange, tab).toBe(false);
+  });
+
+  it("supports the group filter except on campaigns", () => {
+    for (const tab of GROUP_TABS) {
+      expect(filterSupportForTab(tab).group, tab).toBe(true);
     }
+    expect(filterSupportForTab("campaigns").group).toBe(false);
   });
 });
 
 describe("sharedFiltersForTab", () => {
-  it("sends the full filter set on a dated tab", () => {
-    expect(sharedFiltersForTab("campaigns", ALL_FILTERS)).toEqual(ALL_FILTERS);
+  it("sends the full filter set on a tab that uses every filter", () => {
     expect(sharedFiltersForTab("overview", ALL_FILTERS)).toEqual(ALL_FILTERS);
   });
 
-  it("drops the date range on a tab that ignores it", () => {
-    for (const tab of UNDATED_TABS) {
-      expect(sharedFiltersForTab(tab, ALL_FILTERS), tab).toEqual({
-        department_id: "7",
-      });
-    }
+  it("drops the group filter on campaigns", () => {
+    expect(sharedFiltersForTab("campaigns", ALL_FILTERS)).toEqual({
+      department_id: "7",
+      from: "2026-01-01",
+      to: "2026-03-31",
+    });
   });
 
   it("sends nothing when no filter is set", () => {

@@ -24,6 +24,7 @@ class TicketingReports
         ?Carbon $from = null,
         ?Carbon $to = null,
         ?int $departmentId = null,
+        ?int $groupId = null,
     ): array {
         $query = SdTicket::query()->active();
         if ($deskId) {
@@ -37,6 +38,9 @@ class TicketingReports
         }
         if ($departmentId) {
             $query->whereHas('requesterOrgUser', fn (Builder $t) => $t->where('department_id', $departmentId));
+        }
+        if ($groupId) {
+            $query->whereHas('requesterOrgUser.groups', fn (Builder $groups) => $groups->where('groups.id', $groupId));
         }
 
         $base = clone $query;

@@ -17,6 +17,8 @@ export function PortalChrome({ children }: { children: ReactNode }) {
       myTickets: t("myTickets"),
       knowledgeBase: t("knowledgeBase"),
       accountMfa: t("accountMfa"),
+      yourWork: t("yourWork"),
+      organization: t("organizationMenu"),
     }),
     [t],
   );

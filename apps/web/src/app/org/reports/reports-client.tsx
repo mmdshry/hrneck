@@ -1,5 +1,30 @@
 "use client";
 
+import {
+  AlarmClock,
+  BookOpen,
+  Building2,
+  CircleCheck,
+  CircleDot,
+  CircleMinus,
+  CircleX,
+  ClipboardList,
+  ContactRound,
+  Download,
+  GraduationCap,
+  Hourglass,
+  Layers,
+  LayoutDashboard,
+  LayoutTemplate,
+  MailOpen,
+  Megaphone,
+  Play,
+  ShieldAlert,
+  Ticket,
+  Users,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -18,6 +43,7 @@ import { toastError } from "@/lib/toast";
 import { filterSupportForTab, sharedFiltersForTab } from "./report-filter-support";
 import { ReportArchivesSection } from "./report-archives-section";
 import { ReportSchedulesPanel } from "./report-schedules-panel";
+import { ExceptionQueue, type ExceptionRow } from "./report-insight-panels";
 import {
   CampaignsSection,
   ChecklistsSection,
@@ -48,6 +74,7 @@ type DepartmentOption = {
 function buildFilterParams(filters: ReportSharedFilters): string {
   const params = new URLSearchParams();
   if (filters.department_id) params.set("department_id", filters.department_id);
+  if (filters.group_id) params.set("group_id", filters.group_id);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   return params.toString();
@@ -101,8 +128,46 @@ function SegmentedBar({
   );
 }
 
+function MetricIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
+}
+
+function reportTabMeta(
+  id: ReportTab,
+  reports: ReturnType<typeof useTranslations>,
+  common: ReturnType<typeof useTranslations>,
+): { label: string; icon: LucideIcon } {
+  switch (id) {
+    case "overview":
+      return { label: reports("overview"), icon: LayoutDashboard };
+    case "company":
+      return { label: reports("company"), icon: Building2 };
+    case "users":
+      return { label: common("users"), icon: ContactRound };
+    case "campaigns":
+      return { label: reports("campaigns"), icon: Megaphone };
+    case "training":
+      return { label: reports("training"), icon: GraduationCap };
+    case "checklists":
+      return { label: reports("checklists"), icon: ClipboardList };
+    case "ticketing":
+      return { label: reports("ticketing"), icon: Ticket };
+    case "archives":
+      return { label: reports("archivesTab"), icon: Download };
+    default: {
+      const unhandled: never = id;
+      return unhandled;
+    }
+  }
+}
+
 function OverviewBlock({
   title,
+  icon,
   primaryLabel,
   primaryValue,
   stats,
@@ -110,9 +175,10 @@ function OverviewBlock({
   onOpen,
 }: {
   title: string;
+  icon: LucideIcon;
   primaryLabel: string;
   primaryValue: string | number;
-  stats: Array<{ label: string; value: string | number }>;
+  stats: Array<{ label: string; value: string | number; icon: LucideIcon }>;
   segments: StatusSegments;
   onOpen: () => void;
 }) {
@@ -125,7 +191,10 @@ function OverviewBlock({
     >
       <Panel className="h-full px-4 py-4 hover:border-[var(--primary)]">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-sm font-medium">{title}</h3>
+          <h3 className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <MetricIcon icon={icon} />
+            <span className="truncate">{title}</span>
+          </h3>
           <div className="text-right">
             <p className="text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
               {primaryLabel}
@@ -134,12 +203,18 @@ function OverviewBlock({
           </div>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-2">
-          {stats.map((stat) => (
-            <div key={stat.label}>
-              <dt className="text-xs text-[var(--muted-foreground)]">{stat.label}</dt>
-              <dd className="text-sm font-medium tabular-nums">{stat.value}</dd>
-            </div>
-          ))}
+          {stats.map((stat) => {
+            const StatIcon = stat.icon;
+            return (
+              <div key={stat.label} className="rounded-md bg-[var(--muted)]/50 px-3 py-2">
+                <dt className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                  <StatIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {stat.label}
+                </dt>
+                <dd className="mt-0.5 text-sm font-medium tabular-nums">{stat.value}</dd>
+              </div>
+            );
+          })}
         </dl>
         <SegmentedBar segments={segments} ariaLabel={t("statusBreakdown", { title })} />
       </Panel>
@@ -163,17 +238,21 @@ export function ReportsClient() {
   const [blocks, setBlocks] = useState<OverviewBlocks | null>(null);
   const [counts, setCounts] = useState<DetailedOverview["counts"] | null>(null);
   const [departmentId, setDepartmentId] = useState("");
+  const [groupId, setGroupId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const [groups, setGroups] = useState<DepartmentOption[]>([]);
+  const [exceptions, setExceptions] = useState<ExceptionRow[]>([]);
 
   const sharedFilters = useMemo<ReportSharedFilters>(
     () => ({
       department_id: departmentId || undefined,
+      group_id: groupId || undefined,
       from: from || undefined,
       to: to || undefined,
     }),
-    [departmentId, from, to],
+    [departmentId, groupId, from, to],
   );
 
   const tabForFilters = activeTab ?? "overview";
@@ -186,12 +265,6 @@ export function ReportsClient() {
 
   const channel = useMemo(() => (canView ? `org.${tenant}.reports` : null), [canView, tenant]);
 
-  const onPayload = useCallback((payload: ReportsPayload) => {
-    if (!sharedFilters.department_id && !sharedFilters.from && !sharedFilters.to) {
-      setSummary(payload.summary ?? null);
-    }
-  }, [sharedFilters.department_id, sharedFilters.from, sharedFilters.to]);
-
   const refreshOverview = useCallback(async () => {
     await ensureCsrf();
     const qs = buildFilterParams(sharedFilters);
@@ -202,7 +275,13 @@ export function ReportsClient() {
     setBlocks(res.data.blocks ?? null);
     setCounts(res.data.counts ?? null);
     setSummary(res.data.campaign ?? null);
+    setExceptions(res.data.exceptions?.rows ?? []);
+    setGroups(res.data.filters?.groups ?? []);
   }, [sharedFilters]);
+
+  const onPayload = useCallback(() => {
+    void refreshOverview();
+  }, [refreshOverview]);
 
   const refreshSummary = useCallback(async () => {
     await ensureCsrf();
@@ -267,26 +346,7 @@ export function ReportsClient() {
   const statusLabel = liveStatusLabel(status, liveLabels);
 
   const reportTabs = useMemo(
-    () =>
-      tabs.map((id) => ({
-        id,
-        label:
-          id === "overview"
-            ? t("overview")
-            : id === "company"
-              ? t("company")
-              : id === "users"
-                ? tCommon("users")
-                  : id === "campaigns"
-                    ? t("campaigns")
-                    : id === "training"
-                      ? t("training")
-                      : id === "checklists"
-                        ? t("checklists")
-                        : id === "archives"
-                          ? t("archivesTab")
-                          : t("ticketing"),
-      })),
+    () => tabs.map((id) => ({ id, ...reportTabMeta(id, t, tCommon) })),
     [t, tCommon, tabs],
   );
 
@@ -309,7 +369,7 @@ export function ReportsClient() {
       />
 
       {showFilters ? (
-        <Panel className="mt-6 grid gap-3 p-4 sm:grid-cols-3">
+        <Panel className="mt-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <Label htmlFor="report-department">{tCommon("department")}</Label>
             <select
@@ -326,6 +386,24 @@ export function ReportsClient() {
               ))}
             </select>
           </div>
+          {tabSupport.group ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="report-group">{tCommon("group")}</Label>
+              <select
+                id="report-group"
+                className="flex min-h-11 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm"
+                value={groupId}
+                onChange={(e) => setGroupId(e.target.value)}
+              >
+                <option value="">{t("insights.allGroups")}</option>
+                {groups.map((group) => (
+                  <option key={group.id} value={String(group.id)}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           {tabSupport.dateRange ? (
             <>
               <div className="space-y-1.5">
@@ -354,20 +432,27 @@ export function ReportsClient() {
           )}
         </Panel>
       ) : null}
+      {showFilters && (departmentId || groupId || from || to) ? (
+        <p className="mt-2 text-xs text-[var(--muted-foreground)]">{t("insights.filteredLive")}</p>
+      ) : null}
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label={t("reportSections")}>
-        {reportTabs.map((item) => (
-          <Button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === item.id}
-            variant={activeTab === item.id ? "default" : "secondary"}
-            onClick={() => setSelectedTab(item.id)}
-          >
-            {item.label}
-          </Button>
-        ))}
+        {reportTabs.map((item) => {
+          const TabIcon = item.icon;
+          return (
+            <Button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === item.id}
+              variant={activeTab === item.id ? "default" : "secondary"}
+              onClick={() => setSelectedTab(item.id)}
+            >
+              <TabIcon className="h-4 w-4" aria-hidden="true" />
+              {item.label}
+            </Button>
+          );
+        })}
       </div>
 
       <div className="mt-8" role="tabpanel">
@@ -377,22 +462,28 @@ export function ReportsClient() {
             {counts ? (
               <Panel className="p-4">
                 <h3 className="text-sm font-medium">{t("totalsTitle")}</h3>
-                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {[
-                    { label: tCommon("users"), value: counts.org_users },
-                    { label: tCommon("groups"), value: counts.groups },
-                    { label: t("campaigns"), value: counts.campaigns },
-                    { label: t("enrollments"), value: counts.enrollments },
-                    { label: t("checklistTemplates"), value: counts.checklist_templates },
-                    { label: t("checklistInstances"), value: counts.checklist_instances },
-                    { label: t("ticketsOpen"), value: counts.tickets_open },
-                    { label: t("ticketsResolved"), value: counts.tickets_resolved },
-                  ].map((stat) => (
-                    <div key={stat.label}>
-                      <dt className="text-xs text-[var(--muted-foreground)]">{stat.label}</dt>
-                      <dd className="text-lg font-medium tabular-nums">{stat.value}</dd>
-                    </div>
-                  ))}
+                    { label: tCommon("users"), value: counts.org_users, icon: ContactRound },
+                    { label: tCommon("groups"), value: counts.groups, icon: UsersRound },
+                    { label: t("campaigns"), value: counts.campaigns, icon: Megaphone },
+                    { label: t("enrollments"), value: counts.enrollments, icon: BookOpen },
+                    { label: t("checklistTemplates"), value: counts.checklist_templates, icon: LayoutTemplate },
+                    { label: t("checklistInstances"), value: counts.checklist_instances, icon: ClipboardList },
+                    { label: t("ticketsOpen"), value: counts.tickets_open, icon: Ticket },
+                    { label: t("ticketsResolved"), value: counts.tickets_resolved, icon: CircleCheck },
+                  ].map((stat) => {
+                    const StatIcon = stat.icon;
+                    return (
+                      <div key={stat.label} className="flex items-center gap-2 rounded-md bg-[var(--muted)]/50 px-3 py-2">
+                        <MetricIcon icon={StatIcon} />
+                        <div className="min-w-0">
+                          <dt className="text-xs text-[var(--muted-foreground)]">{stat.label}</dt>
+                          <dd className="text-lg font-medium tabular-nums">{stat.value}</dd>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </dl>
               </Panel>
             ) : null}
@@ -404,43 +495,48 @@ export function ReportsClient() {
               <div className="grid gap-4 md:grid-cols-2">
                 <OverviewBlock
                   title={t("training")}
+                  icon={GraduationCap}
                   primaryLabel={tCommon("completionRate")}
                   primaryValue={`${blocks.training.completion_rate}%`}
                   stats={[
-                    { label: tCommon("assigned"), value: blocks.training.assigned },
-                    { label: tCommon("inProgress"), value: blocks.training.in_progress },
-                    { label: tCommon("completed"), value: blocks.training.completed },
-                    { label: tCommon("total"), value: blocks.training.total },
+                    { label: tCommon("assigned"), value: blocks.training.assigned, icon: ClipboardList },
+                    { label: tCommon("inProgress"), value: blocks.training.in_progress, icon: Hourglass },
+                    { label: tCommon("completed"), value: blocks.training.completed, icon: CircleCheck },
+                    { label: tCommon("total"), value: blocks.training.total, icon: Layers },
                   ]}
                   segments={blocks.training.segments}
                   onOpen={() => openTab("training")}
                 />
                 <OverviewBlock
                   title={t("checklists")}
+                  icon={ClipboardList}
                   primaryLabel={tCommon("completionRate")}
                   primaryValue={`${blocks.checklists.completion_rate}%`}
                   stats={[
-                    { label: tCommon("open"), value: blocks.checklists.open },
-                    { label: tCommon("completed"), value: blocks.checklists.completed },
-                    { label: tCommon("cancelled"), value: blocks.checklists.cancelled },
-                    { label: tCommon("total"), value: blocks.checklists.total },
+                    { label: tCommon("open"), value: blocks.checklists.open, icon: CircleDot },
+                    { label: tCommon("completed"), value: blocks.checklists.completed, icon: CircleCheck },
+                    { label: tCommon("cancelled"), value: blocks.checklists.cancelled, icon: CircleX },
+                    { label: tCommon("total"), value: blocks.checklists.total, icon: Layers },
                   ]}
                   segments={blocks.checklists.segments}
                   onOpen={() => openTab("checklists")}
                 />
                 <OverviewBlock
                   title={t("ticketing")}
+                  icon={Ticket}
                   primaryLabel={tCommon("open")}
                   primaryValue={blocks.ticketing.open}
                   stats={[
-                    { label: tCommon("resolved"), value: blocks.ticketing.resolved },
+                    { label: tCommon("resolved"), value: blocks.ticketing.resolved, icon: CircleCheck },
                     {
                       label: t("responseBreach"),
                       value: blocks.ticketing.sla_response_breached,
+                      icon: AlarmClock,
                     },
                     {
                       label: t("resolveBreach"),
                       value: blocks.ticketing.sla_resolve_breached,
+                      icon: ShieldAlert,
                     },
                   ]}
                   segments={blocks.ticketing.segments}
@@ -448,21 +544,25 @@ export function ReportsClient() {
                 />
                 <OverviewBlock
                   title={t("campaignsPeople")}
+                  icon={Megaphone}
                   primaryLabel={tCommon("completeRate")}
                   primaryValue={`${blocks.campaigns_people.completed_pct}%`}
                   stats={[
                     {
                       label: t("runningCampaigns"),
                       value: blocks.campaigns_people.campaigns_running,
+                      icon: Play,
                     },
-                    { label: t("openRate"), value: `${blocks.campaigns_people.opened_pct}%` },
+                    { label: t("openRate"), value: `${blocks.campaigns_people.opened_pct}%`, icon: MailOpen },
                     {
                       label: t("noActionRate"),
                       value: `${blocks.campaigns_people.no_action_pct}%`,
+                      icon: CircleMinus,
                     },
                     {
                       label: t("activeOrgUsers"),
                       value: blocks.campaigns_people.active_org_users,
+                      icon: Users,
                     },
                   ]}
                   segments={blocks.campaigns_people.segments}
@@ -470,6 +570,7 @@ export function ReportsClient() {
                 />
               </div>
             )}
+            <ExceptionQueue rows={exceptions} />
             {summary && !blocks ? (
               <p className="text-sm text-[var(--muted-foreground)]">
                 {t("campaignSummaryLine", {

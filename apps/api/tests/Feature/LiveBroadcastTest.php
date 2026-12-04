@@ -7,12 +7,14 @@ use App\Domains\Realtime\Events\LiveTopicBroadcast;
 use App\Domains\Realtime\Snapshots\LiveSnapshotBuilder;
 use App\Domains\Realtime\Support\LiveChannelGate;
 use App\Domains\Realtime\Support\LiveTopics;
+use App\Domains\Realtime\Support\PublishLive;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Quiz;
 use App\Domains\TrainingLms\Models\QuizQuestion;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StaffTenant;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
@@ -45,8 +47,23 @@ test('org branding channel is open to every member of that organization only', f
     );
 
     expect($gate->allowsOrgTopic($member, 'itneck', LiveTopics::BRANDING))->toBeTrue()
+        ->and($gate->allowsOrgTopic($member, 'itneck', LiveTopics::ANNOUNCEMENTS))->toBeTrue()
         ->and($gate->allowsOrgTopic($member, 'itneck', LiveTopics::USERS))->toBeFalse()
-        ->and($gate->allowsOrgTopic($member, 'company', LiveTopics::BRANDING))->toBeFalse();
+        ->and($gate->allowsOrgTopic($member, 'company', LiveTopics::BRANDING))->toBeFalse()
+        ->and($gate->allowsOrgTopic($member, 'company', LiveTopics::ANNOUNCEMENTS))->toBeFalse();
+});
+
+test('knowledge base live topic accepts view or manage', function () {
+    $gate = app(LiveChannelGate::class);
+    $manager = rbacMemberWith('kb.live.'.uniqid('', true).'@itneck.test', 'kb_live_'.uniqid(), [
+        OrgPermissionCatalog::KB_MANAGE,
+    ]);
+
+    expect(LiveTopics::permissionsFor(LiveTopics::KB))
+        ->toContain(OrgPermissionCatalog::KB_VIEW)
+        ->toContain(OrgPermissionCatalog::KB_MANAGE)
+        ->and($gate->allowsOrgTopic($manager, 'itneck', LiveTopics::KB))->toBeTrue()
+        ->and($gate->allowsOrgTopic($manager, 'itneck', LiveTopics::TICKETS))->toBeFalse();
 });
 
 test('org topic gate allows the platform super admin email in every tenant without entering', function () {
@@ -240,4 +257,36 @@ test('training snapshot includes quiz questions', function () {
     } finally {
         $tenancy->end();
     }
+});
+
+test('a stopped local reverb is not reported', function () {
+    $this->mock(LiveBroadcaster::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('updatedMsp')->once()->andThrow(new BroadcastException(
+            'Pusher error: cURL error 7: Failed to connect to localhost:8080 after 0 ms: Could not connect to server for http://localhost:8080/apps/hrneck/events.',
+        ));
+    });
+    Exceptions::fake();
+    $previous = $this->app['env'];
+    $this->app['env'] = 'local';
+
+    try {
+        PublishLive::msp();
+    } finally {
+        $this->app['env'] = $previous;
+    }
+
+    Exceptions::assertNotReported(BroadcastException::class);
+});
+
+test('an unreachable broadcast server is reported outside local', function () {
+    $this->mock(LiveBroadcaster::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('updatedMsp')->once()->andThrow(new BroadcastException(
+            'Pusher error: cURL error 7: Failed to connect to localhost:8080 after 0 ms: Could not connect to server.',
+        ));
+    });
+    Exceptions::fake();
+
+    PublishLive::msp();
+
+    Exceptions::assertReported(BroadcastException::class);
 });

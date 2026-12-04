@@ -119,7 +119,7 @@ final class LiveTopics
      */
     public static function memberTopics(): array
     {
-        return [self::BRANDING];
+        return [self::BRANDING, self::ANNOUNCEMENTS];
     }
 
     /**
@@ -152,9 +152,8 @@ final class LiveTopics
             ],
             self::TICKETS => [OrgPermissionCatalog::TICKETING_VIEW_ALL],
             self::DESKS, self::EMAIL_READERS => [OrgPermissionCatalog::TICKETING_ADMIN],
-            self::KB => [OrgPermissionCatalog::KB_VIEW],
+            self::KB => [OrgPermissionCatalog::KB_VIEW, OrgPermissionCatalog::KB_MANAGE],
             self::TICKETING_REPORTS => [OrgPermissionCatalog::TICKETING_REPORTS],
-            self::ANNOUNCEMENTS => [OrgPermissionCatalog::ANNOUNCEMENTS_MANAGE],
             default => [],
         };
     }

@@ -30,6 +30,15 @@ class CampaignController extends Controller
             $query->where('type', 'training');
         }
 
+        if ($request->filled('org_user_id')) {
+            $orgUserId = (int) $request->input('org_user_id');
+            $query->where(function ($builder) use ($orgUserId): void {
+                $builder
+                    ->whereHas('recipients', fn ($recipients) => $recipients->where('org_user_id', $orgUserId))
+                    ->orWhereJsonContains('launch_audience->org_user_ids', $orgUserId);
+            });
+        }
+
         ListQuery::applySearch($query, $request, ['name', 'status']);
         ListQuery::applyLikeFilters($query, $request, [
             'name' => 'name',

@@ -7,7 +7,30 @@ on:
   pull_request:
   workflow_call:
 
+# A newer push to the same branch replaces the run still in progress.
+# main is the deploy caller; that workflow keeps cancel-in-progress off.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  changes:
+    if: github.event_name != 'workflow_call' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      upgrade: ${{ steps.filter.outputs.upgrade }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            upgrade:
+              - 'apps/api/database/migrations/**'
+              - 'scripts/ci/upgrade-path-check.php'
+
   api:
     runs-on: ubuntu-latest
     defaults:
@@ -26,6 +49,7 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+          --tmpfs /var/lib/mysql:rw,noexec,nosuid,size=2g
       redis:
         image: redis:7
         ports:
@@ -40,39 +64,99 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.5"
-          extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, json, bcmath, redis
+          extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, json, bcmath, redis, pcntl
           coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: composer-
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.example .env
       - run: php artisan key:generate
-      - name: Wait for MySQL and migrate
+      - name: Wait for MySQL
         run: |
           for i in $(seq 1 30); do
             php -r 'try { new PDO("mysql:host=127.0.0.1;port=3306", "root", ""); exit(0);} catch (Throwable $e) { fwrite(STDERR, $e->getMessage().PHP_EOL); exit(1);}' && break
             sleep 2
           done
-          # Align .env with phpunit.xml so pre-test migrate and Feature tests share one schema.
-          php -r "file_put_contents('.env', preg_replace('/^DB_DATABASE=.*/m', 'DB_DATABASE=hrneck_central_testing', file_get_contents('.env')));"
-          php artisan migrate --force --no-interaction
+      - name: Cache Filament Vite assets
+        id: filament-assets
+        uses: actions/cache@v4
+        with:
+          path: apps/api/public/build
+          key: filament-vite-${{ hashFiles('apps/api/composer.lock', 'apps/api/package.json', 'apps/api/vite.config.js', 'apps/api/resources/**') }}
       - uses: pnpm/action-setup@v6
+        if: steps.filament-assets.outputs.cache-hit != 'true'
       - uses: actions/setup-node@v7
+        if: steps.filament-assets.outputs.cache-hit != 'true'
         with:
           node-version: "26"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Build Filament Vite assets
+        if: steps.filament-assets.outputs.cache-hit != 'true'
         working-directory: ${{ github.workspace }}
         run: |
           pnpm install --frozen-lockfile --filter "./apps/api"
           pnpm --dir apps/api build
-      - run: php artisan test
+      - run: php artisan test --parallel --processes=4
+
+  pint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring, xml, ctype, json, tokenizer
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: composer-
+      - run: composer install --no-interaction --prefer-dist
       - run: vendor/bin/pint --test
+
+  phpstan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring, xml, ctype, json, tokenizer
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: composer-
+      - run: composer install --no-interaction --prefer-dist
+      - name: Cache PHPStan result
+        uses: actions/cache@v4
+        with:
+          path: apps/api/.phpstan-cache
+          key: phpstan-${{ hashFiles('apps/api/composer.lock', 'apps/api/phpstan.neon', 'apps/api/phpstan-baseline.neon', 'apps/api/app/**/*.php') }}
       - run: vendor/bin/phpstan analyse --memory-limit=1G
 
   # Upgrade path: a database built from the deployed schema must upgrade to this branch with its rows and
   # foreign keys moved, and end up with the same schema as a fresh install. The baseline is pinned to the
   # commit that is live in production, so the check stays valid after this branch is merged.
+  # Pull requests run it only when migrations or the checker change. Deploys always run it.
   upgrade-path:
+    needs: changes
+    if: always() && (github.event_name == 'workflow_call' || github.ref == 'refs/heads/main' || (needs.changes.result == 'success' && needs.changes.outputs.upgrade == 'true'))
     runs-on: ubuntu-latest
     env:
       UPGRADE_BASELINE_SHA: 995e85ff4488b039108da24f7136b94c82241a5a
@@ -112,6 +196,12 @@ jobs:
           php-version: "8.5"
           extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, json, bcmath, redis
           coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: composer-
       - name: Check out the deployed commit
         run: git worktree add "$RUNNER_TEMP/deployed" "$UPGRADE_BASELINE_SHA"
       - name: Install dependencies
@@ -192,6 +282,7 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+          --tmpfs /var/lib/mysql:rw,noexec,nosuid,size=2g
       redis:
         image: redis:7
         ports:
@@ -208,6 +299,12 @@ jobs:
           php-version: "8.5"
           extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, json, bcmath, redis
           coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+          restore-keys: composer-
       - name: Install API dependencies
         working-directory: apps/api
         run: composer install --no-interaction --prefer-dist
@@ -265,27 +362,26 @@ jobs:
       # Playwright serves the production build (next start), so build before the tests.
       - name: Build web app for E2E
         run: pnpm --dir apps/web build
-      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
-      - name: Playwright desktop
-        run: >
-          pnpm --dir apps/web exec playwright test --project=desktop-chromium
-          --grep-invert "Learner portal|Password reset UI|Users CSV import"
-      # Keep traces and error contexts from a failed run so the failure can be read without re-running CI.
-      - name: Upload Playwright failure artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
         with:
-          name: playwright-failure-artifacts
-          path: |
-            apps/web/test-results
-            apps/web/playwright-report
-          retention-days: 7
-          if-no-files-found: ignore
-      - name: Playwright tenant hosts
-        run: pnpm --dir apps/web exec playwright test --project=tenant-hosts
-      - name: Restart API before mobile Playwright
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pnpm-lock.yaml', 'apps/web/package.json') }}
+      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - name: Playwright desktop and tenant hosts
+        run: >
+          pnpm --dir apps/web exec playwright test
+          --project=desktop-chromium
+          --project=tenant-hosts
+          --grep-invert "Learner portal|Password reset UI|Users CSV import"
+      - name: Restart API if it stopped
+        if: success()
         working-directory: apps/api
         run: |
+          if curl -sf -o /dev/null http://127.0.0.1:8000/up; then
+            echo "API still healthy"
+            exit 0
+          fi
           if [[ -f /tmp/hrneck-api.pid ]]; then
             kill "$(cat /tmp/hrneck-api.pid)" 2>/dev/null || true
             pkill -f "artisan serve --host=127.0.0.1 --port=8000" 2>/dev/null || true
@@ -305,11 +401,83 @@ jobs:
           cat /tmp/hrneck-api.log >&2
           exit 1
       - name: Playwright mobile
+        if: success()
         run: pnpm --dir apps/web exec playwright test --project=mobile-chrome
+      # Keep traces and error contexts from a failed run so the failure can be read without re-running CI.
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
 
   # Keep a single green check name for branch protection / Deploy needs.
   web:
     runs-on: ubuntu-latest
+    if: always()
     needs: [web-unit, web-e2e]
     steps:
-      - run: echo "web-unit and web-e2e passed"
+      - name: Require web-unit and web-e2e
+        env:
+          WEB_UNIT_RESULT: ${{ needs.web-unit.result }}
+          WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
+        run: |
+          set -euo pipefail
+          echo "web-unit: $WEB_UNIT_RESULT"
+          echo "web-e2e: $WEB_E2E_RESULT"
+          if [[ "$WEB_UNIT_RESULT" != "success" || "$WEB_E2E_RESULT" != "success" ]]; then
+            exit 1
+          fi
+          echo "web-unit and web-e2e passed"
+
+  # Branch protection should require this job. A skipped test job is not a pass.
+  ci-gate:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [changes, api, pint, phpstan, web, upgrade-path]
+    steps:
+      - name: Require the CI jobs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          UPGRADE_NEEDED: ${{ needs.changes.outputs.upgrade }}
+          UPGRADE_RESULT: ${{ needs.upgrade-path.result }}
+          API_RESULT: ${{ needs.api.result }}
+          PINT_RESULT: ${{ needs.pint.result }}
+          PHPSTAN_RESULT: ${{ needs.phpstan.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            local name="$1" result="$2" allow_skip="$3"
+            echo "$name: $result"
+            if [[ "$result" == "success" ]]; then
+              return
+            fi
+            if [[ "$result" == "skipped" && "$allow_skip" == "yes" ]]; then
+              return
+            fi
+            echo "$name finished with $result" >&2
+            fail=1
+          }
+          check api "$API_RESULT" no
+          check pint "$PINT_RESULT" no
+          check phpstan "$PHPSTAN_RESULT" no
+          check web "$WEB_RESULT" no
+          if [[ "$EVENT_NAME" == "workflow_call" || "$GITHUB_REF" == "refs/heads/main" ]]; then
+            check changes "$CHANGES_RESULT" yes
+            check upgrade-path "$UPGRADE_RESULT" no
+          else
+            check changes "$CHANGES_RESULT" no
+            if [[ "$UPGRADE_NEEDED" == "true" ]]; then
+              check upgrade-path "$UPGRADE_RESULT" no
+            else
+              check upgrade-path "$UPGRADE_RESULT" yes
+            fi
+          fi
+          exit "$fail"

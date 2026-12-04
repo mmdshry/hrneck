@@ -11,7 +11,7 @@ use Stancl\Tenancy\Facades\Tenancy;
 /**
  * Migrate + seed standard demo tenancy once per process, then isolate:
  * - central DB via RefreshDatabase transactions
- * - tenant DB via light truncate+fixture for tenants written to in the previous test
+ * - tenant DB via truncate of the tables written in the previous test
  */
 trait RefreshTestingTenancy
 {
@@ -20,6 +20,7 @@ trait RefreshTestingTenancy
     protected function refreshTestDatabase(): void
     {
         TestingTenancyState::registerListeners();
+        $this->applyParallelTenantPrefix();
 
         if (! RefreshDatabaseState::$migrated) {
             TestingTenancyState::$bootstrapping = true;
@@ -35,17 +36,17 @@ trait RefreshTestingTenancy
             }
 
             RefreshDatabaseState::$migrated = true;
-        } elseif (TestingTenancyState::$seeded && TestingTenancyState::$tenantsToReset !== []) {
+        } elseif (TestingTenancyState::$seeded && TestingTenancyState::$dirtyTablesByTenant !== []) {
             if (tenancy()->initialized) {
                 Tenancy::end();
             }
 
-            $tenantIds = array_values(array_unique(TestingTenancyState::$tenantsToReset));
-            TestingTenancyState::$tenantsToReset = [];
+            $dirtyTablesByTenant = TestingTenancyState::$dirtyTablesByTenant;
+            TestingTenancyState::$dirtyTablesByTenant = [];
 
             TestingTenancyState::$bootstrapping = true;
             try {
-                TestingTenancySeeder::resetTenantSampleData($tenantIds);
+                TestingTenancySeeder::resetTenantSampleData($dirtyTablesByTenant);
             } finally {
                 TestingTenancyState::$bootstrapping = false;
             }
@@ -60,6 +61,21 @@ trait RefreshTestingTenancy
         if (function_exists('tenancy') && tenancy()->initialized) {
             Tenancy::end();
         }
+    }
+
+    /**
+     * ParaTest workers boot after tests/Pest.php stamps TENANCY_DATABASE_PREFIX.
+     * Copy it onto the config store so Stancl does not keep the unscoped prefix.
+     */
+    private function applyParallelTenantPrefix(): void
+    {
+        $prefix = $_SERVER['TENANCY_DATABASE_PREFIX'] ?? $_ENV['TENANCY_DATABASE_PREFIX'] ?? null;
+
+        if (! is_string($prefix) || $prefix === '') {
+            return;
+        }
+
+        config(['tenancy.database.prefix' => $prefix]);
     }
 
     /**

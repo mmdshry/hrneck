@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Org;
 use App\Domains\AnalyticsReporting\Actions\BuildCampaignReport;
 use App\Domains\AnalyticsReporting\Actions\BuildOrgDetailedReport;
 use App\Domains\AnalyticsReporting\Actions\ResolveReportRecipients;
+use App\Domains\AnalyticsReporting\Jobs\ExportReportSectionCsvJob;
 use App\Domains\AnalyticsReporting\Jobs\SendScheduledReportJob;
 use App\Domains\AnalyticsReporting\Models\ReportSchedule;
 use App\Http\Controllers\Controller;
@@ -88,6 +89,25 @@ class ReportController extends Controller
         return response()->json(['queued' => true]);
     }
 
+    public function queueSectionExport(Request $request, string $section): JsonResponse
+    {
+        $section = strtolower($section);
+        if (! in_array($section, BuildOrgDetailedReport::SECTIONS, true)) {
+            return response()->json(['message' => "Unknown report section [{$section}]."], 404);
+        }
+
+        $filters = $this->sectionFilters($request);
+        foreach (['from', 'to'] as $key) {
+            if (($filters[$key] ?? null) instanceof Carbon) {
+                $filters[$key] = $filters[$key]->toIso8601String();
+            }
+        }
+
+        ExportReportSectionCsvJob::dispatch((string) tenant('id'), $section, $filters);
+
+        return response()->json(['queued' => true], 202);
+    }
+
     /**
      * @return array{department_id: int|null, from: Carbon|null, to: Carbon|null}
      */
@@ -99,6 +119,7 @@ class ReportController extends Controller
 
         return [
             'department_id' => $request->filled('department_id') ? (int) $request->input('department_id') : null,
+            'group_id' => $request->filled('group_id') ? (int) $request->input('group_id') : null,
             'from' => is_string($from) && $from !== '' ? Carbon::parse($from, $timezone)->startOfDay()->utc() : null,
             'to' => is_string($to) && $to !== '' ? Carbon::parse($to, $timezone)->endOfDay()->utc() : null,
         ];
@@ -124,6 +145,7 @@ class ReportController extends Controller
             'course_id' => $request->input('course_id'),
             'category' => $request->input('category'),
             'desk_id' => $request->input('desk_id'),
+            'date_basis' => $request->input('date_basis'),
             'name' => $request->input('name'),
             'email' => $request->input('email'),
             'roles' => $request->input('roles'),

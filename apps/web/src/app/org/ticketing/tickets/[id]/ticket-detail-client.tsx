@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LinkButton } from "@/components/ui/link-button";
@@ -135,6 +136,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
   const [copyDeskId, setCopyDeskId] = useState("");
   const [copyLink, setCopyLink] = useState(true);
   const [copyIncludeNotes, setCopyIncludeNotes] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [convertConfirmOpen, setConvertConfirmOpen] = useState(false);
   const [detailsEditOpen, setDetailsEditOpen] = useState(false);
@@ -329,6 +331,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
       toastWarning(t("selectDeskForCopy"));
       return;
     }
+    setCopyOpen(false);
     setCopyConfirmOpen(true);
   }
 
@@ -478,6 +481,9 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
             <LinkButton href="/org/ticketing" variant="outline">
               {t("backToQueue")}
             </LinkButton>
+            <Button type="button" variant="outline" onClick={() => setCopyOpen(true)}>
+              {t("copyTicket")}
+            </Button>
             {canConvertKb ? (
               <Button type="button" variant="outline" onClick={() => setConvertConfirmOpen(true)}>
                 {t("convertToKb")}
@@ -511,96 +517,49 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
       </div>
 
       {tab === "details" ? (
-        <>
-          <Panel
-            title={t("detailsPanel")}
-            actions={
-              <Button type="button" variant="outline" onClick={() => setDetailsEditOpen(true)}>
-                {tCommon("edit")}
-              </Button>
-            }
-          >
-            <dl className="grid gap-4 text-sm sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
-                <dt className="text-[var(--muted-foreground)]">{tCommon("summary")}</dt>
-                <dd className="font-medium text-[var(--foreground)]">
-                  {ticket.summary || tCommon("emDash")}
-                </dd>
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <dt className="text-[var(--muted-foreground)]">{tCommon("descriptionLabel")}</dt>
-                <dd className="whitespace-pre-wrap">{ticket.description || tCommon("emDash")}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-[var(--muted-foreground)]">{tCommon("stage")}</dt>
-                <dd>{ticket.stage?.name ?? tCommon("emDash")}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-[var(--muted-foreground)]">{tCommon("priority")}</dt>
-                <dd>{ticket.priority?.name ?? tCommon("emDash")}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-[var(--muted-foreground)]">{tCommon("status")}</dt>
-                <dd>{ticket.status?.name ?? tCommon("emDash")}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-[var(--muted-foreground)]">{t("assigneePool")}</dt>
-                <dd>{ticket.assignee_pool || tCommon("emDash")}</dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-sm text-[var(--muted-foreground)]">
-              {t("escalationLevel", { level: ticket.escalation_level ?? 0 })}
-              {ticket.sla_response_breached || ticket.sla_resolve_breached
-                ? t("slaBreachSuffix")
-                : ""}
-            </p>
-          </Panel>
-
-          <Panel title={t("copyTicket")}>
-            <form className="grid gap-3 md:grid-cols-2" onSubmit={requestCopy}>
-              <div className="space-y-1">
-                <Label htmlFor="copy-desk">{t("orgUserDesk")}</Label>
-                <Select
-                  id="copy-desk"
-                  value={copyDeskId}
-                  onChange={(e) => setCopyDeskId(e.target.value)}
-                  required
-                >
-                  {(desks.length > 0 ? desks : desk ? [desk] : []).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="flex flex-col justify-end gap-2 text-sm">
-                <label htmlFor="copy-link" className="flex items-center gap-2">
-                  <input
-                    id="copy-link"
-                    type="checkbox"
-                    checked={copyLink}
-                    onChange={(e) => setCopyLink(e.target.checked)}
-                    className="h-4 w-4 rounded border border-[var(--border)]"
-                  />
-                  {t("linkToOriginal")}
-                </label>
-                <label htmlFor="copy-notes" className="flex items-center gap-2">
-                  <input
-                    id="copy-notes"
-                    type="checkbox"
-                    checked={copyIncludeNotes}
-                    onChange={(e) => setCopyIncludeNotes(e.target.checked)}
-                    className="h-4 w-4 rounded border border-[var(--border)]"
-                  />
-                  {t("includeNotes")}
-                </label>
-              </div>
-              <div>
-                <Button type="submit">{t("copyTicket")}</Button>
-              </div>
-            </form>
-          </Panel>
-        </>
+        <Panel
+          title={t("detailsPanel")}
+          actions={
+            <Button type="button" variant="outline" onClick={() => setDetailsEditOpen(true)}>
+              {tCommon("edit")}
+            </Button>
+          }
+        >
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <div className="space-y-1 sm:col-span-2">
+              <dt className="text-[var(--muted-foreground)]">{tCommon("summary")}</dt>
+              <dd className="font-medium text-[var(--foreground)]">
+                {ticket.summary || tCommon("emDash")}
+              </dd>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <dt className="text-[var(--muted-foreground)]">{tCommon("descriptionLabel")}</dt>
+              <dd className="whitespace-pre-wrap">{ticket.description || tCommon("emDash")}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-[var(--muted-foreground)]">{tCommon("stage")}</dt>
+              <dd>{ticket.stage?.name ?? tCommon("emDash")}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-[var(--muted-foreground)]">{tCommon("priority")}</dt>
+              <dd>{ticket.priority?.name ?? tCommon("emDash")}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-[var(--muted-foreground)]">{tCommon("status")}</dt>
+              <dd>{ticket.status?.name ?? tCommon("emDash")}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-[var(--muted-foreground)]">{t("assigneePool")}</dt>
+              <dd>{ticket.assignee_pool || tCommon("emDash")}</dd>
+            </div>
+          </dl>
+          <p className="mt-4 text-sm text-[var(--muted-foreground)]">
+            {t("escalationLevel", { level: ticket.escalation_level ?? 0 })}
+            {ticket.sla_response_breached || ticket.sla_resolve_breached
+              ? t("slaBreachSuffix")
+              : ""}
+          </p>
+        </Panel>
       ) : null}
 
       {tab === "notes" ? (
@@ -737,6 +696,61 @@ export function TicketDetailClient({ ticketId }: { ticketId: number }) {
         desk={desk}
         onSaved={setTicket}
       />
+
+      <Dialog
+        open={copyOpen}
+        onOpenChange={setCopyOpen}
+        title={t("copyTicket")}
+        closeLabel={tCommon("close")}
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setCopyOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button type="submit" form="copy-ticket-form">
+              {t("copyTicket")}
+            </Button>
+          </>
+        }
+      >
+        <form id="copy-ticket-form" className="grid gap-3" onSubmit={requestCopy}>
+          <div className="space-y-1">
+            <Label htmlFor="copy-desk">{t("orgUserDesk")}</Label>
+            <Select
+              id="copy-desk"
+              value={copyDeskId}
+              onChange={(e) => setCopyDeskId(e.target.value)}
+              required
+            >
+              {(desks.length > 0 ? desks : desk ? [desk] : []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <label htmlFor="copy-link" className="flex items-center gap-2 text-sm">
+            <input
+              id="copy-link"
+              type="checkbox"
+              checked={copyLink}
+              onChange={(e) => setCopyLink(e.target.checked)}
+              className="h-4 w-4 rounded border border-[var(--border)]"
+            />
+            {t("linkToOriginal")}
+          </label>
+          <label htmlFor="copy-notes" className="flex items-center gap-2 text-sm">
+            <input
+              id="copy-notes"
+              type="checkbox"
+              checked={copyIncludeNotes}
+              onChange={(e) => setCopyIncludeNotes(e.target.checked)}
+              className="h-4 w-4 rounded border border-[var(--border)]"
+            />
+            {t("includeNotes")}
+          </label>
+        </form>
+      </Dialog>
 
       <ConfirmDialog
         open={copyConfirmOpen}

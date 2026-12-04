@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { permissionIcons } from "./permission-icons";
 import { permissionLabelKeys } from "./permission-labels";
 
 type PermissionCheckboxGridProps = {
@@ -23,6 +24,9 @@ export function PermissionCheckboxGrid({
       <div className="grid gap-2 sm:grid-cols-2">
         {catalog.map((permission) => {
           const keys = permissionLabelKeys(permission);
+          const icons = permissionIcons(permission);
+          const ModuleIcon = icons?.module;
+          const ActionIcon = icons?.action;
           return (
             <label
               key={permission}
@@ -35,8 +39,17 @@ export function PermissionCheckboxGrid({
                 disabled={disabled}
                 onChange={() => onToggle(permission)}
               />
+              {ModuleIcon && ActionIcon ? (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 text-[var(--muted-foreground)]"
+                  aria-hidden
+                >
+                  <ModuleIcon className="h-4 w-4" strokeWidth={1.75} />
+                  <ActionIcon className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} />
+                </span>
+              ) : null}
               <span>{keys ? t(keys.label) : permission}</span>
-              <span className="text-xs text-[var(--muted-foreground)]">{permission}</span>
+              <span className="sr-only">{permission}</span>
             </label>
           );
         })}

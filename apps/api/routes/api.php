@@ -357,6 +357,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::middleware('plan.feature:'.PlanFeature::AdvancedReporting->value)->group(function (): void {
                     Route::get('/reports/detailed', [ReportController::class, 'detailed']);
                     Route::get('/reports/detailed/{section}/csv', [ReportController::class, 'detailedSectionCsv']);
+                    Route::post('/reports/detailed/{section}/export', [ReportController::class, 'queueSectionExport'])
+                        ->middleware('permission:'.OrgPermissionCatalog::REPORTS_EXPORT);
                     Route::get('/reports/detailed/{section}', [ReportController::class, 'detailedSection']);
                 });
                 Route::post('/reports/email', [ReportController::class, 'email'])

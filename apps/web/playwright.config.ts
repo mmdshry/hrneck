@@ -69,17 +69,10 @@ export default defineConfig({
     {
       name: "mobile-chrome",
       dependencies: ["setup"],
-      // Keep mobile focused on shell/smoke coverage. Heavy API-mutating specs stay
-      // on desktop so php artisan serve is less likely to die mid-suite in CI.
-      testIgnore: [
-        /tenant-hosts\.spec\.ts/,
-        /learner\.spec\.ts/,
-        /password-reset\.spec\.ts/,
-        /users-import\.spec\.ts/,
-        /ticketing-advanced\.spec\.ts/,
-        // Covered on desktop; mobile drawer auth footer is easy to flake in CI.
-        /auth-lifecycle\.spec\.ts/,
-      ],
+      // Viewport coverage only. Desktop already runs axe, ticketing, and the
+      // other flows; repeating them here doubles the suite against one API.
+      testMatch: [/learn-layout\.spec\.ts/, /single-main\.spec\.ts/, /smoke\.spec\.ts/],
+      grepInvert: /axe:|accessible and branded/,
       use: {
         ...devices["Pixel 7"],
         ...(useSystemChrome ? { channel: "chrome" as const } : {}),

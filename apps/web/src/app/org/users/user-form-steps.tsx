@@ -261,6 +261,7 @@ export function EmploymentStep({ form, onPatch, departments, managers }: Employm
             value={form.org_user_number}
             onChange={(e) => onPatch("org_user_number", e.target.value)}
           />
+          <p className="text-xs text-[var(--muted-foreground)]">{t("orgUserNumberHint")}</p>
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -271,6 +272,7 @@ export function EmploymentStep({ form, onPatch, departments, managers }: Employm
             value={form.external_id}
             onChange={(e) => onPatch("external_id", e.target.value)}
           />
+          <p className="text-xs text-[var(--muted-foreground)]">{t("externalIdHint")}</p>
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ use App\Domains\Ticketing\Models\SdDesk;
 use App\Domains\Ticketing\Models\SdEmailReader;
 use App\Domains\Ticketing\Models\SdKbArticle;
 use App\Domains\Ticketing\Models\SdTicket;
+use App\Domains\UsersGroups\Models\OrgUser;
 use App\Models\Role;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
@@ -317,4 +318,62 @@ test('search all finds tickets and kb', function () {
         ->getJson('/api/v1/org/ticketing/search?q=password')
         ->assertOk()
         ->assertJsonPath('data.kb.0.summary', fn ($s) => str_contains(strtolower((string) $s), 'password'));
+});
+
+test('ticket index can be limited to the requesting org user', function () {
+    $suffix = uniqid();
+    Tenancy::initialize($this->tenant);
+    $deskId = SdDesk::query()->where('slug', 'incident')->value('id');
+    $member = OrgUser::query()->create([
+        'email' => "ticket.member.{$suffix}@example.test",
+        'first_name' => 'Ticket',
+        'last_name' => 'Member',
+        'status' => 'active',
+    ]);
+    $other = OrgUser::query()->create([
+        'email' => "ticket.other.{$suffix}@example.test",
+        'first_name' => 'Ticket',
+        'last_name' => 'Other',
+        'status' => 'active',
+    ]);
+    Tenancy::end();
+
+    $memberTicket = asTicketingAdmin($this)
+        ->postJson('/api/v1/org/ticketing/tickets', [
+            'desk_id' => $deskId,
+            'summary' => "Member ticket {$suffix}",
+            'requester_org_user_id' => $member->id,
+        ])
+        ->assertCreated()
+        ->json('data');
+
+    $otherTicket = asTicketingAdmin($this)
+        ->postJson('/api/v1/org/ticketing/tickets', [
+            'desk_id' => $deskId,
+            'summary' => "Other ticket {$suffix}",
+            'requester_org_user_id' => $other->id,
+        ])
+        ->assertCreated()
+        ->json('data');
+
+    asTicketingAdmin($this)
+        ->putJson('/api/v1/org/ticketing/preferences', [
+            'ticket_scope' => 'assigned',
+        ])
+        ->assertOk();
+
+    $listed = asTicketingAdmin($this)
+        ->getJson("/api/v1/org/ticketing/tickets?requester_org_user_id={$member->id}&per_page=100")
+        ->assertOk()
+        ->json('data');
+
+    expect(collect($listed)->pluck('id')->all())
+        ->toContain($memberTicket['id'])
+        ->not->toContain($otherTicket['id']);
+
+    asTicketingAdmin($this)
+        ->putJson('/api/v1/org/ticketing/preferences', [
+            'ticket_scope' => 'all',
+        ])
+        ->assertOk();
 });

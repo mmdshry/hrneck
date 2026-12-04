@@ -10,13 +10,14 @@ use Stancl\Tenancy\Facades\Tenancy;
 
 class PruneReportArchivesCommand extends Command
 {
-    protected $signature = 'hrneck:prune-report-archives {--days=180}';
+    protected $signature = 'hrneck:prune-report-archives {--days=}';
 
     protected $description = 'Delete report archives older than retention window';
 
     public function handle(): int
     {
-        $cutoff = now()->subDays((int) $this->option('days'));
+        $days = $this->option('days');
+        $cutoff = now()->subDays($days === null || $days === '' ? ReportArchive::RETENTION_DAYS : (int) $days);
         $pruned = 0;
 
         foreach (Tenant::query()->cursor() as $tenant) {

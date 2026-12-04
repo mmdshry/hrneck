@@ -133,6 +133,8 @@ final class OrgPermissionCatalog
     /**
      * Permissions that open a page in the organization workspace (/org). An account holding none
      * of these is a user-only account and lands on the user dashboard after sign-in.
+     * Ticketing portal and view-all are omitted: the portal is not an /org page, and view-all
+     * only widens which tickets a ticketing user can see.
      *
      * @return list<string>
      */
@@ -154,6 +156,8 @@ final class OrgPermissionCatalog
             self::CHECKLISTS_MANAGE,
             self::CHECKLISTS_FILL,
             self::TICKETING_TICKETS,
+            self::TICKETING_ADMIN,
+            self::TICKETING_REPORTS,
             self::KB_VIEW,
             self::KB_MANAGE,
             self::REPORTS_VIEW,

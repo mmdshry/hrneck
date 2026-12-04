@@ -17,7 +17,8 @@ export type ReportSection =
   | "recipients"
   | "training"
   | "checklists"
-  | "ticketing";
+  | "ticketing"
+  | "exceptions";
 
 export type PaginationMeta = {
   current_page: number;
@@ -104,6 +105,22 @@ export type DetailedOverview = {
   training_by_status: Record<string, number>;
   checklists_by_status: Record<string, number>;
   ticketing: TicketingSummary;
+  exceptions?: {
+    rows: Array<{
+      kind: string;
+      person: string;
+      email: string;
+      manager: string;
+      department: string;
+      subject: string;
+      detail: string;
+      at: string | null;
+      href: string | null;
+    }>;
+  };
+  filters?: {
+    groups: Array<{ id: number; name: string }>;
+  };
 };
 
 export type CompanyPayload = {
@@ -137,6 +154,9 @@ export type CompanyPayload = {
     role: string;
     users: number;
   }>;
+  performance?: {
+    by_department: Array<Record<string, string | number>>;
+  };
 };
 
 export type TicketingSummary = {
@@ -151,6 +171,7 @@ export type TicketingSummary = {
 
 export type ReportSharedFilters = {
   department_id?: string;
+  group_id?: string;
   from?: string;
   to?: string;
 };

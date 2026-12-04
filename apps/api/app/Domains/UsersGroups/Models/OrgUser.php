@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $risk_tier
  * @property string|null $risk_source
  * @property Carbon|null $last_training_completed_at
+ * @property Carbon|null $risk_updated_at
  * @property bool $notification_opt_out
  * @property string|null $joined_via
  */

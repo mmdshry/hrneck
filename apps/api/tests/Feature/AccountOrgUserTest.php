@@ -37,6 +37,38 @@ test('an org admin has org access', function () {
         ->assertJsonPath('data.has_org_access', true);
 });
 
+test('ticketing admin and ticketing reports open the organization workspace', function (string $permission) {
+    $user = rbacMemberWith(
+        str_replace('.', '-', $permission).'@itneck.test',
+        str_replace('.', '_', $permission),
+        [$permission],
+    );
+
+    $this->actingAs($user)
+        ->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.has_org_access', true);
+})->with([
+    OrgPermissionCatalog::TICKETING_ADMIN,
+    OrgPermissionCatalog::TICKETING_REPORTS,
+]);
+
+test('portal and view-all ticketing permissions do not open the organization workspace', function (string $permission) {
+    $user = rbacMemberWith(
+        str_replace('.', '-', $permission).'@itneck.test',
+        str_replace('.', '_', $permission),
+        [$permission],
+    );
+
+    $this->actingAs($user)
+        ->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.has_org_access', false);
+})->with([
+    OrgPermissionCatalog::TICKETING_PORTAL,
+    OrgPermissionCatalog::TICKETING_VIEW_ALL,
+]);
+
 test('user payload lists the roles of the linked login', function () {
     $user = app(CreateOrgUser::class)->handle(
         'itneck',
@@ -109,4 +141,17 @@ test('assigning roles on user create requires permission to manage users', funct
         ->assertForbidden();
 
     expect(User::query()->where('email', 'roles.blocked@itneck.test')->exists())->toBeFalse();
+});
+
+test('a missing user is a not-found response without the model name', function () {
+    $response = $this->actingAs(orgAdmin())
+        ->withHeader('X-Tenant', 'itneck')
+        ->getJson('/api/v1/org/users/999999');
+
+    $response->assertNotFound()
+        ->assertJsonPath('message', 'Not found.');
+
+    expect($response->getContent())
+        ->not->toContain('OrgUser')
+        ->not->toContain('App\\Domains');
 });

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Domains\IdentityAccess\Actions\ProvisionOrgUserPair;
-use App\Domains\IdentityAccess\Jobs\SendUserInviteJob;
 use App\Domains\MailDelivery\Models\SendingProfile;
 use App\Domains\TrainingLms\Models\Course;
 use App\Domains\TrainingLms\Models\Lesson;
@@ -88,7 +87,6 @@ class TenantSampleSeeder extends Seeder
     {
         $provision = app(ProvisionOrgUserPair::class);
         $tenantId = is_string(tenant('id')) ? (string) tenant('id') : '';
-        $inviteUserIds = [];
 
         $users = [
             [
@@ -146,10 +144,8 @@ class TenantSampleSeeder extends Seeder
             }
 
             try {
-                $pair = $provision->ensureUserForOrgUser($orgUser, $tenantId, queueInvite: false);
-                if ($pair['created']) {
-                    $inviteUserIds[] = (int) $pair['user']->id;
-                }
+                // Sample addresses are reserved (example.test) and cannot receive mail.
+                $provision->ensureUserForOrgUser($orgUser, $tenantId, queueInvite: false);
             } catch (ValidationException) {
                 // Skip login provisioning collisions during sample seed.
             }
@@ -170,10 +166,6 @@ class TenantSampleSeeder extends Seeder
                 ->values()
                 ->all();
             $group->orgUsers()->sync($memberIds);
-        }
-
-        foreach (array_values(array_unique($inviteUserIds)) as $userId) {
-            SendUserInviteJob::dispatch($userId);
         }
     }
 

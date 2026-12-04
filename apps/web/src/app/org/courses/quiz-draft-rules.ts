@@ -10,7 +10,9 @@ export function findQuizSettingsIssue(draft: QuizDraft): QuizDraftIssue | null {
   return draftToQuizPayload(draft).title ? null : { kind: "titleRequired" };
 }
 
-export function findQuizQuestionsIssue(draft: QuizDraft): QuizDraftIssue | null {
+export function findQuizQuestionsIssue(
+  draft: Omit<QuizDraft, "questions"> & { questions?: QuizDraft["questions"] | null },
+): QuizDraftIssue | null {
   const { questions } = draftToQuizPayload(draft);
   if (questions.length === 0) {
     return { kind: "noQuestions" };

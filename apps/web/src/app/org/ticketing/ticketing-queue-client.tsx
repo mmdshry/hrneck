@@ -125,6 +125,9 @@ export function TicketingQueueClient() {
     default_desk_id: null,
   });
   const canAdmin = Boolean(session && hasPermission(session, "org.ticketing.admin"));
+  const canViewTicketingReports = Boolean(
+    session && hasPermission(session, "org.ticketing.reports"),
+  );
 
   const selectedDeskId = useMemo(() => {
     const first = tickets.find((t) => selected.includes(t.id));
@@ -480,12 +483,16 @@ export function TicketingQueueClient() {
             <LinkButton href="/org/ticketing/desks" variant="outline">
               {t("desks")}
             </LinkButton>
-            <LinkButton href="/org/ticketing/email" variant="outline">
-              {t("email")}
-            </LinkButton>
-            <LinkButton href="/org/ticketing/reports" variant="outline">
-              {t("reports")}
-            </LinkButton>
+            {canAdmin ? (
+              <LinkButton href="/org/ticketing/email" variant="outline">
+                {t("email")}
+              </LinkButton>
+            ) : null}
+            {canViewTicketingReports ? (
+              <LinkButton href="/org/ticketing/reports" variant="outline">
+                {t("reports")}
+              </LinkButton>
+            ) : null}
             <LinkButton href="/portal/tickets" variant="outline">
               {t("portal")}
             </LinkButton>

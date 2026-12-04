@@ -23,6 +23,7 @@ use Illuminate\Support\ServiceProvider;
 use Laravel\Pennant\Feature;
 use SocialiteProviders\Azure\Provider as AzureSocialiteProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
+use Tests\Support\ParallelTenantDatabases;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // ParaTest invokes these hooks from the parent process, which never loads tests/Pest.php.
+        if ($this->app->runningInConsole() && class_exists(ParallelTenantDatabases::class)) {
+            ParallelTenantDatabases::register();
+        }
+
         RateLimiter::for('tenant-api', function (Request $request) {
             $tenant = $request->header('X-Tenant', 'central');
             $key = $tenant.'|'.($request->user()?->id ?: $request->ip());

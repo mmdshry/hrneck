@@ -7,18 +7,19 @@ import type { ReportSharedFilters, ReportTab } from "./report-types";
 export type ReportFilterSupport = {
   department: boolean;
   dateRange: boolean;
+  group: boolean;
 };
 
 const FILTER_SUPPORT: Record<ReportTab, ReportFilterSupport> = {
-  overview: { department: true, dateRange: true },
-  company: { department: true, dateRange: false },
-  users: { department: true, dateRange: false },
-  campaigns: { department: true, dateRange: true },
-  training: { department: true, dateRange: true },
-  checklists: { department: true, dateRange: true },
-  ticketing: { department: true, dateRange: true },
+  overview: { department: true, dateRange: true, group: true },
+  company: { department: true, dateRange: true, group: true },
+  users: { department: true, dateRange: true, group: true },
+  campaigns: { department: true, dateRange: true, group: false },
+  training: { department: true, dateRange: true, group: true },
+  checklists: { department: true, dateRange: true, group: true },
+  ticketing: { department: true, dateRange: true, group: true },
   // PDF archives are period-based (monthly or quarterly keys), so no shared filter applies.
-  archives: { department: false, dateRange: false },
+  archives: { department: false, dateRange: false, group: false },
 };
 
 export function filterSupportForTab(tab: ReportTab): ReportFilterSupport {
@@ -38,6 +39,7 @@ export function sharedFiltersForTab(
     ...(support.department && filters.department_id
       ? { department_id: filters.department_id }
       : {}),
+    ...(support.group && filters.group_id ? { group_id: filters.group_id } : {}),
     ...(support.dateRange && filters.from ? { from: filters.from } : {}),
     ...(support.dateRange && filters.to ? { to: filters.to } : {}),
   };

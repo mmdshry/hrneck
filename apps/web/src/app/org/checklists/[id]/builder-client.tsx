@@ -14,8 +14,9 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { liveStatusLabel, useLiveStatusLabels, useLiveTopic } from "@/hooks/use-live-topic";
-import { api, ensureCsrf } from "@/lib/api";
+import { api, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { orgLiveChannel } from "@/lib/live-topics";
+import { hasPermission, type SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import {
   ANSWERABLE,
@@ -41,6 +42,8 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
   const [showApplyDialog, setShowApplyDialog] = useState(false);
   const [loading, setLoading] = useState(true);
   const [liveEpoch, setLiveEpoch] = useState(0);
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const canManage = hasPermission(session, "org.checklists.manage");
 
   const channel = useMemo(
     () => (tenant ? orgLiveChannel(tenant, "checklists") : null),
@@ -73,6 +76,12 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
     setItems(nextItems);
     setSelectedKey(nextItems[0]?.key ?? null);
   }, [templateId]);
+
+  useEffect(() => {
+    void fetchSessionUser()
+      .then(setSession)
+      .catch(() => setSession(null));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -152,6 +161,7 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
   }
 
   async function persist(applyToOpen: boolean) {
+    if (!canManage) return;
     setSaving(true);
     
     try {
@@ -237,15 +247,18 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
             <LinkButton href="/org/checklists/instances" variant="secondary" size="sm">
               {t("instances")}
             </LinkButton>
-            <Button type="button" size="sm" onClick={() => setShowApplyDialog(true)} disabled={saving}>
-              {tCommon("save")}
-            </Button>
+            {canManage ? (
+              <Button type="button" size="sm" onClick={() => setShowApplyDialog(true)} disabled={saving}>
+                {tCommon("save")}
+              </Button>
+            ) : null}
           </>
         }
       />
 
       
 
+      <fieldset disabled={!canManage} className="m-0 min-w-0 border-0 p-0">
       <Panel className="grid gap-3 p-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label>{tCommon("name")}</Label>
@@ -273,14 +286,17 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
         </div>
       </Panel>
+      </fieldset>
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         <Panel className="p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-medium">{tCommon("items")}</p>
-            <Button type="button" size="sm" variant="secondary" onClick={() => addItem()}>
-              {tCommon("add")}
-            </Button>
+            {canManage ? (
+              <Button type="button" size="sm" variant="secondary" onClick={() => addItem()}>
+                {tCommon("add")}
+              </Button>
+            ) : null}
           </div>
           <ul className="max-h-[28rem] space-y-1 overflow-y-auto">
             {items.map((item) => (
@@ -309,7 +325,7 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
           {!selected ? (
             <p className="text-sm text-[var(--muted-foreground)]">{t("selectItemToEdit")}</p>
           ) : (
-            <>
+            <fieldset disabled={!canManage} className="m-0 min-w-0 space-y-3 border-0 p-0">
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="secondary" onClick={() => moveSelected(-1)}>
                   {t("moveUp")}
@@ -392,6 +408,7 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
                     />
                   </div>
                 )}
+                <div className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] p-3 sm:col-span-2">
                 <div className="space-y-1.5">
                   <Label>{t("visibleWhenItem")}</Label>
                   <Select
@@ -456,6 +473,7 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
                     }}
                   />
                 </div>
+                </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label>{t("requiresKeys")}</Label>
                   <Input
@@ -471,7 +489,7 @@ export function ChecklistBuilderClient({ templateId }: { templateId: number }) {
                   />
                 </div>
               </div>
-            </>
+            </fieldset>
           )}
         </Panel>
       </div>

@@ -1,4 +1,4 @@
-import { ensureCsrf } from "@/lib/api";
+import { api, ensureCsrf } from "@/lib/api";
 import { resolveTenant } from "@/lib/tenant";
 import type { ReportSection } from "./report-types";
 
@@ -36,6 +36,22 @@ export async function downloadReportCsv(
   a.download = `org-report-${section}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-
   return { truncated: res.headers.get("X-Report-Truncated") === "1" };
+}
+
+export async function queueFullReportExport(
+  section: ReportSection,
+  filters: Record<string, string | number | undefined | null> = {},
+): Promise<void> {
+  await ensureCsrf();
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === null || value === undefined || value === "") continue;
+    params.set(key, String(value));
+  }
+  const qs = params.toString();
+  await api(`/api/v1/org/reports/detailed/${section}/export${qs ? `?${qs}` : ""}`, {
+    method: "POST",
+    tenant: resolveTenant(),
+  });
 }

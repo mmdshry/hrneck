@@ -112,8 +112,8 @@ export function ReportSchedulesPanel() {
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">{t("scheduleDescription")}</p>
       </div>
 
-      <form onSubmit={onSendNowSubmit} className="flex flex-wrap items-start gap-2">
-        <div className="min-w-[16rem] flex-1 space-y-1">
+      <form onSubmit={onSendNowSubmit} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:items-end">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor="one-off-recipients">{t("sendReportNow")}</Label>
           <RecipientPicker
             id="one-off-recipients"
@@ -122,7 +122,7 @@ export function ReportSchedulesPanel() {
             onChange={setOneOffRecipientIds}
           />
         </div>
-        <div className="min-w-[12rem] space-y-1">
+        <div className="min-w-0 space-y-1">
           <Label htmlFor="one-off-section">{t("reportSection")}</Label>
           <Select
             id="one-off-section"
@@ -136,7 +136,7 @@ export function ReportSchedulesPanel() {
             ))}
           </Select>
         </div>
-        <Button type="submit" variant="secondary" disabled={oneOffRecipientIds.length === 0}>
+        <Button type="submit" variant="secondary" className="w-full sm:w-auto" disabled={oneOffRecipientIds.length === 0}>
           {t("queueEmail")}
         </Button>
       </form>

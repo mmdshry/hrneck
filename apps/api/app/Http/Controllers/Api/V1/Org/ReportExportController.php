@@ -178,7 +178,9 @@ class ReportExportController extends Controller
     {
         $row = ReportArchive::query()->findOrFail($archive);
 
-        return Storage::disk('local')->download($row->disk_path, $row->period_key.'-'.$row->scope.'.pdf');
+        $extension = $row->format === 'csv' ? 'csv' : 'pdf';
+
+        return Storage::disk('local')->download($row->disk_path, $row->period_key.'-'.$row->scope.'.'.$extension);
     }
 
     public function destroy(int $archive, LogOrgActivity $audit): JsonResponse

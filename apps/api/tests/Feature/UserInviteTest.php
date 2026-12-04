@@ -3,12 +3,16 @@
 use App\Domains\IdentityAccess\Jobs\SendUserInviteJob;
 use App\Domains\IdentityAccess\Notifications\UserInviteNotification;
 use App\Domains\Tenancy\Support\TenantAddress;
+use App\Models\Tenant;
 use App\Models\User;
+use Database\Seeders\TenantSampleSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
+use Stancl\Tenancy\Facades\Tenancy;
 
 function createInvitedOrgUser(string $email): User
 {
@@ -30,6 +34,28 @@ function inviteResetPayload(string $email, string $token): array
         'password_confirmation' => 'NewPass!23456',
     ];
 }
+
+test('invite job skips reserved example domains instead of contacting smtp', function () {
+    Notification::fake();
+    $user = createInvitedOrgUser('sam.patel+mmdshry@example.test');
+
+    (new SendUserInviteJob($user->id))->handle();
+
+    Notification::assertNothingSent();
+});
+
+test('sample audience seed does not queue invite mail', function () {
+    Queue::fake();
+    Tenancy::initialize(Tenant::query()->findOrFail('itneck'));
+
+    try {
+        (new TenantSampleSeeder)->run();
+    } finally {
+        Tenancy::end();
+    }
+
+    Queue::assertNotPushed(SendUserInviteJob::class);
+});
 
 test('user invite sends a set-password link stored in the invite token table', function () {
     Notification::fake();

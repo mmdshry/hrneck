@@ -34,6 +34,19 @@ describe("friendlyMessage", () => {
       "Request failed (500)",
     );
   });
+
+  it("hides an eloquent model-not-found message", () => {
+    const body = JSON.stringify({
+      message:
+        "No query results for model [App\\Domains\\UsersGroups\\Models\\OrgUser] 40",
+    });
+
+    const message = friendlyMessage(404, body);
+
+    expect(message).toBe("Not found.");
+    expect(message).not.toContain("OrgUser");
+    expect(message).not.toContain("App\\");
+  });
 });
 
 const sessionUser = {

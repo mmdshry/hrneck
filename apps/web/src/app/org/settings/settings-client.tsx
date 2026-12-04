@@ -317,7 +317,7 @@ export function SettingsClient() {
                 value={webhookUrl}
                 onChange={(e) => setWebhookUrl(e.target.value)}
                 placeholder="https://example.com/hooks/hrneck"
-                className="min-w-[16rem] flex-1"
+                className="min-w-0 flex-1"
               />
               <Button type="button" variant="secondary" onClick={() => setWebhookTestOpen(true)}>
                 {t("testWebhook")}
@@ -328,27 +328,25 @@ export function SettingsClient() {
             <Label htmlFor="settings-sending-domain" className="text-[var(--muted-foreground)]">
               {t("sendingDomain")}
             </Label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-end gap-2">
               <Input
                 id="settings-sending-domain"
                 value={sendingDomain}
                 onChange={(e) => setSendingDomain(e.target.value)}
-                className="min-w-[16rem] flex-1"
+                className="min-w-0 flex-1"
               />
+              {guidance ? (
+                <Button type="button" variant="secondary" onClick={() => setDnsOpen(true)}>
+                  {t("dnsRecords")}
+                </Button>
+              ) : null}
             </div>
           </div>
           <Button type="submit">{t("saveSettings")}</Button>
         </form>
       </fieldset>
       {guidance ? (
-        <>
-          <div className="mt-4 flex justify-end">
-            <Button type="button" variant="secondary" onClick={() => setDnsOpen(true)}>
-              {t("dnsRecords")}
-            </Button>
-          </div>
-          <DnsGuidanceDialog open={dnsOpen} onOpenChange={setDnsOpen} guidance={guidance} />
-        </>
+        <DnsGuidanceDialog open={dnsOpen} onOpenChange={setDnsOpen} guidance={guidance} />
       ) : null}
       <WebhookTestDialog
         open={webhookTestOpen}

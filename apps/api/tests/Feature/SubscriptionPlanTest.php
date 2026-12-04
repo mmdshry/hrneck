@@ -12,33 +12,12 @@ use App\Domains\UsersGroups\Models\OrgUser;
 use App\Filament\Resources\SubscriptionPlans\Pages\ManageSubscriptionPlans;
 use App\Filament\Resources\Tenants\Pages\ManageTenants;
 use App\Models\Tenant;
-use Carbon\CarbonInterface;
 use Filament\Facades\Filament;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Stancl\Tenancy\Facades\Tenancy;
-
-/**
- * Points the seeded "itneck" organization at a plan, creating or replacing its subscription row.
- */
-function setItneckSubscription(
-    SubscriptionPlan $plan,
-    SubscriptionStatus $status = SubscriptionStatus::Active,
-    ?CarbonInterface $date = null,
-): void {
-    TenantSubscription::query()->updateOrCreate(
-        ['tenant_id' => 'itneck'],
-        [
-            'subscription_plan_id' => $plan->getKey(),
-            'status' => $status,
-            'starts_at' => now(),
-            'trial_ends_at' => $status === SubscriptionStatus::Trial ? $date : null,
-            'ends_at' => $status === SubscriptionStatus::Active ? $date : null,
-        ],
-    );
-}
 
 function itneckSeatUsage(): int
 {

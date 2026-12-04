@@ -9,6 +9,7 @@ import {
   isDeskFormDirty,
   parseJsonArray,
   procedureFormFromProcedure,
+  procedureStepsPayload,
   stageFormFromStage,
   updateDeskBody,
 } from "./desk-form-logic";
@@ -110,7 +111,8 @@ describe("procedure form", () => {
   it("starts from the default steps for a new procedure", () => {
     const form = procedureFormFromProcedure(null);
     expect(form).toMatchObject({ name: "", hook: "on_create", stageId: "", active: true });
-    expect(JSON.parse(form.stepsJson)).toEqual([{ action: "assign_pool", pool: "tier1" }]);
+    expect(form.steps).toEqual([{ kind: "assign_pool", pool: "tier1" }]);
+    expect(procedureStepsPayload(form.steps)).toEqual([{ action: "assign_pool", pool: "tier1" }]);
   });
 
   it("maps a missing stage to an empty select value", () => {
@@ -124,7 +126,59 @@ describe("procedure form", () => {
     });
     expect(form.stageId).toBe("");
     expect(form.active).toBe(false);
-    expect(JSON.parse(form.stepsJson)).toEqual([{ action: "notify" }]);
+    expect(form.steps[0]).toMatchObject({ kind: "notify", delayMinutes: "" });
+    expect(procedureStepsPayload(form.steps)).toEqual([{ action: "notify" }]);
+  });
+
+  it("builds the request body for each action", () => {
+    expect(
+      procedureStepsPayload([
+        { kind: "assign_pool", pool: "tier2" },
+        { kind: "assign_user", userId: "15" },
+        { kind: "set_field", field: "summary", value: "Waiting" },
+        { kind: "add_note", body: "Hello", isPublic: true },
+        { kind: "set_escalation_minutes", minutes: "30" },
+        { kind: "notify", delayMinutes: "5" },
+      ]),
+    ).toEqual([
+      { action: "assign_pool", pool: "tier2" },
+      { action: "assign_user", user_id: 15 },
+      { action: "set_field", field: "summary", value: "Waiting" },
+      { action: "add_note", body: "Hello", is_public: true },
+      { action: "set_escalation_minutes", minutes: 30 },
+      { action: "notify", delay_minutes: 5 },
+    ]);
+  });
+
+  it("keeps a step whose action is not one of the six", () => {
+    const raw = { action: "page_oncall", channel: "ops" };
+    const form = procedureFormFromProcedure({
+      id: 3,
+      name: "Keep",
+      hook: "on_create",
+      stage_id: null,
+      is_active: true,
+      steps: [raw, { action: "assign_pool", pool: "tier1", extra: true }],
+    });
+    expect(form.steps[0]).toEqual({ kind: "preserved", raw });
+    expect(procedureStepsPayload(form.steps)).toEqual([
+      raw,
+      { action: "assign_pool", pool: "tier1", extra: true },
+    ]);
+  });
+
+  it("keeps a set_field value that is not text", () => {
+    const form = procedureFormFromProcedure({
+      id: 4,
+      name: "Field",
+      hook: "on_create",
+      stage_id: null,
+      is_active: true,
+      steps: [{ action: "set_field", field: "priority_id", value: 3 }],
+    });
+    expect(procedureStepsPayload(form.steps)).toEqual([
+      { action: "set_field", field: "priority_id", value: 3 },
+    ]);
   });
 });
 

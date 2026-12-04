@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
 import { useClientSnapshot } from "@/hooks/use-client-snapshot";
 import { api, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -123,151 +124,145 @@ export function MfaSetupClient({ showSettingsLink = true }: MfaSetupClientProps)
         }
       />
 
-      <section className="mt-8 space-y-4">
-        <h2 className="font-[family-name:var(--font-display)] text-xl">
-          {t("languageSection")}
-        </h2>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          {t("languageDescription")}
-        </p>
-        <LanguageSwitcher variant="list" />
-      </section>
-
-      <section className="mt-8 space-y-8">
-        <h2 className="font-[family-name:var(--font-display)] text-xl">
-          {t("mfaHeading")}
-        </h2>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          {t("status", {
-            status: user?.mfa_enabled
-              ? tCommon("enabled")
-              : tCommon("notEnabled"),
-          })}
-        </p>
-
-        <div className="space-y-4">
-          <h3 className="text-base font-medium">
-            {t("authenticatorAppHeading")}
-          </h3>
-          {user?.mfa_totp_enabled ? (
-            <p className="text-sm text-[var(--muted-foreground)]">
-              {t("authenticatorAppConnected")}
-            </p>
-          ) : (
-            <Button
-              type="button"
-              disabled={startingSetup}
-              onClick={() => void beginTotpSetup()}
-            >
-              {t("generateQr")}
-            </Button>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <h3 className="text-base font-medium">{t("passkeysHeading")}</h3>
+      <div className="mt-8 space-y-6">
+        <Panel title={t("languageSection")} contentClassName="space-y-4">
           <p className="text-sm text-[var(--muted-foreground)]">
-            {t("passkeysDescription")}
+            {t("languageDescription")}
           </p>
+          <LanguageSwitcher variant="list" />
+        </Panel>
 
-          {passkeysError !== null ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 text-sm text-[var(--destructive)]"
-            >
-              <span>
-                {t("passkeysLoadFailed")}
-                {passkeysError ? ` ${passkeysError}` : ""}
-              </span>
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-[family-name:var(--font-display)] text-xl">
+              {t("mfaHeading")}
+            </h2>
+            <p className="text-sm text-[var(--muted-foreground)]">
+              {t("status", {
+                status: user?.mfa_enabled
+                  ? tCommon("enabled")
+                  : tCommon("notEnabled"),
+              })}
+            </p>
+          </div>
+
+          <Panel title={t("authenticatorAppHeading")}>
+            {user?.mfa_totp_enabled ? (
+              <p className="text-sm text-[var(--muted-foreground)]">
+                {t("authenticatorAppConnected")}
+              </p>
+            ) : (
               <Button
                 type="button"
-                variant="ghost"
-                onClick={() => void loadPasskeys()}
+                disabled={startingSetup}
+                onClick={() => void beginTotpSetup()}
               >
-                {t("passkeysRetry")}
+                {t("generateQr")}
               </Button>
-            </div>
-          ) : null}
+            )}
+          </Panel>
 
-          {passkeys && passkeys.length === 0 && passkeysError === null ? (
+          <Panel title={t("passkeysHeading")} contentClassName="space-y-4">
             <p className="text-sm text-[var(--muted-foreground)]">
-              {t("passkeysEmpty")}
+              {t("passkeysDescription")}
             </p>
-          ) : null}
 
-          {hasPasskeys ? (
-            <ul className="space-y-3">
-              {passkeys?.map((passkey) => (
-                <li
-                  key={passkey.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-[var(--space-md)]"
+            {passkeysError !== null ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-3 text-sm text-[var(--destructive)]"
+              >
+                <span>
+                  {t("passkeysLoadFailed")}
+                  {passkeysError ? ` ${passkeysError}` : ""}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void loadPasskeys()}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-medium">{passkey.name}</p>
-                    <p className="text-xs text-[var(--muted-foreground)]">
-                      {t("passkeyCreatedAt", {
-                        date: formatWhen(passkey.created_at),
-                      })}
-                      {" · "}
-                      {passkey.last_used_at
-                        ? t("passkeyLastUsedAt", {
-                            date: formatWhen(passkey.last_used_at),
-                          })
-                        : t("passkeyNeverUsed")}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setRemovingPasskey(passkey)}
-                  >
-                    {t("passkeyRemove")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+                  {t("passkeysRetry")}
+                </Button>
+              </div>
+            ) : null}
 
-          {passkeyCheck === "pending" ? null : passkeyCheck === "supported" ? (
+            {passkeys && passkeys.length === 0 && passkeysError === null ? (
+              <p className="text-sm text-[var(--muted-foreground)]">
+                {t("passkeysEmpty")}
+              </p>
+            ) : null}
+
+            {hasPasskeys ? (
+              <ul className="divide-y divide-[var(--border)]">
+                {passkeys?.map((passkey) => (
+                  <li
+                    key={passkey.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium">{passkey.name}</p>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        {t("passkeyCreatedAt", {
+                          date: formatWhen(passkey.created_at),
+                        })}
+                        {" · "}
+                        {passkey.last_used_at
+                          ? t("passkeyLastUsedAt", {
+                              date: formatWhen(passkey.last_used_at),
+                            })
+                          : t("passkeyNeverUsed")}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setRemovingPasskey(passkey)}
+                    >
+                      {t("passkeyRemove")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {passkeyCheck === "pending" ? null : passkeyCheck === "supported" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setAddingPasskey(true)}
+              >
+                {t("addPasskey")}
+              </Button>
+            ) : (
+              <p className="text-sm text-[var(--muted-foreground)]">
+                {passkeyCheck === "insecure"
+                  ? t("passkeysNeedHttps")
+                  : t("passkeysUnsupported")}
+              </p>
+            )}
+          </Panel>
+
+          {user?.mfa_enabled ? (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setAddingPasskey(true)}
+              onClick={() => setDisablingMfa(true)}
             >
-              {t("addPasskey")}
+              {t("disableMfa")}
             </Button>
-          ) : (
-            <p className="text-sm text-[var(--muted-foreground)]">
-              {passkeyCheck === "insecure"
-                ? t("passkeysNeedHttps")
-                : t("passkeysUnsupported")}
-            </p>
-          )}
+          ) : null}
         </div>
 
-        {user?.mfa_enabled ? (
+        <Panel title={t("changePassword")}>
           <Button
             type="button"
             variant="secondary"
-            onClick={() => setDisablingMfa(true)}
+            onClick={() => setChangingPassword(true)}
           >
-            {t("disableMfa")}
+            {t("changePassword")}
           </Button>
-        ) : null}
-      </section>
-
-      <section className="mt-12 space-y-4">
-        <h2 className="font-[family-name:var(--font-display)] text-xl">
-          {t("changePassword")}
-        </h2>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setChangingPassword(true)}
-        >
-          {t("changePassword")}
-        </Button>
-      </section>
+        </Panel>
+      </div>
 
       {setup ? (
         <TotpSetupWizard

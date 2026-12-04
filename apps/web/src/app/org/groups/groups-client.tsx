@@ -25,6 +25,7 @@ import {
   type PageSize,
   type PaginationMeta,
 } from "@/lib/pagination";
+import { hasPermission, type SessionUser } from "@/lib/session";
 import { matchesCells } from "@/lib/table-filter";
 import { resolveTenant } from "@/lib/tenant";
 
@@ -81,6 +82,8 @@ export function GroupsClient() {
   const [memberQuery, setMemberQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const canManageGroups = hasPermission(session, "org.groups.manage");
   const tableQuery = useDataTableQuery();
   const filters = useMemo(
     () => serializeDataTableQuery(tableQuery.debounced),
@@ -157,6 +160,7 @@ export function GroupsClient() {
       try {
         await ensureCsrf();
         const me = await fetchSessionUser();
+        setSession(me);
         if (!me) return;
         await loadOrgUsersForPicker();
       } catch (err: unknown) {
@@ -307,33 +311,37 @@ export function GroupsClient() {
       filterValue: (group) => group.org_users_count ?? group.org_user_ids?.length ?? 0,
       cell: (group) => group.org_users_count ?? group.org_user_ids?.length ?? 0,
     },
-    {
-      id: "actions",
-      header: tCommon("actions"),
-      filter: "none",
-      enableSorting: false,
-      enableGlobalFilter: false,
-      cell: (group) => (
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="compact"
-            onClick={() => openEditModal(group)}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="compact"
-            onClick={() => setPendingDeleteGroup(group)}
-          >
-            Delete
-          </Button>
-        </div>
-      ),
-    },
+    ...(canManageGroups
+      ? [
+          {
+            id: "actions",
+            header: tCommon("actions"),
+            filter: "none" as const,
+            enableSorting: false,
+            enableGlobalFilter: false,
+            cell: (group: Group) => (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="compact"
+                  onClick={() => openEditModal(group)}
+                >
+                  {tCommon("edit")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="compact"
+                  onClick={() => setPendingDeleteGroup(group)}
+                >
+                  {tCommon("delete")}
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   if (loading) {
@@ -346,9 +354,11 @@ export function GroupsClient() {
         title={t("title")}
         description={statusLabel ?? t("description")}
         actions={
-          <Button type="button" onClick={openCreateModal}>
-            {t("createGroup")}
-          </Button>
+          canManageGroups ? (
+            <Button type="button" onClick={openCreateModal}>
+              {t("createGroup")}
+            </Button>
+          ) : undefined
         }
       />
       

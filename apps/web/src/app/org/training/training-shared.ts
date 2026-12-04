@@ -71,6 +71,18 @@ export const emptyQuizQuestionDraft = (): QuizDraftQuestion => ({
   correct_index: "0",
 });
 
+/** Lesson count for a course payload that may omit the relation. */
+export function lessonCount(course: { lessons?: unknown[] | null }): number {
+  return course.lessons?.length ?? 0;
+}
+
+/** Question drafts, or an empty list when a live payload omitted them. */
+export function quizDraftQuestions(draft: {
+  questions?: QuizDraftQuestion[] | null;
+}): QuizDraftQuestion[] {
+  return draft.questions ?? [];
+}
+
 export const emptyQuizDraft = (): QuizDraft => ({
   title: "",
   pass_score: "70",
@@ -98,7 +110,9 @@ export function quizToDraft(quiz: CourseQuiz): QuizDraft {
   };
 }
 
-export function draftToQuizPayload(draft: QuizDraft): {
+export function draftToQuizPayload(draft: Omit<QuizDraft, "questions"> & {
+  questions?: QuizDraftQuestion[] | null;
+}): {
   title: string;
   pass_score: number;
   is_required: boolean;
@@ -117,7 +131,7 @@ export function draftToQuizPayload(draft: QuizDraft): {
     time_limit_seconds: draft.time_limit_seconds.trim()
       ? Number(draft.time_limit_seconds)
       : null,
-    questions: draft.questions.map((question) => {
+    questions: quizDraftQuestions(draft).map((question) => {
       if (question.type === "essay") {
         return {
           type: "essay" as const,

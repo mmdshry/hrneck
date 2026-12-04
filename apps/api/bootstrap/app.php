@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\InitializeTenancyByHeader;
 use App\Http\Middleware\SetPermissionsTeamFromTenant;
 use App\Http\Middleware\SetUserLocale;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,7 @@ use Sentry\Laravel\Integration;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -70,4 +72,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // findOrFail becomes NotFoundHttpException after prepareException, with the
+        // model class still in the message. API clients only get a generic 404.
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if (! ($request->is('api/*') || $request->expectsJson())) {
+                return null;
+            }
+
+            if (! $e->getPrevious() instanceof ModelNotFoundException) {
+                return null;
+            }
+
+            return response()->json(['message' => 'Not found.'], 404);
+        });
     })->create();

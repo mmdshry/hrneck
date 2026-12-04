@@ -36,6 +36,10 @@ class SendUserInviteJob implements ShouldQueue
                 return;
             }
 
+            if ($this->isReservedExampleDomain((string) $user->email)) {
+                return;
+            }
+
             try {
                 $token = Password::broker(UserInviteNotification::PASSWORD_BROKER)->createToken($user);
                 $user->notify(new UserInviteNotification($token));
@@ -50,5 +54,20 @@ class SendUserInviteJob implements ShouldQueue
                 }
             }
         }
+    }
+
+    /**
+     * RFC 2606 example domains have no mailboxes. Notifying them only produces an SMTP 550.
+     */
+    private function isReservedExampleDomain(string $email): bool
+    {
+        $at = strrpos($email, '@');
+        if ($at === false) {
+            return false;
+        }
+
+        $domain = strtolower(substr($email, $at + 1));
+
+        return in_array($domain, ['example.com', 'example.net', 'example.org', 'example.test'], true);
     }
 }

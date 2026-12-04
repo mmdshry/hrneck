@@ -65,12 +65,19 @@ function NavLinks({
       aria-label={labelledBy ? undefined : "Organization"}
       aria-labelledby={labelledBy}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
         const active = isNavActive(pathname, item, items);
         const Icon = item.icon;
+        const previous = items[index - 1];
+        const section = item.section && item.section !== previous?.section ? item.section : null;
         return (
+          <div key={item.href}>
+            {section ? (
+              <p className="px-3 pb-1 pt-4 text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted-foreground)]">
+                {section}
+              </p>
+            ) : null}
           <Link
-            key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
             onClick={onNavigate}
@@ -88,6 +95,7 @@ function NavLinks({
             />
             <span>{item.label}</span>
           </Link>
+          </div>
         );
       })}
     </nav>
@@ -390,7 +398,7 @@ export function OrgShell({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pb-24">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--background)] px-4 py-3">
           <div className="min-w-0 md:hidden">
             <BrandMark size="sm" showName={false} />

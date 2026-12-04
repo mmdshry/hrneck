@@ -26,6 +26,7 @@ import {
   type PageSize,
   type PaginationMeta,
 } from "@/lib/pagination";
+import { hasPermission, type SessionUser } from "@/lib/session";
 import { matchesCells } from "@/lib/table-filter";
 import { resolveTenant } from "@/lib/tenant";
 
@@ -70,6 +71,8 @@ export function DepartmentsClient() {
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const canManageDepartments = hasPermission(session, "org.departments.manage");
   const tableQuery = useDataTableQuery();
   const filters = useMemo(
     () => serializeDataTableQuery(tableQuery.debounced),
@@ -125,6 +128,12 @@ export function DepartmentsClient() {
     channel,
     onPayload,
   });
+
+  useEffect(() => {
+    void fetchSessionUser()
+      .then(setSession)
+      .catch(() => setSession(null));
+  }, []);
 
   useEffect(() => {
     if (filtersKeyRef.current !== filtersKey) {
@@ -272,33 +281,37 @@ export function DepartmentsClient() {
       filterValue: (department) => department.org_users_count ?? 0,
       cell: (department) => department.org_users_count ?? 0,
     },
-    {
-      id: "actions",
-      header: tCommon("actions"),
-      filter: "none",
-      enableSorting: false,
-      enableGlobalFilter: false,
-      cell: (department) => (
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="compact"
-            onClick={() => openEditModal(department)}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="compact"
-            onClick={() => setPendingDelete(department)}
-          >
-            Delete
-          </Button>
-        </div>
-      ),
-    },
+    ...(canManageDepartments
+      ? [
+          {
+            id: "actions",
+            header: tCommon("actions"),
+            filter: "none" as const,
+            enableSorting: false,
+            enableGlobalFilter: false,
+            cell: (department: Department) => (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="compact"
+                  onClick={() => openEditModal(department)}
+                >
+                  {tCommon("edit")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="compact"
+                  onClick={() => setPendingDelete(department)}
+                >
+                  {tCommon("delete")}
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   if (loading) {
@@ -311,9 +324,11 @@ export function DepartmentsClient() {
         title={t("title")}
         description={statusLabel ?? t("description")}
         actions={
-          <Button type="button" onClick={openCreateModal}>
-            {t("addDepartment")}
-          </Button>
+          canManageDepartments ? (
+            <Button type="button" onClick={openCreateModal}>
+              {t("addDepartment")}
+            </Button>
+          ) : undefined
         }
       />
       

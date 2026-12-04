@@ -91,11 +91,18 @@ class TicketController extends Controller
             }
         }
 
-        $prefs = SdUserPreference::query()->where('user_id', $request->user()?->id)->first();
-        if ($prefs?->ticket_scope === 'assigned') {
-            $query->where('assignee_user_id', $request->user()?->id);
-        } elseif ($prefs?->ticket_scope === 'own') {
-            $query->where('requester_user_id', $request->user()?->id);
+        $filterByRequester = $request->filled('requester_org_user_id');
+        if ($filterByRequester) {
+            $query->where('requester_org_user_id', (int) $request->input('requester_org_user_id'));
+        }
+
+        if (! $filterByRequester) {
+            $prefs = SdUserPreference::query()->where('user_id', $request->user()?->id)->first();
+            if ($prefs?->ticket_scope === 'assigned') {
+                $query->where('assignee_user_id', $request->user()?->id);
+            } elseif ($prefs?->ticket_scope === 'own') {
+                $query->where('requester_user_id', $request->user()?->id);
+            }
         }
 
         $rows = $query->latest()->paginate(ApiPagination::perPage($request));

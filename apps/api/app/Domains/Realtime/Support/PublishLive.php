@@ -4,6 +4,8 @@ namespace App\Domains\Realtime\Support;
 
 use App\Domains\Realtime\Actions\LiveBroadcaster;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastException;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class PublishLive
@@ -13,7 +15,7 @@ final class PublishLive
         try {
             app(LiveBroadcaster::class)->updatedMsp();
         } catch (Throwable $e) {
-            report($e);
+            self::reportFailure($e);
         }
     }
 
@@ -37,7 +39,7 @@ final class PublishLive
 
             $broadcaster->updatedOrgTopics($id, $topics);
         } catch (Throwable $e) {
-            report($e);
+            self::reportFailure($e);
         }
     }
 
@@ -63,7 +65,7 @@ final class PublishLive
         try {
             app(LiveBroadcaster::class)->updatedLearnUser($id, $userId);
         } catch (Throwable $e) {
-            report($e);
+            self::reportFailure($e);
         }
     }
 
@@ -77,7 +79,7 @@ final class PublishLive
         try {
             app(LiveBroadcaster::class)->updatedPortalUser($id, $userId);
         } catch (Throwable $e) {
-            report($e);
+            self::reportFailure($e);
         }
     }
 
@@ -91,7 +93,7 @@ final class PublishLive
         try {
             app(LiveBroadcaster::class)->updatedNotificationsUser($id, $userId);
         } catch (Throwable $e) {
-            report($e);
+            self::reportFailure($e);
         }
     }
 
@@ -113,5 +115,39 @@ final class PublishLive
         foreach ($userIds as $userId) {
             self::learnUser((int) $userId, $id);
         }
+    }
+
+    /**
+     * A stopped local Reverb process is a workstation condition, not an application failure.
+     * Production connection failures are still reported.
+     */
+    private static function reportFailure(Throwable $e): void
+    {
+        if (self::isLocalUnreachableBroadcast($e)) {
+            Log::warning('Live broadcast skipped because the broadcast server is unreachable.', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return;
+        }
+
+        report($e);
+    }
+
+    private static function isLocalUnreachableBroadcast(Throwable $e): bool
+    {
+        if (! app()->environment('local')) {
+            return false;
+        }
+
+        if (! $e instanceof BroadcastException) {
+            return false;
+        }
+
+        $message = $e->getMessage();
+
+        return str_contains($message, 'cURL error 7')
+            || str_contains($message, 'Could not connect to server');
     }
 }

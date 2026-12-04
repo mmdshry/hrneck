@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import { toastError, toastSuccess, toastWarning } from "@/lib/toast";
 import {
   documentKind,
   isDocumentLesson,
+  lessonCount,
   lessonHasPreviewableMedia,
   lessonMediaSrc,
   type Course,
@@ -49,6 +51,29 @@ type TrainingPayload = {
   groups?: unknown[];
 };
 
+function chooseCourseId(
+  current: number | null,
+  rows: Course[],
+  requestedId: number | null,
+  pinPending: { current: boolean | null },
+  releaseIfMissing = false,
+): number | null {
+  if (pinPending.current && requestedId) {
+    if (rows.some((course) => course.id === requestedId)) {
+      pinPending.current = false;
+      return requestedId;
+    }
+    if (!(releaseIfMissing && rows.length > 0)) {
+      return requestedId;
+    }
+    pinPending.current = false;
+  }
+  if (current && (current === requestedId || rows.some((course) => course.id === current))) {
+    return current;
+  }
+  return rows[0]?.id ?? null;
+}
+
 function courseCells(course: Course): Record<string, string> {
   return {
     title: course.title,
@@ -61,6 +86,17 @@ export function CoursesClient() {
   const t = useTranslations("org.courses");
   const tCommon = useTranslations("common");
   const tNav = useTranslations("nav");
+  const searchParams = useSearchParams();
+  const rawCourseId = Number(searchParams.get("course"));
+  const initialCourseId = Number.isInteger(rawCourseId) && rawCourseId > 0 ? rawCourseId : 0;
+  const requestedCourseIdRef = useRef<number | null>(null);
+  if (requestedCourseIdRef.current == null) {
+    requestedCourseIdRef.current = initialCourseId;
+  }
+  const pinPending = useRef<boolean | null>(null);
+  if (pinPending.current == null) {
+    pinPending.current = initialCourseId > 0;
+  }
   const tenant = resolveTenant();
   const channel = tenant ? orgLiveChannel(tenant, "training") : null;
   const [courses, setCourses] = useState<Course[]>([]);
@@ -75,7 +111,9 @@ export function CoursesClient() {
   );
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
   const filtersKeyRef = useRef(filtersKey);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(
+    initialCourseId > 0 ? initialCourseId : null,
+  );
   const [createCourseOpen, setCreateCourseOpen] = useState(false);
   const [quickContentOpen, setQuickContentOpen] = useState(false);
   const [lessonAddOpen, setLessonAddOpen] = useState(false);
@@ -86,8 +124,12 @@ export function CoursesClient() {
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false);
   const [session, setSession] = useState<SessionUser | null>(null);
   const canManageCampaigns = hasPermission(session, "org.campaigns.manage");
+  const canManageTraining = hasPermission(session, "org.training.manage");
 
-  const selected = courses.find((c) => c.id === selectedId) ?? null;
+  const selected =
+    courses.find((course) => course.id === selectedId) ??
+    (liveCourses ?? []).find((course) => course.id === selectedId) ??
+    null;
 
   const applyLiveSlice = useCallback(
     (
@@ -104,11 +146,9 @@ export function CoursesClient() {
       setCourses(sliced.data);
       setCoursesMeta(sliced.meta);
       setCoursesPage(sliced.meta.current_page);
-      setSelectedId((current) => {
-        if (current && sliced.data.some((course) => course.id === current)) return current;
-        if (current && filtered.some((course) => course.id === current)) return current;
-        return sliced.data[0]?.id ?? filtered[0]?.id ?? null;
-      });
+      setSelectedId((current) =>
+        chooseCourseId(current, items, requestedCourseIdRef.current, pinPending, true),
+      );
     },
     [],
   );
@@ -139,13 +179,9 @@ export function CoursesClient() {
       setCourses(coursesParsed.data);
       setCoursesMeta(coursesParsed.meta);
       setCoursesPage(coursesParsed.meta.current_page);
-      setSelectedId((current) => {
-        if (!current && coursesParsed.data[0]) return coursesParsed.data[0].id;
-        if (current && !coursesParsed.data.some((course) => course.id === current)) {
-          return coursesParsed.data[0]?.id ?? null;
-        }
-        return current;
-      });
+      setSelectedId((current) =>
+        chooseCourseId(current, coursesParsed.data, requestedCourseIdRef.current, pinPending),
+      );
     },
     [],
   );
@@ -206,6 +242,7 @@ export function CoursesClient() {
   }
 
   async function afterCourseCreated(course: Course) {
+    pinPending.current = false;
     await afterMutation();
     setSelectedId(course.id);
   }
@@ -241,6 +278,7 @@ export function CoursesClient() {
         tenant: resolveTenant(),
       });
       toastSuccess(t("courseDeleted"));
+      pinPending.current = false;
       setSelectedId(null);
       await afterMutation();
     } catch (err) {
@@ -295,26 +333,28 @@ export function CoursesClient() {
         }
       />
 
-      <Panel className="mt-6 space-y-4 p-5">
-        <div>
-          <h2 className="text-lg font-medium">{t("createContent")}</h2>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            {t("createContentHint")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => setCreateCourseOpen(true)}>
-            {t("newCourse")}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setQuickContentOpen(true)}
-          >
-            {t("newArticleVideo")}
-          </Button>
-        </div>
-      </Panel>
+      {canManageTraining ? (
+        <Panel className="mt-6 space-y-4 p-5">
+          <div>
+            <h2 className="text-lg font-medium">{t("createContent")}</h2>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+              {t("createContentHint")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => setCreateCourseOpen(true)}>
+              {t("newCourse")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setQuickContentOpen(true)}
+            >
+              {t("newArticleVideo")}
+            </Button>
+          </div>
+        </Panel>
+      ) : null}
 
       <div className="mt-6 grid min-w-0 gap-4 lg:grid-cols-[minmax(20rem,28rem)_1fr]">
         <Panel className="min-w-0 p-4">
@@ -329,7 +369,10 @@ export function CoursesClient() {
             filterState={tableQuery.state}
             onFilterStateChange={tableQuery.setState}
             getRowId={(row) => row.id}
-            onRowClick={(course) => setSelectedId(course.id)}
+            onRowClick={(course) => {
+              pinPending.current = false;
+              setSelectedId(course.id);
+            }}
             emptyTitle={t("noCourses")}
             emptyDescription={t("noCoursesHint")}
             pagination={{
@@ -355,19 +398,21 @@ export function CoursesClient() {
                     {selected.description || t("noDescription")} ·{" "}
                     {t("courseMeta", {
                       minutes: selected.duration_minutes,
-                      count: selected.lessons?.length ?? 0,
+                      count: lessonCount(selected),
                     })}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-0 px-2 py-1 text-xs"
-                  disabled={busy}
-                  onClick={() => setConfirmDeleteCourse(true)}
-                >
-                  {t("deleteCourse")}
-                </Button>
+                {canManageTraining ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-0 px-2 py-1 text-xs"
+                    disabled={busy}
+                    onClick={() => setConfirmDeleteCourse(true)}
+                  >
+                    {t("deleteCourse")}
+                  </Button>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -395,46 +440,54 @@ export function CoursesClient() {
                           {tCommon("preview")}
                         </Button>
                       ) : null}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setLessonToDelete(lesson)}
-                        disabled={busy}
-                      >
-                        {tCommon("delete")}
-                      </Button>
+                      {canManageTraining ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setLessonToDelete(lesson)}
+                          disabled={busy}
+                        >
+                          {tCommon("delete")}
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="flex justify-end border-t border-[var(--border)] pt-4">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setLessonAddOpen(true)}
-                >
-                  {t("addLesson")}
-                </Button>
-              </div>
+              {canManageTraining ? (
+                <div className="flex justify-end border-t border-[var(--border)] pt-4">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => setLessonAddOpen(true)}
+                  >
+                    {t("addLesson")}
+                  </Button>
+                </div>
+              ) : null}
 
-              <LessonAddDialog
-                open={lessonAddOpen}
-                onOpenChange={setLessonAddOpen}
-                courseId={selected.id}
-                onAdded={afterMutation}
-              />
+              {canManageTraining ? (
+                <LessonAddDialog
+                  open={lessonAddOpen}
+                  onOpenChange={setLessonAddOpen}
+                  courseId={selected.id}
+                  onAdded={afterMutation}
+                />
+              ) : null}
 
-              <CourseQuizEditor
-                courseId={selected.id}
-                quizzes={selected.quizzes ?? (selected.quiz ? [selected.quiz] : [])}
-                busy={busy}
-                setBusy={setBusy}
-                onChanged={async () => {
-                  await afterMutation();
-                }}
-              />
+              {canManageTraining ? (
+                <CourseQuizEditor
+                  courseId={selected.id}
+                  quizzes={selected.quizzes ?? (selected.quiz ? [selected.quiz] : [])}
+                  busy={busy}
+                  setBusy={setBusy}
+                  onChanged={async () => {
+                    await afterMutation();
+                  }}
+                />
+              ) : null}
             </Panel>
           ) : (
             <EmptyState
@@ -445,17 +498,21 @@ export function CoursesClient() {
         </div>
       </div>
 
-      <CourseCreateDialog
-        open={createCourseOpen}
-        onOpenChange={setCreateCourseOpen}
-        onCreated={afterCourseCreated}
-      />
+      {canManageTraining ? (
+        <CourseCreateDialog
+          open={createCourseOpen}
+          onOpenChange={setCreateCourseOpen}
+          onCreated={afterCourseCreated}
+        />
+      ) : null}
 
-      <QuickContentDialog
-        open={quickContentOpen}
-        onOpenChange={setQuickContentOpen}
-        onCreated={afterCourseCreated}
-      />
+      {canManageTraining ? (
+        <QuickContentDialog
+          open={quickContentOpen}
+          onOpenChange={setQuickContentOpen}
+          onCreated={afterCourseCreated}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={lessonToDelete !== null}

@@ -15,8 +15,9 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { liveStatusLabel, useLiveStatusLabels, useLiveTopic } from "@/hooks/use-live-topic";
-import { api, apiOptional, ensureCsrf } from "@/lib/api";
+import { api, apiOptional, ensureCsrf, fetchSessionUser } from "@/lib/api";
 import { orgLiveChannel } from "@/lib/live-topics";
+import { hasPermission, type SessionUser } from "@/lib/session";
 import { resolveTenant } from "@/lib/tenant";
 import {
   checkUploadSize,
@@ -88,6 +89,10 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
   const [loading, setLoading] = useState(true);
   const [liveEpoch, setLiveEpoch] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const canAnswer =
+    hasPermission(session, "org.checklists.fill") ||
+    hasPermission(session, "org.checklists.manage");
 
   const channel = useMemo(
     () => (tenant ? orgLiveChannel(tenant, "checklist-instances") : null),
@@ -128,6 +133,12 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
   }, [instanceId]);
 
   useEffect(() => {
+    void fetchSessionUser()
+      .then(setSession)
+      .catch(() => setSession(null));
+  }, []);
+
+  useEffect(() => {
     setLoading(true);
     void load()
       .catch((err: unknown) => {
@@ -147,7 +158,7 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
   }, [instance, answers]);
 
   async function saveAnswers(nextStatus?: "completed" | "cancelled") {
-    if (!instance) return;
+    if (!instance || !canAnswer) return;
     setSaving(true);
     
     try {
@@ -196,7 +207,7 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
   }
 
   async function uploadFile(itemKey: string, file: File) {
-    
+    if (!canAnswer) return;
     try {
       await ensureCsrf();
       const body = new FormData();
@@ -423,28 +434,32 @@ export function ChecklistFillClient({ instanceId }: { instanceId: number }) {
 
       {tab === "form" ? (
         <Panel className="space-y-4 p-4">
-          {visibleItems.map((item) => renderField(item))}
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button type="button" disabled={saving} onClick={() => void saveAnswers()}>
-              {t("saveProgress")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={saving}
-              onClick={() => void saveAnswers("completed")}
-            >
-              {t("markCompleted")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={saving}
-              onClick={() => setCancelOpen(true)}
-            >
-              {t("cancelChecklist")}
-            </Button>
-          </div>
+          <fieldset disabled={!canAnswer} className="m-0 min-w-0 space-y-4 border-0 p-0">
+            {visibleItems.map((item) => renderField(item))}
+            {canAnswer ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button type="button" disabled={saving} onClick={() => void saveAnswers()}>
+                  {t("saveProgress")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => void saveAnswers("completed")}
+                >
+                  {t("markCompleted")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => setCancelOpen(true)}
+                >
+                  {t("cancelChecklist")}
+                </Button>
+              </div>
+            ) : null}
+          </fieldset>
         </Panel>
       ) : (
         <Panel className="space-y-3 p-4">

@@ -82,7 +82,7 @@ function MetricWidget({
   const lastStatSpansRow = stats.length % 2 === 1;
 
   return (
-    <article className="flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5 shadow-[var(--shadow-sm)] transition-[box-shadow,border-color] duration-200 hover:border-[var(--primary)]/40 hover:shadow-md motion-reduce:transition-none">
+    <article className="flex flex-col rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-sm)] transition-[box-shadow,border-color] duration-200 hover:border-[var(--primary)]/40 hover:shadow-md motion-reduce:transition-none">
       <h2 className="text-sm font-semibold">
         <Link
           href={href}
@@ -91,8 +91,8 @@ function MetricWidget({
             focusRing,
           )}
         >
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
-            <Icon className="h-5 w-5" aria-hidden="true" />
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+            <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 truncate">{title}</span>
           <ArrowUpRight
@@ -102,11 +102,11 @@ function MetricWidget({
         </Link>
       </h2>
 
-      <div className="mt-5">
+      <div className="mt-3">
         <p className="text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
           {primaryLabel}
         </p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">
+        <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
           {primaryValue}
         </p>
         {progress ? (
@@ -117,7 +117,7 @@ function MetricWidget({
             aria-valuemax={100}
             aria-valuenow={percent}
             aria-valuetext={`${percent}%`}
-            className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--muted)]"
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--muted)]"
           >
             <div
               className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-500 motion-reduce:transition-none"
@@ -127,12 +127,12 @@ function MetricWidget({
         ) : null}
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-2">
+      <dl className="mt-3 grid grid-cols-2 gap-1.5">
         {stats.map((stat, index) => (
           <div
             key={stat.label}
             className={cn(
-              "rounded-md bg-[var(--muted)]/50 px-3 py-2",
+              "rounded-md bg-[var(--muted)]/50 px-2.5 py-1.5",
               lastStatSpansRow && index === stats.length - 1 && "col-span-2",
             )}
           >
@@ -594,7 +594,7 @@ export function OrgDashboardClient() {
     !blockOrgMetrics && widgets.length === 0 && shortcuts.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
       <p className="text-sm tracking-[0.18em] text-[var(--muted-foreground)]">
         {roleText ? t("eyebrow", { role: roleText, tenant }) : tenant}
         {!blockOrgMetrics && canViewReports
@@ -618,7 +618,7 @@ export function OrgDashboardClient() {
       ) : null}
 
       {showWidgets ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {renderedWidgets.map(({ widget, metrics }) => (
             <MetricWidget
               key={widget.id}
@@ -635,7 +635,7 @@ export function OrgDashboardClient() {
       ) : null}
 
       {showShortcuts ? (
-        <section aria-labelledby="org-dashboard-quick-access" className="mt-8">
+        <section aria-labelledby="org-dashboard-quick-access" className="mt-5">
           <h2
             id="org-dashboard-quick-access"
             className="text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]"

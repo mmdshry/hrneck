@@ -559,3 +559,69 @@ test('learners see a held campaign as upcoming until the scheduler launches it',
         ])
         ->assertOk();
 });
+
+test('campaign index can be limited to one org user', function () {
+    $user = orgAdmin();
+    $tenant = Tenant::query()->findOrFail('itneck');
+    $suffix = Str::lower(Str::random(8));
+    Tenancy::initialize($tenant);
+    $courseId = Course::query()->value('id');
+    $member = OrgUser::query()->create([
+        'email' => "campaign.member.{$suffix}@example.test",
+        'first_name' => 'Campaign',
+        'last_name' => 'Member',
+        'status' => 'active',
+    ]);
+    $other = OrgUser::query()->create([
+        'email' => "campaign.other.{$suffix}@example.test",
+        'first_name' => 'Campaign',
+        'last_name' => 'Other',
+        'status' => 'active',
+    ]);
+    Tenancy::end();
+
+    expect($courseId)->not->toBeNull();
+
+    $this->actingAs($user)
+        ->withHeader('X-Tenant', 'itneck')
+        ->postJson('/api/v1/org/campaigns', [
+            'name' => "{$suffix} member running",
+            'course_id' => $courseId,
+            'org_user_ids' => [$member->id],
+            'launch' => true,
+        ])
+        ->assertCreated();
+
+    $this->actingAs($user)
+        ->withHeader('X-Tenant', 'itneck')
+        ->postJson('/api/v1/org/campaigns', [
+            'name' => "{$suffix} member scheduled",
+            'course_id' => $courseId,
+            'org_user_ids' => [$member->id],
+            'starts_at' => now()->addDay()->toIso8601String(),
+            'launch' => true,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.status', 'scheduled');
+
+    $this->actingAs($user)
+        ->withHeader('X-Tenant', 'itneck')
+        ->postJson('/api/v1/org/campaigns', [
+            'name' => "{$suffix} other running",
+            'course_id' => $courseId,
+            'org_user_ids' => [$other->id],
+            'launch' => true,
+        ])
+        ->assertCreated();
+
+    $names = $this->actingAs($user)
+        ->withHeader('X-Tenant', 'itneck')
+        ->getJson("/api/v1/org/campaigns?org_user_id={$member->id}&q={$suffix}&per_page=100")
+        ->assertOk()
+        ->json('data');
+
+    expect(collect($names)->pluck('name')->all())->toEqualCanonicalizing([
+        "{$suffix} member running",
+        "{$suffix} member scheduled",
+    ]);
+});

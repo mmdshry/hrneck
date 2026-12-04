@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emptyQuizDraft, emptyQuizQuestionDraft, type QuizDraft } from "../training/training-shared";
+import {
+  draftToQuizPayload,
+  emptyQuizDraft,
+  emptyQuizQuestionDraft,
+  lessonCount,
+  type QuizDraft,
+} from "../training/training-shared";
 import {
   findQuizQuestionsIssue,
   findQuizSettingsIssue,
@@ -54,6 +60,14 @@ describe("findQuizQuestionsIssue", () => {
 
   it("reports an empty question list", () => {
     expect(findQuizQuestionsIssue(draftWith({ questions: [] }))).toEqual({ kind: "noQuestions" });
+  });
+
+  it("treats a missing question list as empty instead of reading length", () => {
+    const draft = { ...draftWith({}), questions: undefined };
+    expect(draftToQuizPayload(draft).questions).toEqual([]);
+    expect(findQuizQuestionsIssue(draft)).toEqual({ kind: "noQuestions" });
+    expect(lessonCount({})).toBe(0);
+    expect(lessonCount({ lessons: [{ id: 1 }, { id: 2 }] })).toBe(2);
   });
 });
 

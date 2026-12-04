@@ -18,8 +18,9 @@ import {
 } from "@/lib/pagination";
 import { formatRoleLabel } from "@/lib/role-label";
 import { resolveTenant } from "@/lib/tenant";
-import { toastError, toastWarning } from "@/lib/toast";
-import { downloadReportCsv, REPORT_CSV_ROW_CAP } from "./download-report-csv";
+import { toastError, toastSuccess, toastWarning } from "@/lib/toast";
+import { downloadReportCsv, queueFullReportExport, REPORT_CSV_ROW_CAP } from "./download-report-csv";
+import { PerformanceTable, ReportSummaryPanels } from "./report-insight-panels";
 import { ReportTable, type ReportColumn } from "./report-table";
 import type {
   CompanyPayload,
@@ -36,6 +37,7 @@ function withSharedFilters(
   return {
     ...filters,
     ...(shared?.department_id ? { department_id: shared.department_id } : {}),
+    ...(shared?.group_id ? { group_id: shared.group_id } : {}),
     ...(shared?.from ? { from: shared.from } : {}),
     ...(shared?.to ? { to: shared.to } : {}),
   };
@@ -191,12 +193,36 @@ function useServerTableFilters() {
   return { tableQuery, filters };
 }
 
-function CsvButton({ onCsv }: { onCsv: () => void }) {
+function CsvButton({
+  onCsv,
+  section,
+  filters,
+}: {
+  onCsv: () => void;
+  section?: ReportSection;
+  filters?: Record<string, string | number | undefined | null>;
+}) {
+  const t = useTranslations("org.reports");
   const tCommon = useTranslations("common");
   return (
-    <Button type="button" variant="outline" onClick={onCsv}>
-      {tCommon("exportCsv")}
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" onClick={onCsv}>
+        {tCommon("exportCsv")}
+      </Button>
+      {section ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void queueFullReportExport(section, filters ?? {})
+              .then(() => toastSuccess(t("insights.fullExportQueued")))
+              .catch(() => toastError(t("csvExportFailed")));
+          }}
+        >
+          {t("insights.queueFullExport")}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -232,6 +258,7 @@ export function CompanySection({
         const parsed = JSON.parse(filterKey) as ReportSharedFilters;
         const params = new URLSearchParams();
         if (parsed.department_id) params.set("department_id", parsed.department_id);
+        if (parsed.group_id) params.set("group_id", parsed.group_id);
         if (parsed.from) params.set("from", parsed.from);
         if (parsed.to) params.set("to", parsed.to);
         const qs = params.toString();
@@ -255,7 +282,7 @@ export function CompanySection({
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
         <Button
           type="button"
           variant="outline"
@@ -266,6 +293,17 @@ export function CompanySection({
           }}
         >
           {tCommon("exportCsv")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void queueFullReportExport("company", withSharedFilters({}, sharedFilters))
+              .then(() => toastSuccess(t("insights.fullExportQueued")))
+              .catch(() => toastError(t("csvExportFailed")));
+          }}
+        >
+          {t("insights.queueFullExport")}
         </Button>
       </div>
       <Panel className="p-4">
@@ -285,6 +323,9 @@ export function CompanySection({
           ))}
         </dl>
       </Panel>
+
+      {company.performance ? <PerformanceTable rows={company.performance.by_department} /> : null}
+      <p className="text-xs text-[var(--muted-foreground)]">{t("insights.companyNote")}</p>
 
       <Panel className="space-y-3 p-4">
         <h3 className="text-sm font-medium">{t("byDepartment")}</h3>
@@ -318,6 +359,7 @@ export function CompanySection({
 
       <Panel className="space-y-3 p-4">
         <h3 className="text-sm font-medium">{t("byRole")}</h3>
+        <p className="text-xs text-[var(--muted-foreground)]">{t("insights.roleNote")}</p>
         <ReportTable
           rows={company.by_role}
           columns={[
@@ -351,6 +393,7 @@ export function UsersSection({
 
   return (
     <SectionShell list={list}>
+      <ReportSummaryPanels summary={list.summary} />
       <ReportTable
         mode="server"
         filterState={tableQuery.state}
@@ -366,7 +409,13 @@ export function UsersSection({
             list.setPage(1);
           },
         }}
-        toolbarExtra={<CsvButton onCsv={() => void list.onCsv()} />}
+        toolbarExtra={
+          <CsvButton
+            onCsv={() => void list.onCsv()}
+            section="users"
+            filters={withSharedFilters(filters, sharedFilters)}
+          />
+        }
         rows={list.rows}
         columns={[
           { key: "name", header: tCommon("name"), cell: (r) => r.name, accessorKey: "name" },
@@ -402,8 +451,20 @@ type OrgUserRow = {
   first_name: string | null;
   last_name: string | null;
   department: string | null;
+  job_title?: string | null;
+  manager?: string | null;
+  hire_date?: string | null;
+  location?: string | null;
+  employment_type?: string | null;
+  preferred_language?: string | null;
+  joined_via?: string | null;
   status: string;
   risk_score: number;
+  risk_tier?: string | null;
+  risk_source?: string | null;
+  last_training_completed_at?: string | null;
+  notification_opt_out?: boolean;
+  has_login?: boolean;
   groups: string[];
 };
 
@@ -412,7 +473,9 @@ export function OrgUsersSection({
 }: {
   sharedFilters?: ReportSharedFilters;
 }) {
+  const t = useTranslations("org.reports");
   const tCommon = useTranslations("common");
+  const orgTimeZone = useOrgTimezone();
   const { tableQuery, filters } = useServerTableFilters();
   const list = useReportSection<OrgUserRow>(
     "org_users",
@@ -421,6 +484,8 @@ export function OrgUsersSection({
 
   return (
     <SectionShell list={list}>
+      <p className="text-xs text-[var(--muted-foreground)]">{t("insights.peopleNote")}</p>
+      <ReportSummaryPanels summary={list.summary} />
       <ReportTable
         mode="server"
         filterState={tableQuery.state}
@@ -436,7 +501,13 @@ export function OrgUsersSection({
             list.setPage(1);
           },
         }}
-        toolbarExtra={<CsvButton onCsv={() => void list.onCsv()} />}
+        toolbarExtra={
+          <CsvButton
+            onCsv={() => void list.onCsv()}
+            section="org_users"
+            filters={withSharedFilters(filters, sharedFilters)}
+          />
+        }
         rows={list.rows}
         columns={[
           { key: "email", header: tCommon("email"), cell: (r) => r.email, accessorKey: "email" },
@@ -471,6 +542,37 @@ export function OrgUsersSection({
             cell: (r) => r.risk_score,
             filterValue: (r) => r.risk_score,
           },
+          { key: "job_title", header: t("insights.jobTitle"), cell: (r) => r.job_title || tCommon("emDash") },
+          { key: "manager", header: t("insights.manager"), cell: (r) => r.manager || tCommon("emDash") },
+          { key: "hire_date", header: t("insights.hireDate"), cell: (r) => r.hire_date || tCommon("emDash") },
+          { key: "location", header: t("insights.location"), cell: (r) => r.location || tCommon("emDash") },
+          {
+            key: "employment_type",
+            header: t("insights.employmentType"),
+            cell: (r) => r.employment_type || tCommon("emDash"),
+          },
+          {
+            key: "language",
+            header: t("insights.language"),
+            cell: (r) => r.preferred_language || tCommon("emDash"),
+          },
+          { key: "risk_tier", header: t("insights.tier"), cell: (r) => r.risk_tier || tCommon("emDash") },
+          { key: "risk_source", header: t("insights.source"), cell: (r) => r.risk_source || tCommon("emDash") },
+          {
+            key: "last_training",
+            header: t("insights.lastTraining"),
+            cell: (r) => dateCell(r.last_training_completed_at, orgTimeZone, tCommon("emDash")),
+          },
+          {
+            key: "opt_out",
+            header: t("insights.notificationsOff"),
+            cell: (r) => (r.notification_opt_out ? tCommon("yes") : tCommon("emDash")),
+          },
+          {
+            key: "has_login",
+            header: t("insights.hasLogin"),
+            cell: (r) => (r.has_login ? tCommon("yes") : tCommon("emDash")),
+          },
         ]}
       />
     </SectionShell>
@@ -491,6 +593,12 @@ type CampaignRow = {
   opened_pct: number;
   completed_pct: number;
   no_action_pct: number;
+  is_remedial?: boolean;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  operational_status?: string | null;
+  audience_size?: number | null;
+  audience_gap?: number | null;
 };
 
 type RecipientRow = {
@@ -555,6 +663,36 @@ export function CampaignsSection({
       accessorKey: "status",
     },
     {
+      key: "operational_status",
+      header: t("insights.operationalStatus"),
+      cell: (r) => r.operational_status ?? tCommon("emDash"),
+      filter: "none",
+    },
+    {
+      key: "expires_at",
+      header: t("insights.expires"),
+      cell: (r) => dateCell(r.expires_at, orgTimeZone, tCommon("emDash")),
+      filter: "none",
+    },
+    {
+      key: "audience_size",
+      header: t("insights.audienceSize"),
+      cell: (r) => r.audience_size ?? tCommon("emDash"),
+      filter: "none",
+    },
+    {
+      key: "audience_gap",
+      header: t("insights.audienceGap"),
+      cell: (r) => r.audience_gap ?? tCommon("emDash"),
+      filter: "none",
+    },
+    {
+      key: "remedial",
+      header: t("insights.remedialFlag"),
+      cell: (r) => (r.is_remedial ? tCommon("yes") : tCommon("emDash")),
+      filter: "none",
+    },
+    {
       key: "recipients",
       header: tCommon("recipients"),
       cell: (r) => r.recipients,
@@ -608,6 +746,7 @@ export function CampaignsSection({
 
   return (
     <div className="space-y-6">
+      <ReportSummaryPanels summary={campaigns.summary} />
       <SectionShell list={campaigns}>
         <ReportTable
           mode="server"
@@ -624,7 +763,13 @@ export function CampaignsSection({
               campaigns.setPage(1);
             },
           }}
-          toolbarExtra={<CsvButton onCsv={() => void campaigns.onCsv()} />}
+          toolbarExtra={
+            <CsvButton
+              onCsv={() => void campaigns.onCsv()}
+              section="campaigns"
+              filters={withSharedFilters(filters, sharedFilters)}
+            />
+          }
           rows={campaigns.rows}
           columns={campaignColumns}
           onRowClick={(row) => setCampaignId(row.id)}
@@ -641,7 +786,11 @@ export function CampaignsSection({
               {t("recipientsForCampaign", { id: campaignId })}
             </h3>
             <div className="flex gap-2">
-              <CsvButton onCsv={() => void recipients.onCsv()} />
+              <CsvButton
+                onCsv={() => void recipients.onCsv()}
+                section="recipients"
+                filters={recipientFilters}
+              />
               <Button type="button" variant="secondary" onClick={() => setCampaignId(null)}>
                 {tCommon("close")}
               </Button>
@@ -726,6 +875,8 @@ type TrainingRow = {
   progress: number;
   opened_at: string | null;
   completed_at: string | null;
+  attested_at?: string | null;
+  attestation_pending?: boolean;
   source: string;
 };
 
@@ -738,13 +889,26 @@ export function TrainingSection({
   const tCommon = useTranslations("common");
   const orgTimeZone = useOrgTimezone();
   const { tableQuery, filters } = useServerTableFilters();
+  const [dateBasis, setDateBasis] = useState<"created" | "completed">("created");
   const list = useReportSection<TrainingRow>(
     "training",
-    withSharedFilters(filters, sharedFilters),
+    withSharedFilters({ ...filters, date_basis: dateBasis }, sharedFilters),
   );
 
   return (
     <SectionShell list={list}>
+      <label className="flex items-center gap-2 text-sm">
+        <span>{t("insights.dateBasis")}</span>
+        <select
+          className="min-h-11 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+          value={dateBasis}
+          onChange={(event) => setDateBasis(event.target.value === "completed" ? "completed" : "created")}
+        >
+          <option value="created">{t("insights.created")}</option>
+          <option value="completed">{t("insights.completed")}</option>
+        </select>
+      </label>
+      <ReportSummaryPanels summary={list.summary} />
       <p className="text-xs text-[var(--muted-foreground)]">{t("trainingDefinition")}</p>
       <ReportTable
         mode="server"
@@ -761,7 +925,13 @@ export function TrainingSection({
             list.setPage(1);
           },
         }}
-        toolbarExtra={<CsvButton onCsv={() => void list.onCsv()} />}
+        toolbarExtra={
+          <CsvButton
+            onCsv={() => void list.onCsv()}
+            section="training"
+            filters={withSharedFilters({ ...filters, date_basis: dateBasis }, sharedFilters)}
+          />
+        }
         rows={list.rows}
         columns={[
           {
@@ -813,6 +983,18 @@ export function TrainingSection({
             filter: "none",
           },
           {
+            key: "attested_at",
+            header: t("insights.attestedAt"),
+            cell: (r) => dateCell(r.attested_at, orgTimeZone, tCommon("emDash")),
+            filter: "none",
+          },
+          {
+            key: "attestation_pending",
+            header: t("insights.attestationPending"),
+            cell: (r) => (r.attestation_pending ? tCommon("yes") : tCommon("emDash")),
+            filter: "none",
+          },
+          {
             key: "source",
             header: tCommon("source"),
             cell: (r) => r.source,
@@ -833,6 +1015,8 @@ type ChecklistRow = {
   name: string;
   status: string;
   progress_pct: number;
+  age_days?: number | null;
+  assigned_by?: string | null;
   started_at: string | null;
   completed_at: string | null;
 };
@@ -966,6 +1150,7 @@ export function ChecklistsSection({
 
   return (
     <div className="space-y-4">
+      <ReportSummaryPanels summary={list.summary} />
       <div className="grid gap-3 sm:grid-cols-2">
         <BreakdownPanel
           title={t("byCategory")}
@@ -998,7 +1183,13 @@ export function ChecklistsSection({
               list.setPage(1);
             },
           }}
-          toolbarExtra={<CsvButton onCsv={() => void list.onCsv()} />}
+          toolbarExtra={
+            <CsvButton
+              onCsv={() => void list.onCsv()}
+              section="checklists"
+              filters={withSharedFilters(filters, sharedFilters)}
+            />
+          }
           rows={list.rows}
           columns={[
             {
@@ -1044,6 +1235,18 @@ export function ChecklistsSection({
               filterValue: (r) => r.progress_pct,
             },
             {
+              key: "age_days",
+              header: t("insights.ageDays"),
+              cell: (r) => r.age_days ?? tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "assigned_by",
+              header: t("insights.assignedBy"),
+              cell: (r) => r.assigned_by || tCommon("emDash"),
+              filter: "none",
+            },
+            {
               key: "started_at",
               header: t("startedAt"),
               cell: (r) => dateCell(r.started_at, orgTimeZone, tCommon("emDash")),
@@ -1072,6 +1275,13 @@ type TicketRow = {
   status: string | null;
   sla_response_breached: boolean;
   sla_resolve_breached: boolean;
+  requester?: string | null;
+  requester_department?: string | null;
+  assignee?: string | null;
+  assignee_pool?: string | null;
+  response_lateness_hours?: number | null;
+  resolve_lateness_hours?: number | null;
+  age_days?: number | null;
   created_at: string | null;
   resolved_at: string | null;
 };
@@ -1086,14 +1296,34 @@ export function TicketingSection({
   const tTicketing = useTranslations("org.ticketing");
   const orgTimeZone = useOrgTimezone();
   const { tableQuery, filters } = useServerTableFilters();
+  const [deskId, setDeskId] = useState("");
   const list = useReportSection<TicketRow>(
     "ticketing",
-    withSharedFilters(filters, sharedFilters),
+    withSharedFilters(
+      { ...filters, ...(deskId ? { desk_id: deskId } : {}) },
+      sharedFilters,
+    ),
   );
-  const summary = list.summary as TicketingSummary | undefined;
+  const summary = list.summary as (TicketingSummary & { desks?: Array<{ id: number; name: string }> }) | undefined;
 
   return (
     <div className="space-y-4">
+      <label className="flex items-center gap-2 text-sm">
+        <span>{t("insights.desk")}</span>
+        <select
+          className="min-h-11 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+          value={deskId}
+          onChange={(event) => setDeskId(event.target.value)}
+        >
+          <option value="">{t("insights.allDesks")}</option>
+          {(summary?.desks ?? []).map((desk) => (
+            <option key={desk.id} value={String(desk.id)}>
+              {desk.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ReportSummaryPanels summary={list.summary} />
       {summary ? (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1163,7 +1393,16 @@ export function TicketingSection({
               list.setPage(1);
             },
           }}
-          toolbarExtra={<CsvButton onCsv={() => void list.onCsv()} />}
+          toolbarExtra={
+            <CsvButton
+              onCsv={() => void list.onCsv()}
+              section="ticketing"
+              filters={withSharedFilters(
+                { ...filters, ...(deskId ? { desk_id: deskId } : {}) },
+                sharedFilters,
+              )}
+            />
+          }
           rows={list.rows}
           columns={[
             {
@@ -1214,6 +1453,42 @@ export function TicketingSection({
                   .join(", ") || tCommon("ok"),
               filterValue: (r) =>
                 r.sla_response_breached || r.sla_resolve_breached ? "breach" : "ok",
+            },
+            {
+              key: "requester",
+              header: t("insights.requester"),
+              cell: (r) => r.requester || tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "requester_department",
+              header: t("insights.department"),
+              cell: (r) => r.requester_department || tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "assignee_name",
+              header: t("insights.assignee"),
+              cell: (r) => r.assignee || tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "pool",
+              header: t("insights.pool"),
+              cell: (r) => r.assignee_pool || tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "response_lateness",
+              header: t("insights.latenessHours"),
+              cell: (r) => r.response_lateness_hours ?? tCommon("emDash"),
+              filter: "none",
+            },
+            {
+              key: "age_days",
+              header: t("insights.ageDays"),
+              cell: (r) => r.age_days ?? tCommon("emDash"),
+              filter: "none",
             },
             {
               key: "created_at",

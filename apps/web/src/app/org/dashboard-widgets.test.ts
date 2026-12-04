@@ -192,6 +192,24 @@ describe("org dashboard cards and shortcuts", () => {
     ]);
   });
 
+  it("links a fill-only checklists card to instances", () => {
+    expect(resolveDashboardWidgets(orgUser(["org.checklists.fill"]))).toMatchObject([
+      { id: "checklists", navKey: "checklists", href: "/org/checklists/instances" },
+    ]);
+  });
+
+  it("links ticketing admin and reports cards to the page each permission opens", () => {
+    expect(resolveDashboardWidgets(orgUser(["org.ticketing.admin"]))).toMatchObject([
+      { id: "ticketing", navKey: "ticketing", href: "/org/ticketing/email" },
+    ]);
+    expect(resolveDashboardWidgets(orgUser(["org.ticketing.reports"]))).toMatchObject([
+      { id: "ticketing", navKey: "ticketing", href: "/org/ticketing/reports" },
+    ]);
+    expect(
+      resolveDashboardWidgets(orgUser(["org.ticketing.tickets", "org.ticketing.reports"])),
+    ).toMatchObject([{ id: "ticketing", navKey: "ticketing", href: "/org/ticketing" }]);
+  });
+
   it("excludes only the covered keys the caller passes in", () => {
     const shortcuts = resolveDashboardModuleLinks(
       orgUser(["org.checklists.manage"]),
