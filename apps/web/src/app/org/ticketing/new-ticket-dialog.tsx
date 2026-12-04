@@ -31,20 +31,25 @@ export function NewTicketDialog({
   const t = useTranslations("org.ticketing");
   const tCommon = useTranslations("common");
   const [wasOpen, setWasOpen] = useState(open);
-  const [deskId, setDeskId] = useState("");
+  const [chosenDeskId, setChosenDeskId] = useState("");
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Each open starts from the default desk and an empty form (state-from-props, no effect).
+  // Desks often arrive after the dialog is already open. Until the user picks one, follow the
+  // default (or the first desk) so the controlled select is not stuck on an empty value.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setDeskId(defaultDeskId ? String(defaultDeskId) : "");
+      setChosenDeskId("");
       setSummary("");
       setDescription("");
     }
   }
+
+  const fallbackDeskId = defaultDeskId ?? desks[0]?.id ?? null;
+  const deskId = chosenDeskId || (fallbackDeskId ? String(fallbackDeskId) : "");
 
   async function createTicket(event: FormEvent) {
     event.preventDefault();
@@ -104,7 +109,7 @@ export function NewTicketDialog({
           <Select
             id="new-ticket-desk"
             value={deskId}
-            onChange={(e) => setDeskId(e.target.value)}
+            onChange={(e) => setChosenDeskId(e.target.value)}
             required
           >
             {desks.map((d) => (

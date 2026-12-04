@@ -38,13 +38,18 @@ test.describe("DataTable filters", () => {
     await expect(page.getByRole("heading", { name: /Reports/i }).first()).toBeVisible({
       timeout: 20_000,
     });
-    const usersTab = page.getByRole("tab", { name: /Users/i }).or(
-      page.getByRole("button", { name: /Users/i }),
-    );
-    if (await usersTab.count()) {
-      await usersTab.first().click();
-    }
-    await expect(page.getByLabel("Search table").first()).toBeVisible({ timeout: 20_000 });
+    const usersTab = page.getByRole("tab", { name: "Users", exact: true });
+    await expect(usersTab).toBeVisible();
+    // A click during hydration is dropped and the page stays on Overview.
+    await expect(async () => {
+      if ((await usersTab.getAttribute("aria-selected")) !== "true") {
+        await usersTab.click();
+      }
+      await expect(usersTab).toHaveAttribute("aria-selected", "true");
+    }).toPass();
+    await expect(page.getByRole("tabpanel").getByLabel("Search table").first()).toBeVisible({
+      timeout: 20_000,
+    });
   });
 
   test("portal kb uses DataTable search", async ({ page }) => {
